@@ -182,11 +182,9 @@ public class ControlDbContext : IdentityDbContext<User>
         builder.Entity<Telemetry>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.HasIndex(e => new { e.ImmId, e.Timestamp });
-            entity.HasIndex(e => e.ParameterName);
-            // BL-23: покрывающий индекс под «окно + выбранные сигналы одного ТПА».
-            entity.HasIndex(e => new { e.ImmId, e.ParameterName, e.Timestamp })
-                  .HasDatabaseName("IX_Telemetry_Imm_Param_Time");
+            // Окно телеметрии одного ТПА и выбранные сигналы внутри него.
+            entity.HasIndex(e => new { e.ImmId, e.Timestamp, e.ParameterName })
+                  .HasDatabaseName("IX_Telemetry_ImmId_Timestamp_ParameterName");
         });
 
         // Конфигурация Event

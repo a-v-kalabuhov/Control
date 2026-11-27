@@ -1351,12 +1351,8 @@ namespace Wintime.Control.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ParameterName");
-
-                    b.HasIndex("ImmId", "Timestamp");
-
-                    b.HasIndex("ImmId", "ParameterName", "Timestamp")
-                        .HasDatabaseName("IX_Telemetry_Imm_Param_Time");
+                    b.HasIndex("ImmId", "Timestamp", "ParameterName")
+                        .HasDatabaseName("IX_Telemetry_ImmId_Timestamp_ParameterName");
 
                     b.ToTable("Telemetry");
                 });
