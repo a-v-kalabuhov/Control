@@ -109,3 +109,48 @@ dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifie
 Команды CI не изменены: `--parallel` в `.github/workflows/ci.yml` и скриптах запуска
 отсутствует; diff ветки затрагивает только `Wintime.Control.Tests.Integration` и `docs/`.
 Предсуществующих падений в baseline не было; новых падений нет.
+
+## Этап 1A: замер (Task 10, общий PostgreSQL-сервер + клонирование эталонной БД)
+
+- **Commit:** `0916a70` (этап 1A, после полной функциональной приёмки)
+- **Дата:** 2026-11-28
+- **Команда прогона:** `dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-N.trx"`
+- **Условия:** те же, что у этапа 0; прогоны строго последовательные, параллельной
+  нагрузки не было. Сборка та же, что прошла приёмку Task 9.
+
+| Прогон | Wall-clock (TRX) | Passed | Failed | Skipped | TRX |
+|---|---|---|---|---|---|
+| 1 | 2 мин 16,8 с (2 m 16 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1a-1.trx` |
+| 2 | 2 мин 17,8 с (2 m 16 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1a-2.trx` |
+| 3 | 2 мин 15,2 с (2 m 14 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1a-3.trx` |
+
+- **Медиана wall-clock:** **2 мин 16,8 с (~137 с)**, разброс 135,2–137,8 с (2,6 с).
+- **Упавшие тесты:** нет во всех трёх прогонах; новых flaky-ошибок нет.
+- **Счётчики инфраструктуры (TRX-output тестов `LatestDatabases_UseOneContainerAndIndependentState`
+  и `EmptyDatabases_StartWithoutApplicationSchema`, во всех трёх прогонах):**
+  `ContainerStartCount=1`, `TemplateInitializationCount=1` — ровно один контейнер и одна
+  инициализация эталонной БД на прогон.
+
+### Сравнение с baseline
+
+Wall-clock — по TRX (`Times start` → `finish`); сумма длительностей методов — сумма
+`duration` всех `UnitTestResult`. 777 = 767 предсуществующих + 10 новых
+инфраструктурных тестов (`IntegrationPostgresServerTests`, `InfrastructureFaultInjectionTests`).
+
+| Набор | Медиана wall-clock | Медиана суммы длительностей методов | Разброс wall-clock |
+|---|---|---|---|
+| Baseline (этап 0, 767 тестов) | 8 мин 34,6 с (514,6 с) | 212,1 с (196,5–217,9) | 508,2–532,4 с (24,2 с) |
+| 1A — предсуществующие 767 | — | 185,3 с (184,6–190,5) | — |
+| 1A — новые инфраструктурные 10 | — | 1,2 с (1,2–1,3) | — |
+| **1A — полный прогон (777)** | **2 мин 16,8 с (136,8 с)** | 186,5 с (185,9–191,7) | 135,2–137,8 с (2,6 с) |
+
+**Критерий 1A — выполнен:** медиана полного прогона 1A (136,8 с) составляет **26,6 %
+медианы baseline (514,6 с)**, т.е. существенно ниже целевых ≤ 50 % (~257 с); падений и
+новых flaky-ошибок в трёх прогонах нет.
+
+Сумма длительностей методов сократилась умеренно (212,1 → 186,5 с, −12 %): сами тесты
+работают против клонов эталонной БД лишь немного быстрее. Основной выигрыш wall-clock
+(−73 %) — устранение из критического пути стартов ~767 контейнеров: в baseline
+разрыв между суммой методов и wall-clock (~300 с) был занят созданием и ожиданием
+контейнеров, в 1A контейнер один и этот разрыв сжался до ~50 с (старт testhost,
+инициализация эталонной БД, клонирование).
