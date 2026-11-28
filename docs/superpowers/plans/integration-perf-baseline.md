@@ -91,3 +91,21 @@ dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifie
 Контейнер при таком сбое остаётся под меткой Resource Reaper той же session — очистка
 подтверждается Step 2 (отсутствие контейнеров после прогонов). Дополнительно после Step 3
 `docker ps -a --filter "label=org.testcontainers"` — пусто.
+
+## Приёмка 1A: полный функциональный прогон (Task 9)
+
+- **Commit:** `422de7a` (этап 1A, после инфраструктурной приёмки)
+- **Дата:** 2026-11-28
+- **Условия:** те же, что у этапа 0; прогоны строго последовательные.
+
+| Проверка | Команда | Результат |
+|---|---|---|
+| Unit-тесты | `dotnet test Wintime.Control.Tests.Unit` | 869/869 passed, 0 failed |
+| Полный Integration | `dotnet build Wintime.Control.sln` + `dotnet test Wintime.Control.Tests.Integration --no-build` | 777/777 passed, 0 failed (vstest: 2 мин 29 с) |
+| Точечно: migration-метод | фильтр `AddProductsMigrationTests.AddProducts_MigratesExistingTypesOrdersAndTasks` | 1/1 passed |
+| Точечно: класс с `WithWebHostBuilder` | фильтр `AppInfoTests` | 2/2 passed |
+| Точечно: класс с `ControlledFactoryClock` | фильтр `ShiftStaffingDefaultLeadApiTests` | 15/15 passed |
+
+Команды CI не изменены: `--parallel` в `.github/workflows/ci.yml` и скриптах запуска
+отсутствует; diff ветки затрагивает только `Wintime.Control.Tests.Integration` и `docs/`.
+Предсуществующих падений в baseline не было; новых падений нет.
