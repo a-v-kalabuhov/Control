@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Text.Json.Nodes;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Globalization;
 using Wintime.Control.Core.Constants;
 using Wintime.Control.Core.DTOs.Imm;
@@ -23,7 +24,7 @@ namespace Wintime.Control.Infrastructure.Handlers;
 ///   <item>Убеждается, что объект <c>sensors</c> не пуст, и строит из него словарь строковых значений.</item>
 ///   <item>Проверяет существование устройства в БД и загружает его шаблон из кеша.</item>
 ///   <item>
-///     Нормализует <c>timestamp</c>: принимает как Unix-число (секунды), так и ISO-строку,
+///     Нормализует <c>timestamp</c>: принимает только ISO-8601 строку с точностью до миллисекунды,
 ///     и возвращает обогащённый <see cref="MqttProcessingContext"/> для следующего обработчика.
 ///   </item>
 /// </list>
@@ -224,8 +225,8 @@ public class DecodeTelemetryDataHandler : IDecodeTelemetryDataHandler
             return (false, context);
         }
 
-        // Нормализация timestamp. ISO-строка сохраняет доли секунды; число трактуется
-        // как Unix-СЕКУНДЫ — обратная совместимость с продюсерами, шлющими число.
+        // Нормализация timestamp: контракт принимает только ISO-8601 строку,
+        // числовые Unix-секунды и Unix-миллисекунды отклоняются без эвристики.
         // timestampToken объявлен как JsonNode? — на этой строке он уже проверен на null
         // выше (ранний выход «Payload does not contain 'timestamp' field»), поэтому «!».
         if (!TryParseTimestamp(timestampToken!, out var timestampUtc))
@@ -253,17 +254,13 @@ public class DecodeTelemetryDataHandler : IDecodeTelemetryDataHandler
         });
     }
 
-    /// <summary>Границы диапазона, который принимает <see cref="DateTimeOffset.FromUnixTimeSeconds"/>.</summary>
-    private const long MinUnixSeconds = -62135596800L;
-    private const long MaxUnixSeconds = 253402300799L;
-
-    /// <summary>Границы диапазона, который принимает <see cref="DateTimeOffset.FromUnixTimeMilliseconds"/>.</summary>
-    private const long MinUnixMilliseconds = -62135596800000L;
-    private const long MaxUnixMilliseconds = 253402300799999L;
+    private static readonly Regex IsoTimestampRegex = new(
+        @"^(?<local>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(?<fraction>\d+))?(?<offset>Z|[+-]\d{2}:\d{2})?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// Разбирает поле <c>timestamp</c>: ISO-8601 строка (доли секунды сохраняются)
-    /// либо число — Unix-секунды или Unix-миллисекунды. Результат всегда <see cref="DateTimeKind.Utc"/>.
+    /// Разбирает поле <c>timestamp</c> только как ISO-8601 строку (доли секунды сохраняются).
+    /// Результат всегда <see cref="DateTimeKind.Utc"/>.
     /// </summary>
     /// <param name="token">Узел JSON со значением поля <c>timestamp</c>.</param>
     /// <param name="utc">Разобранный момент времени в UTC.</param>
@@ -272,46 +269,41 @@ public class DecodeTelemetryDataHandler : IDecodeTelemetryDataHandler
     {
         utc = default;
 
-        switch (token.GetValueKind())
-        {
-            case JsonValueKind.String:
-                // AdjustToUniversal конвертирует смещение (если есть) в UTC; AssumeUniversal
-                // трактует строку без указания зоны как уже-UTC (а не локальное время) —
-                // все продюсеры шлют UTC, а Kind=Unspecified недопустим для timestamptz.
-                // (RoundtripKind несовместим с AdjustToUniversal — кидает ArgumentException.)
-                if (!DateTime.TryParse(
-                        token.GetValue<string>(),
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
-                        out var parsed))
-                    return false;
+        if (token.GetValueKind() != JsonValueKind.String)
+            return false;
 
-                // Округляем до миллисекунды: Npgsql/timestamptz хранит с точностью до микросекунд,
-                // а DateTime.TryParse сохраняет полную точность тиков (100нс) из ISO-строки — без
-                // усечения сравнение (CycleNumber, StartTime) после round-trip через БД не совпадёт.
-                utc = parsed.AddTicks(-(parsed.Ticks % TimeSpan.TicksPerMillisecond));
-                return true;
+        var match = IsoTimestampRegex.Match(token.GetValue<string>());
+        if (!match.Success)
+            return false;
 
-            case JsonValueKind.Number:
-                if (!token.AsValue().TryGetValue<long>(out var value))
-                    return false;
+        // DateTime округляет дробную часть длиннее семи знаков до тика (100 нс).
+        // Усекаем её ДО parsing, чтобы последующая нормализация до миллисекунды
+        // не округлила измерение через границу миллисекунды или секунды.
+        var fraction = match.Groups["fraction"].Value;
+        fraction = fraction.Length > 7 ? fraction[..7] : fraction;
+        if (fraction.Length == 0)
+            fraction = "0";
 
-                // Секунды проверяем первыми: все ранее допустимые значения сохраняют прежний смысл.
-                // Современные 13-значные Unix-миллисекунды попадают во вторую ветку.
-                if (value >= MinUnixSeconds && value <= MaxUnixSeconds)
-                {
-                    utc = DateTimeOffset.FromUnixTimeSeconds(value).UtcDateTime;
-                    return true;
-                }
+        // Отсутствие зоны по контракту означает UTC. Явный offset нормализуется
+        // DateTimeOffset, который также отклоняет UTC underflow/overflow у границ даты.
+        var offset = match.Groups["offset"].Value;
+        if (offset.Length == 0 || offset == "Z")
+            offset = "+00:00";
 
-                if (value < MinUnixMilliseconds || value > MaxUnixMilliseconds)
-                    return false;
-                utc = DateTimeOffset.FromUnixTimeMilliseconds(value).UtcDateTime;
-                return true;
+        var normalized = $"{match.Groups["local"].Value}.{fraction}{offset}";
+        if (!DateTimeOffset.TryParseExact(
+                normalized,
+                "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var parsed))
+            return false;
 
-            default:
-                return false;
-        }
+        // Npgsql/timestamptz хранит микросекунды, а контракт — миллисекунды.
+        // Единая точность нужна и для сравнения (CycleNumber, StartTime) после round-trip через БД.
+        var parsedUtc = parsed.UtcDateTime;
+        utc = parsedUtc.AddTicks(-(parsedUtc.Ticks % TimeSpan.TicksPerMillisecond));
+        return true;
     }
 
     private static bool TryParseCycleSnapshot(JsonObject obj, out CycleSnapshot? snapshot)
