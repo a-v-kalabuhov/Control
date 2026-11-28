@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -7,10 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.PostgreSql;
 using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
 using Wintime.Control.Core.Interfaces;
 using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Services;
 using Wintime.Control.Migrations;
 using Xunit;
 using Task = System.Threading.Tasks.Task;
@@ -35,33 +32,8 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     public Guid TestProductId { get; } = Guid.NewGuid();   // изделие «0» типа TestProductTypeId (PZP-19)
     public Guid TestTemplateId { get; } = Guid.NewGuid();
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        builder.UseEnvironment("Test");
-
-        builder.ConfigureServices(services =>
-        {
-            // Заменяем строку подключения на Testcontainers
-            var dbDescriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(DbContextOptions<ControlDbContext>));
-            if (dbDescriptor != null)
-                services.Remove(dbDescriptor);
-
-            services.AddDbContext<ControlDbContext>(options =>
-                options.UseNpgsql(_postgres.GetConnectionString()));
-
-            // Отключаем MQTT — он не нужен в интеграционных тестах
-            // и без брокера упадёт при попытке подключения
-            RemoveHostedServicesByName(services, "MqttBackgroundService");
-
-            // Заменяем HTTP-клиент эмулятора на no-op: эмулятор не запущен в тестах
-            var emulatorDescriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(IEmulatorControlService));
-            if (emulatorDescriptor != null)
-                services.Remove(emulatorDescriptor);
-            services.AddSingleton<IEmulatorControlService, NoOpEmulatorControlService>();
-        });
-    }
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        IntegrationTestHostConfiguration.Configure(builder, _postgres.GetConnectionString());
 
     public async Task InitializeAsync()
     {
@@ -80,7 +52,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         // Program.cs выполняет прикладной сид, но не меняет схему.
         using var scope = Services.CreateScope();
 
-        await SeedTestUsersAsync(scope.ServiceProvider);
+        TestAdjusterId = await TestUserSeed.SeedAsync(scope.ServiceProvider);
         await SeedTestEntitiesAsync(scope.ServiceProvider);
     }
 
@@ -88,19 +60,6 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
-    }
-
-    private async Task SeedTestUsersAsync(IServiceProvider sp)
-    {
-        var userManager = sp.GetRequiredService<UserManager<User>>();
-
-        await EnsureUserAsync(userManager, "test_manager",  "Test Manager",  "Manager123!", UserRole.Manager);
-        await EnsureUserAsync(userManager, "test_adjuster", "Test Adjuster", "Adjuster123!", UserRole.Adjuster);
-        await EnsureUserAsync(userManager, "test_observer", "Test Observer", "Observer123!", UserRole.Observer);
-        await EnsureUserAsync(userManager, "test_inactive", "Inactive User", "Inactive123!", UserRole.Admin,
-            isActive: false);
-
-        TestAdjusterId = (await userManager.FindByNameAsync("test_adjuster"))!.Id;
     }
 
     // JSON шаблона с датчиком temp (float) — используется pipeline-тестами
@@ -238,37 +197,5 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         db.ProductTypes.Add(pt);
         await db.SaveChangesAsync();
         return (pt.Id, p.Id);
-    }
-
-    private static async Task EnsureUserAsync(
-        UserManager<User> userManager,
-        string userName,
-        string fullName,
-        string password,
-        UserRole role,
-        bool isActive = true)
-    {
-        if (await userManager.FindByNameAsync(userName) != null)
-            return;
-
-        var user = new User
-        {
-            UserName = userName,
-            Email = $"{userName}@test.local",
-            FullName = fullName,
-            Role = role,
-            IsActive = isActive
-        };
-
-        await userManager.CreateAsync(user, password);
-    }
-
-    private static void RemoveHostedServicesByName(IServiceCollection services, params string[] typeNames)
-    {
-        var toRemove = services
-            .Where(d => d.ImplementationType?.Name is { } name && typeNames.Contains(name))
-            .ToList();
-        foreach (var descriptor in toRemove)
-            services.Remove(descriptor);
     }
 }
