@@ -287,10 +287,10 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         string temp = "25.5",
         string mode = "auto")
     {
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var timestamp = DateTime.UtcNow.ToString("O");
         var payload   = $$$"""
             {
-                "timestamp": {{{timestamp}}},
+                "timestamp": "{{{timestamp}}}",
                 "mode": "{{{mode}}}",
                 "sensors": {
                     "temp": {"value": "{{{temp}}}", "error": false},
@@ -318,10 +318,10 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         string lastCycleJson,
         string mode = "auto")
     {
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var timestamp = DateTime.UtcNow.ToString("O");
         var payload   = $$$"""
             {
-                "timestamp": {{{timestamp}}},
+                "timestamp": "{{{timestamp}}}",
                 "mode": "{{{mode}}}",
                 "sensors": {
                     "temp": {"value": "25.5", "error": false},
