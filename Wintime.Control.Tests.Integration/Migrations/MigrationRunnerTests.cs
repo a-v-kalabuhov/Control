@@ -3,44 +3,48 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using Testcontainers.PostgreSql;
 using Wintime.Control.Infrastructure.Data;
 using Wintime.Control.Migrations;
+using Wintime.Control.Tests.Integration.Infrastructure;
 using Xunit;
 
 namespace Wintime.Control.Tests.Integration.Migrations;
 
 public class MigrationRunnerTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
-        .Build();
+    private IntegrationTestDatabase? _db;
 
-    public Task InitializeAsync() => _postgres.StartAsync();
-    public Task DisposeAsync() => _postgres.DisposeAsync().AsTask();
+    public async Task InitializeAsync() =>
+        _db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_db != null)
+            await _db.DisposeAsync();
+    }
 
     [Fact]
     public async Task EmptyDatabase_AppliesAllMigrationsFromCurrentAssembly()
     {
-        var result = await RunAsync(_postgres.GetConnectionString());
+        var result = await RunAsync(_db!.ConnectionString);
 
         result.Should().Be(0);
-        await using var db = NewContext(_postgres.GetConnectionString());
+        await using var db = NewContext(_db!.ConnectionString);
         var expected = db.Database.GetMigrations().OrderBy(id => id).ToArray();
-        var applied = await GetAppliedMigrationsAsync(_postgres.GetConnectionString());
+        var applied = await GetAppliedMigrationsAsync(_db!.ConnectionString);
         applied.Should().Equal(expected);
     }
 
     [Fact]
     public async Task SecondRun_SucceedsWithoutChangingMigrationHistory()
     {
-        (await RunAsync(_postgres.GetConnectionString())).Should().Be(0);
-        var before = await GetAppliedMigrationsAsync(_postgres.GetConnectionString());
+        (await RunAsync(_db!.ConnectionString)).Should().Be(0);
+        var before = await GetAppliedMigrationsAsync(_db!.ConnectionString);
 
-        var result = await RunAsync(_postgres.GetConnectionString());
+        var result = await RunAsync(_db!.ConnectionString);
 
         result.Should().Be(0);
-        var after = await GetAppliedMigrationsAsync(_postgres.GetConnectionString());
+        var after = await GetAppliedMigrationsAsync(_db!.ConnectionString);
         after.Should().Equal(before);
     }
 
@@ -57,7 +61,7 @@ public class MigrationRunnerTests : IAsyncLifetime
     [Fact]
     public async Task UnreachableDatabase_ReturnsNonZeroWithoutLongWait()
     {
-        var builder = new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString())
+        var builder = new NpgsqlConnectionStringBuilder(_db!.ConnectionString)
         {
             Host = "127.0.0.1",
             Port = 1,
