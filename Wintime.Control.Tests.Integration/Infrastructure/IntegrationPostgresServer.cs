@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
@@ -175,8 +174,11 @@ internal static class IntegrationPostgresServer
         return new InvalidOperationException($"Этап '{stage}' для БД '{name}' завершился ошибкой.", primary);
     }
 
-    private static Task InitializeTemplateAsync() =>
-        throw new NotImplementedException("Реализуется в Task 4.");
+    private static async Task InitializeTemplateAsync()
+    {
+        await TemplateDatabaseInitializer.InitializeAsync();
+        Interlocked.Increment(ref _templateInitializationCount);
+    }
 
     private sealed record ServerState(PostgreSqlContainer Container, string AdminConnectionString);
 }

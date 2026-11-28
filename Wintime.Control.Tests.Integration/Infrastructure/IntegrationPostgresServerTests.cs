@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
 using Xunit.Abstractions;
@@ -42,6 +43,140 @@ public class IntegrationPostgresServerTests
 
         _output.WriteLine($"ContainerStartCount={IntegrationPostgresServer.ContainerStartCount}");
         _output.WriteLine($"TemplateInitializationCount={IntegrationPostgresServer.TemplateInitializationCount}");
+    }
+
+    [Fact]
+    public async Task LatestTemplate_ContainsRunnerSchemaAndApplicationSeed()
+    {
+        await using var db = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
+
+        // Схема применена существующим MigrationRunner: история совпадает со сборкой ControlDbContext.
+        var expected = new Wintime.Control.Infrastructure.Data.ControlDbContext(
+                new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<
+                    Wintime.Control.Infrastructure.Data.ControlDbContext>()
+                .UseNpgsql(db.ConnectionString).Options)
+            .Database.GetMigrations().OrderBy(id => id).ToArray();
+
+        await using var conn = new NpgsqlConnection(db.ConnectionString);
+        await conn.OpenAsync();
+
+        var applied = new List<string>();
+        await using (var cmd = new NpgsqlCommand(
+            "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\"", conn))
+        await using (var reader = await cmd.ExecuteReaderAsync())
+            while (await reader.ReadAsync())
+                applied.Add(reader.GetString(0));
+        applied.Should().Equal(expected);
+
+        // Прикладной сид Program: дефолтная смена 08:00–17:00.
+        await using (var cmd = new NpgsqlCommand("SELECT COUNT(*) FROM \"Shifts\"", conn))
+            (await cmd.ExecuteScalarAsync()).Should().Be(1L);
+
+        // Общие тестовые пользователи.
+        await using (var cmd = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM \"Users\" WHERE \"UserName\" IN " +
+            "('test_manager','test_adjuster','test_observer','test_inactive')", conn))
+            (await cmd.ExecuteScalarAsync()).Should().Be(4L);
+
+        // Случайных сущностей конкретной фабрики в эталонной БД нет.
+        await using (var cmd = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM \"Templates\" WHERE \"Name\" = 'Test Template'", conn))
+            (await cmd.ExecuteScalarAsync()).Should().Be(0L);
+    }
+
+    [Fact]
+    public async Task LatestDatabases_UseOneContainerAndIndependentState()
+    {
+        await using var first = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
+        await using var second = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
+
+        first.DatabaseName.Should().NotBe(second.DatabaseName);
+        IntegrationPostgresServer.ContainerStartCount.Should().Be(1);
+        IntegrationPostgresServer.TemplateInitializationCount.Should().Be(1);
+        _output.WriteLine($"ContainerStartCount={IntegrationPostgresServer.ContainerStartCount}");
+        _output.WriteLine($"TemplateInitializationCount={IntegrationPostgresServer.TemplateInitializationCount}");
+
+        // Одинаковая начальная схема.
+        async Task<int> TableCountAsync(IntegrationTestDatabase db)
+        {
+            await using var conn = new NpgsqlConnection(db.ConnectionString);
+            await conn.OpenAsync();
+            await using var cmd = new NpgsqlCommand(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'", conn);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        }
+        (await TableCountAsync(first)).Should().Be(await TableCountAsync(second));
+
+        // Изменение в первой копии не видно во второй.
+        await using (var conn1 = new NpgsqlConnection(first.ConnectionString))
+        {
+            await conn1.OpenAsync();
+            await using var cmd = new NpgsqlCommand(
+                "UPDATE \"Users\" SET \"FullName\" = 'Changed In First' WHERE \"UserName\" = 'test_manager'", conn1);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        await using (var conn2 = new NpgsqlConnection(second.ConnectionString))
+        {
+            await conn2.OpenAsync();
+            await using var cmd = new NpgsqlCommand(
+                "SELECT \"FullName\" FROM \"Users\" WHERE \"UserName\" = 'test_manager'", conn2);
+            (await cmd.ExecuteScalarAsync()).Should().Be("Test Manager");
+        }
+
+        // И в следующей копии.
+        await using var third = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
+        await using var conn3 = new NpgsqlConnection(third.ConnectionString);
+        await conn3.OpenAsync();
+        await using (var cmd = new NpgsqlCommand(
+            "SELECT \"FullName\" FROM \"Users\" WHERE \"UserName\" = 'test_manager'", conn3))
+            (await cmd.ExecuteScalarAsync()).Should().Be("Test Manager");
+    }
+
+    [Fact]
+    public async Task LatestTemplate_IsNotChangedByTestMutations()
+    {
+        await using (var first = await IntegrationPostgresServer.CreateLatestDatabaseAsync())
+        {
+            await using var conn = new NpgsqlConnection(first.ConnectionString);
+            await conn.OpenAsync();
+            await using var cmd = new NpgsqlCommand(
+                "DELETE FROM \"Users\" WHERE \"UserName\" = 'test_observer'", conn);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await using var second = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
+        await using var conn2 = new NpgsqlConnection(second.ConnectionString);
+        await conn2.OpenAsync();
+        await using var check = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM \"Users\" WHERE \"UserName\" = 'test_observer'", conn2);
+        (await check.ExecuteScalarAsync()).Should().Be(1L, "эталонная БД не меняется мутациями копий");
+    }
+
+    [Fact]
+    public async Task LatestTemplate_IsQuiescentBeforeCloning()
+    {
+        await using var probe = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
+
+        await using var admin = await IntegrationPostgresServer.OpenAdminConnectionAsync();
+        await using (var cmd = new NpgsqlCommand(
+            "SELECT datallowconn FROM pg_database WHERE datname = @name", admin))
+        {
+            cmd.Parameters.AddWithValue("name", "wintime_it_template_latest");
+            (await cmd.ExecuteScalarAsync()).Should().Be(false);
+        }
+        await using (var cmd = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM pg_stat_activity " +
+            "WHERE datname = @name AND pid <> pg_backend_pid()", admin))
+        {
+            cmd.Parameters.AddWithValue("name", "wintime_it_template_latest");
+            (await cmd.ExecuteScalarAsync()).Should().Be(0L);
+        }
+
+        // Параллельные клоны: ни один не падает с "source database is being accessed by other users".
+        var clones = await Task.WhenAll(Enumerable.Range(0, 3)
+            .Select(_ => IntegrationPostgresServer.CreateLatestDatabaseAsync()));
+        foreach (var clone in clones)
+            await clone.DisposeAsync();
     }
 
     [Fact]
