@@ -25,3 +25,69 @@ Wall-clock — по TRX (`Times start` → `finish`), т.е. чистое вре
 Условия: Windows 10, Docker Desktop, образ `postgres:16-alpine` предзагружен,
 сборка `dotnet build Wintime.Control.sln` выполнена один раз до замеров,
 прогоны последовательные, параллельной нагрузки (Vitest и т.п.) не было.
+
+## Приёмка 1A: инфраструктурные сценарии (UC-8, UC-9)
+
+- **Commit:** `3add174` (этап 1A, общий PostgreSQL-сервер)
+- **Дата:** 2026-11-28
+- **Условия:** те же, что у этапа 0; прогоны строго последовательные. Предсуществующий
+  контейнер `wtctrl-smoke-postgres` (docker-compose, без метки `org.testcontainers`)
+  в проверках очистки не участвует.
+
+### Step 1: `TESTCONTAINERS_RYUK_DISABLED=true` — защита Reaper (ожидаемое падение)
+
+```powershell
+$env:TESTCONTAINERS_RYUK_DISABLED = "true"
+dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"
+$env:TESTCONTAINERS_RYUK_DISABLED = $null
+```
+
+Результат — **ожидаемое падение, приёмка пройдена**: тест упал за 89 мс с
+`System.InvalidOperationException : Этап 'проверка Resource Reaper': Testcontainers Resource
+Reaper отключён (TESTCONTAINERS_RYUK_DISABLED или конфигурация)...` (exit code 1).
+`docker ps -a` после прогона: новых контейнеров `postgres:16-alpine` нет — только
+предсуществующий `wtctrl-smoke-postgres`; частично созданный контейнер отсутствует
+(проверка Reaper выполняется до создания контейнера).
+
+### Step 2: Два последовательных полных прогона — очистка контейнеров
+
+| Прогон | Wall-clock (TRX) | Passed | Failed | ContainerId | ResourceReaperSessionId |
+|---|---|---|---|---|---|
+| 1 | 2 мин 21,7 с (2 m 20 s) | 777 | 0 | `07160355a941d41e517f166b344da9da5a6b3a471d71914f1349dc5f99b02c53` | `e6724af4-8943-44ec-94be-9bb0d9ba6119` |
+| 2 | 2 мин 26,6 с (2 m 25 s) | 777 | 0 | `53388d738cb4ed3b94f61ba260d8ce93e3f27f9a90caccaa0abce4f38a20a450` | `99abaa3a-3490-431d-a379-ad697b25bc96` |
+
+TRX: `TestResults/integration-cleanup-1.trx`, `TestResults/integration-cleanup-2.trx`.
+После каждого прогона выдержка 60 с, затем `docker ps -a --filter "label=org.testcontainers"`
+— **пусто** (ни запущенных, ни остановленных контейнеров прогона). `ContainerId` и
+`ResourceReaperSessionId` прогонов различаются: каждый testhost поднимает новый контейнер
+под новой сессией Resource Reaper, и Reaper убирает его после завершения процесса.
+
+### Step 3: Migration-only testhost
+
+```powershell
+dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations|FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema" --logger "trx;LogFileName=integration-migration-only.trx"
+```
+
+Результат — **зелёный**: 37/37 passed за 20 с. В TRX-output теста
+`EmptyDatabases_StartWithoutApplicationSchema` (executionId `cc81402c-…`):
+`ContainerStartCount=1`, `TemplateInitializationCount=0` — эталонная БД в migration-only
+прогоне не готовится, контейнер ровно один.
+
+### Step 4: Ветка «сбой после частичного создания контейнера» — покрыто код-ревью
+
+Детерминированный ручной сценарий невозможен без изменения production-пути; приёмка
+закрыта код-ревью `IntegrationPostgresServer.StartServerAsync`
+(`Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs`, строки 86–138):
+
+- проверка Resource Reaper — до создания контейнера (строки 89–93);
+- при исключении из `container.StartAsync()` выполняется явный `container.DisposeAsync()`
+  (строки 120–124);
+- ошибка освобождения не заменяет первичный сбой: бросается `AggregateException` с обоими
+  исключениями (строки 125–130);
+- первичная ошибка оборачивается в `InvalidOperationException` этапа «запуск контейнера»
+  с исходным inner exception (строки 131–132).
+
+Семантика подтверждена; зафиксировано как **«покрыто код-ревью, не ручным сценарием»**.
+Контейнер при таком сбое остаётся под меткой Resource Reaper той же session — очистка
+подтверждается Step 2 (отсутствие контейнеров после прогонов). Дополнительно после Step 3
+`docker ps -a --filter "label=org.testcontainers"` — пусто.
