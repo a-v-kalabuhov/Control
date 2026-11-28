@@ -111,6 +111,7 @@ internal static class IntegrationPostgresServer
         // 3. Единая точка конфигурации контейнера (1B добавит WithTmpfsMount сюда).
         var container = new PostgreSqlBuilder()
             .WithImage("postgres:16-alpine")
+            .WithTmpfsMount("/var/lib/postgresql/data")
             .Build();
 
         try

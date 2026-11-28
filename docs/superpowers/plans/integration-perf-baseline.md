@@ -154,3 +154,56 @@ Wall-clock — по TRX (`Times start` → `finish`); сумма длитель�
 разрыв между суммой методов и wall-clock (~300 с) был занят созданием и ожиданием
 контейнеров, в 1A контейнер один и этот разрыв сжался до ~50 с (старт testhost,
 инициализация эталонной БД, клонирование).
+
+## Этап 1B: tmpfs для каталога данных (Task 11)
+
+- **Дата:** 2026-11-28
+- **Изменение:** `.WithTmpfsMount("/var/lib/postgresql/data")` в единой точке конфигурации
+  `IntegrationPostgresServer.StartServerAsync`; fallback на диск не добавлялся.
+- **Команда прогона:** `dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-N.trx"`
+- **Условия:** те же, что у этапа 0; функциональная приёмка и три замера выполнены строго
+  последовательно после одной сборки, параллельной нагрузки не было.
+
+### Подтверждение tmpfs и функциональная приёмка
+
+`dotnet build Wintime.Control.Tests.Integration` — успешно, 0 errors. Точечный тест
+`EmptyDatabases_StartWithoutApplicationSchema` — 1/1 passed, 0 failed. Во время полного
+функционального прогона `docker inspect daebcd57e199 --format "{{json .HostConfig.Tmpfs}}"`
+вернул `null`, однако непосредственно фактический mount подтверждён тем же Docker inspect:
+
+```text
+docker inspect daebcd57e199 --format "Tmpfs={{json .HostConfig.Tmpfs}} Mounts={{json .Mounts}}"
+Tmpfs=null Mounts=[{"Type":"tmpfs","Source":"","Destination":"/var/lib/postgresql/data","Mode":"","RW":true,"Propagation":""}]
+```
+
+Таким образом, на Docker Desktop (server 29.9.3) путь не отображается в
+`HostConfig.Tmpfs`, но `/var/lib/postgresql/data` смонтирован с типом `tmpfs` в `Mounts`.
+Полный ContainerId контейнера проверки:
+`daebcd57e1993248cbad0828ab7ef9895c0ee54482178ac8a27a5ee5a1fca5b0`.
+
+Функциональная приёмка `dotnet test Wintime.Control.Tests.Integration --no-build` —
+**777/777 passed, 0 failed** (vstest: 2 мин 8 с). Два замера `docker stats --no-stream`
+во время этого прогона показали 245,2 и 245,6 МиБ при лимите Docker VM 15,58 ГиБ
+(1,54 %), без роста к лимиту. OOM и ошибок записи нет ни в приёмке, ни в трёх замерах.
+
+### Три замера 1B
+
+| Прогон | Wall-clock (TRX) | Passed | Failed | Skipped | TRX |
+|---|---|---|---|---|---|
+| 1 | 2 мин 9,8 с (2 m 9 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1b-1.trx` |
+| 2 | 2 мин 8,4 с (2 m 7 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1b-2.trx` |
+| 3 | 2 мин 9,0 с (2 m 8 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1b-3.trx` |
+
+- **Медиана wall-clock:** **2 мин 9,0 с (129,0 с)**, разброс 128,4–129,8 с (1,46 с;
+  точные значения 129,834 / 128,374 / 129,001 с).
+- **Упавшие тесты:** нет во всех трёх прогонах; OOM и ошибок записи нет.
+
+### Сравнение с 1A
+
+| Набор | Медиана wall-clock | Разброс wall-clock |
+|---|---|---|
+| 1A | 136,8 с | 135,2–137,8 с (2,6 с) |
+| **1B (tmpfs)** | **129,0 с** | **128,4–129,8 с (1,46 с)** |
+
+**Подтверждённое ускорение:** медиана уменьшилась на **7,8 с (−5,7 %)** относительно 1A.
+Разница превышает разброс обоих наборов, а диапазоны 1A и 1B не пересекаются.
