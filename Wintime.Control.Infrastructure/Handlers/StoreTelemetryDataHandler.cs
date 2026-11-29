@@ -9,11 +9,16 @@ namespace Wintime.Control.Infrastructure.Handlers;
 public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 {
     private readonly ControlDbContext _dbContext;
+    private readonly Wintime.Control.Core.Interfaces.ITelemetryStreamResolver _streamResolver;
     private readonly ILogger<StoreTelemetryDataHandler> _logger;
 
-    public StoreTelemetryDataHandler(ControlDbContext dbContext, ILogger<StoreTelemetryDataHandler> logger)
+    public StoreTelemetryDataHandler(
+        ControlDbContext dbContext,
+        Wintime.Control.Core.Interfaces.ITelemetryStreamResolver streamResolver,
+        ILogger<StoreTelemetryDataHandler> logger)
     {
         _dbContext = dbContext;
+        _streamResolver = streamResolver;
         _logger = logger;
     }
 
@@ -74,27 +79,8 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
             return false;
         }
 
-        // PZP-39: разрешаем пары (ImmId, ParameterName) в StreamId, лениво создавая потоки.
-        // Промежуточная версия без кеша; финальная — TelemetryStreamResolver (Task 3).
-        var names = entries.Select(e => e.Name).Distinct(StringComparer.Ordinal).ToArray();
-        var streams = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
-            .ToDictionaryAsync(
-                _dbContext.TelemetryStreams.Where(s => s.ImmId == immId && names.Contains(s.ParameterName)),
-                s => s.ParameterName, s => s.Id, StringComparer.Ordinal);
-
-        var created = new List<TelemetryStream>();
-        foreach (var name in names.Where(n => !streams.ContainsKey(n)))
-        {
-            var stream = new TelemetryStream { ImmId = immId, ParameterName = name };
-            _dbContext.TelemetryStreams.Add(stream);
-            created.Add(stream);
-        }
-        if (created.Count > 0)
-        {
-            await _dbContext.SaveChangesAsync();
-            foreach (var stream in created)
-                streams[stream.ParameterName] = stream.Id;
-        }
+        var streams = await _streamResolver.ResolveForWriteAsync(
+            immId, entries.Select(e => e.Name).ToArray());
 
         _dbContext.Telemetry.AddRange(entries.Select(e => new Telemetry
         {

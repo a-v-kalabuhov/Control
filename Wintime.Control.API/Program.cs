@@ -194,6 +194,7 @@ builder.Services.AddScoped<IReleaseForecastService, ReleaseForecastService>();
 builder.Services.AddScoped<IPlanConflictService, PlanConflictService>();
 builder.Services.AddScoped<ITaskResultsService, TaskResultsService>();
 builder.Services.AddScoped<ITelemetryAdministrationService, TelemetryAdministrationService>();
+builder.Services.AddSingleton<ITelemetryStreamResolver, TelemetryStreamResolver>();
 // Report Service
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IPdfReportService, PdfReportService>();
