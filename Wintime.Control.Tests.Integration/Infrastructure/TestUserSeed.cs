@@ -45,6 +45,12 @@ internal static class TestUserSeed
             IsActive = isActive
         };
 
-        await userManager.CreateAsync(user, password);
+        var result = await userManager.CreateAsync(user, password);
+        if (!result.Succeeded)
+        {
+            var errors = string.Join("; ", result.Errors.Select(e => $"{e.Code}: {e.Description}"));
+            throw new InvalidOperationException(
+                $"Не удалось создать тестового пользователя '{userName}': {errors}");
+        }
     }
 }

@@ -19,10 +19,14 @@ public class IntegrationPostgresServerTests
     [Fact]
     public async Task EmptyDatabases_StartWithoutApplicationSchema()
     {
+        using var initializationGate =
+            await IntegrationPostgresServer.LockTemplateInitializationForTestingAsync();
+        var templateCountBefore = IntegrationPostgresServer.TemplateInitializationCount;
+
         await using var db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
 
-        // TemplateInitializationCount=0 проверяется внешней migration-only приёмкой
-        // (Task 8 Step 3): здесь счётчик гонится с инициализацией фабрик вне коллекции.
+        IntegrationPostgresServer.TemplateInitializationCount.Should().Be(templateCountBefore,
+            "CreateEmptyDatabaseAsync не должен запускать подготовку эталонной БД");
 
         await using var conn = new NpgsqlConnection(db.ConnectionString);
         await conn.OpenAsync();
@@ -180,21 +184,79 @@ public class IntegrationPostgresServerTests
     [Fact]
     public async Task DisposedDatabase_IsRemoved()
     {
-        await using var latest = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
-        var name = latest.DatabaseName;
-        await using (var conn = new NpgsqlConnection(latest.ConnectionString))
-            await conn.OpenAsync();
+        var factories = new Func<Task<IntegrationTestDatabase>>[]
+        {
+            IntegrationPostgresServer.CreateLatestDatabaseAsync,
+            IntegrationPostgresServer.CreateEmptyDatabaseAsync
+        };
 
-        await latest.DisposeAsync();
+        foreach (var createDatabase in factories)
+        {
+            await using var db = await createDatabase();
+            var name = db.DatabaseName;
+            await using (var conn = new NpgsqlConnection(db.ConnectionString))
+                await conn.OpenAsync();
 
+            await db.DisposeAsync();
+
+            await using var admin = await IntegrationPostgresServer.OpenAdminConnectionAsync();
+            await using var cmd = new NpgsqlCommand(
+                "SELECT COUNT(*) FROM pg_database WHERE datname = @name", admin);
+            cmd.Parameters.AddWithValue("name", name);
+            (await cmd.ExecuteScalarAsync()).Should().Be(0L,
+                $"удалённой БД '{name}' не должно быть в pg_database");
+
+            // Повторный DisposeAsync безопасен.
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task DisposeAsync_DropFailureContainsDatabaseName()
+    {
+        await using var db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+        var attempts = 0;
+        db.BeforeDropForTesting = () =>
+        {
+            attempts++;
+            return attempts == 1
+                ? Task.FromException(new InvalidOperationException("transient drop failure"))
+                : Task.CompletedTask;
+        };
+
+        var act = async () => await db.DisposeAsync();
+
+        var exception = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        exception.Message.Should().Contain(db.DatabaseName);
+        exception.InnerException?.Message.Should().Be("transient drop failure");
+
+        await db.DisposeAsync(); // удалить БД после восстановления transient-ошибки
+    }
+
+    [Fact]
+    public async Task DisposeAsync_AfterTransientDropFailure_RetriesDrop()
+    {
+        await using var db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+        var attempts = 0;
+        db.BeforeDropForTesting = () =>
+        {
+            attempts++;
+            return attempts == 1
+                ? Task.FromException(new InvalidOperationException("transient drop failure"))
+                : Task.CompletedTask;
+        };
+
+        var firstDispose = async () => await db.DisposeAsync();
+        await firstDispose.Should().ThrowAsync<InvalidOperationException>();
+
+        await db.DisposeAsync();
+
+        attempts.Should().Be(2, "после transient-ошибки DROP должен быть повторён");
         await using var admin = await IntegrationPostgresServer.OpenAdminConnectionAsync();
         await using var cmd = new NpgsqlCommand(
             "SELECT COUNT(*) FROM pg_database WHERE datname = @name", admin);
-        cmd.Parameters.AddWithValue("name", name);
-        (await cmd.ExecuteScalarAsync()).Should().Be(0L, "удалённой БД не должно быть в pg_database");
-
-        // Повторный DisposeAsync безопасен.
-        await latest.DisposeAsync();
+        cmd.Parameters.AddWithValue("name", db.DatabaseName);
+        (await cmd.ExecuteScalarAsync()).Should().Be(0L);
     }
 
     [Fact]

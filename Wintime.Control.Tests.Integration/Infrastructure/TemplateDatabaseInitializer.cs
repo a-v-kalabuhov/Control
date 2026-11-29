@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Wintime.Control.Migrations;
 
@@ -35,13 +35,7 @@ internal static class TemplateDatabaseInitializer
         }
 
         // Шаг: схема — только существующий MigrationRunner (TD-06). Ненулевой код = faulted.
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:DefaultConnection"] = connectionString
-            })
-            .Build();
-        var migrationResult = await MigrationRunner.RunAsync(configuration, NullLogger.Instance);
+        var migrationResult = await RunMigrationsAsync(connectionString, Console.Error);
         if (migrationResult != 0)
             throw new InvalidOperationException(
                 $"Этап 'миграции эталонной БД': MigrationRunner вернул код {migrationResult}.");
@@ -90,6 +84,17 @@ internal static class TemplateDatabaseInitializer
             await cmd.ExecuteNonQueryAsync();
     }
 
+    internal static async Task<int> RunMigrationsAsync(string connectionString, TextWriter diagnostics)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:DefaultConnection"] = connectionString
+            })
+            .Build();
+        return await MigrationRunner.RunAsync(configuration, new TextWriterLogger(diagnostics));
+    }
+
     private static async Task QuiesceTemplateAsync()
     {
         var name = IntegrationPostgresServer.TemplateDatabaseName;
@@ -122,6 +127,25 @@ internal static class TemplateDatabaseInitializer
                     $"Этап 'quiesce эталонной БД': за {QuiesceTimeout.TotalSeconds:0} с осталось " +
                     $"{backends} backend БД '{name}'.");
             await Task.Delay(100);
+        }
+    }
+
+    private sealed class TextWriterLogger(TextWriter output) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            output.WriteLine(formatter(state, exception));
+            if (exception != null)
+                output.WriteLine(exception);
         }
     }
 

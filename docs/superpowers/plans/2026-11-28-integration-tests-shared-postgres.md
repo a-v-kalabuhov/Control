@@ -1460,7 +1460,7 @@ Run:
 dotnet build Wintime.Control.Tests.Integration
 dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"
 ```
-В отдельном окне во время прогона (или по логам контейнера до остановки): `docker inspect <ContainerId> --format "{{json .HostConfig.Tmpfs}}"` — содержит `/var/lib/postgresql/data`. ContainerId берётся из тестового output. Зафиксировать в perf-файле.
+В отдельном окне во время прогона (или по логам контейнера до остановки): `docker inspect <ContainerId> --format "{{json .Mounts}}"` — содержит mount с `"Type":"tmpfs"` и `"Destination":"/var/lib/postgresql/data"`. ContainerId берётся из тестового output. На Docker Desktop поле `.HostConfig.Tmpfs` может быть `null` даже при активном tmpfs, поэтому проверяется фактический список `.Mounts`. Зафиксировать в perf-файле.
 
 - [ ] **Step 3: Полный прогон и три замера 1B**
 
