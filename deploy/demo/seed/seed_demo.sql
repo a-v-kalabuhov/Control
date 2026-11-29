@@ -593,18 +593,24 @@ INSERT INTO _phase VALUES
   (5, 6, 0.92, false, false, false, 4200, 2600),   -- начало раскрытия
   (6, 3, 1.00, false, false, true,  4200, 4800);   -- раскрытие
 
--- Пачками «ТПА × сутки» (~55 тыс. строк): FK Telemetry.ImmId → Imms копит отложенную проверку на каждую
--- вставленную строку до конца оператора — одним INSERT на ~20 млн строк postgres с лимитом 384 МБ убивает OOM.
+-- Справочник потоков для всех пар «ТПА × сигнал» до основного цикла вставки (PZP-39).
+INSERT INTO "TelemetryStreams" ("ImmId", "ParameterName")
+SELECT DISTINCT c."ImmId", s.name
+FROM "ImmCycles" c
+CROSS JOIN (VALUES ('MoldClosed'), ('Injection'), ('MoldOpened'), ('InjectionPosition'), ('MoldPosition')) s(name)
+ON CONFLICT ("ImmId", "ParameterName") DO NOTHING;
+
+-- Пачками «ТПА × сутки» (~55 тыс. строк): FK Telemetry.StreamId → TelemetryStreams копит отложенную проверку
+-- на каждую вставленную строку до конца оператора — одним INSERT на ~20 млн строк postgres с лимитом 384 МБ убивает OOM.
 DO $$
 DECLARE r record;
 BEGIN
   FOR r IN SELECT DISTINCT "ImmId" AS imm, date_trunc('day', "StartTime") AS d FROM "ImmCycles" ORDER BY 1, 2 LOOP
     -- boolean — в ValueText ("true"/"false"), как пишет StoreTelemetryDataHandler; float — в ValueNumeric
-    INSERT INTO "Telemetry" ("ImmId","Timestamp","ParameterName","ValueNumeric","ValueText")
-    SELECT c."ImmId",
+    INSERT INTO "Telemetry" ("StreamId","Timestamp","ValueNumeric","ValueText")
+    SELECT st."Id",
            CASE WHEN ph.frac IS NULL THEN c."InjectionStartTime" + c."InjectionDurationMs" * interval '1 millisecond'
                 ELSE c."StartTime" + ph.frac * c."DurationSeconds" * interval '1 second' END,
-           s.name,
            CASE s.name
              WHEN 'InjectionPosition' THEN round(COALESCE(ph.screw + random() * 20 - 10, c."Cushion")::numeric, 1)
              WHEN 'MoldPosition'      THEN round((ph.platen + random() * 20 - 10)::numeric, 1)
@@ -617,8 +623,10 @@ BEGIN
     FROM "ImmCycles" c
     CROSS JOIN (SELECT * FROM _phase WHERE prio <= (SELECT ppc FROM _cfg)) ph
     CROSS JOIN (VALUES ('MoldClosed'), ('Injection'), ('MoldOpened'), ('InjectionPosition'), ('MoldPosition')) s(name)
+    JOIN "TelemetryStreams" st ON st."ImmId" = c."ImmId" AND st."ParameterName" = s.name
     WHERE c."ImmId" = r.imm AND c."StartTime" >= r.d AND c."StartTime" < r.d + interval '1 day'
-      AND c."EndTime" IS NOT NULL;
+      AND c."EndTime" IS NOT NULL
+    ON CONFLICT ("StreamId", "Timestamp") DO NOTHING;
   END LOOP;
 END $$;
 
