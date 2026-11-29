@@ -24,9 +24,16 @@ public class InfrastructureFaultInjectionTests
         var ex = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
         ex.Message.Should().Be("boom before host start", "первичное исключение сохраняется");
 
-        // Lease компенсирован без ожидания штатного DisposeAsync:
-        // новых БД с неизвестными именами проверить нельзя, но сервер остаётся
-        // консистентным — новые lease выдаются и удаляются.
+        factory.AcquiredDatabaseNameForTesting.Should().NotBeNull(
+            "lease выдаётся до инжектируемой ошибки запуска host");
+        await using var admin = await IntegrationPostgresServer.OpenAdminConnectionAsync();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM pg_database WHERE datname = @name", admin);
+        cmd.Parameters.AddWithValue("name", factory.AcquiredDatabaseNameForTesting!);
+        (await cmd.ExecuteScalarAsync()).Should().Be(0L,
+            "компенсирующая очистка должна удалить выданную БД");
+
+        // Сервер остаётся консистентным: новые lease выдаются и удаляются.
         await using var lease = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
         await using var conn = new NpgsqlConnection(lease.ConnectionString);
         await conn.OpenAsync();

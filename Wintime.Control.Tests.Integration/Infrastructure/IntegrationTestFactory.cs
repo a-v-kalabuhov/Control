@@ -32,6 +32,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     internal Func<Task>? BeforeHostStartForTesting { get; set; }
     internal Func<ValueTask>? HostDisposeOverrideForTesting { get; set; }
     internal Func<ValueTask>? LeaseDisposeOverrideForTesting { get; set; }
+    internal string? AcquiredDatabaseNameForTesting { get; private set; }
 
     private string ConnectionString => _database?.ConnectionString
         ?? throw new InvalidOperationException(
@@ -45,6 +46,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         try
         {
             _database = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
+            AcquiredDatabaseNameForTesting = _database.DatabaseName;
 
             if (BeforeHostStartForTesting != null)
                 await BeforeHostStartForTesting();

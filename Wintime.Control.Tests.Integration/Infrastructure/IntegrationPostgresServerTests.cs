@@ -19,12 +19,10 @@ public class IntegrationPostgresServerTests
     [Fact]
     public async Task EmptyDatabases_StartWithoutApplicationSchema()
     {
-        var templateCountBefore = IntegrationPostgresServer.TemplateInitializationCount;
-
         await using var db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
 
-        IntegrationPostgresServer.TemplateInitializationCount.Should().Be(templateCountBefore,
-            "CreateEmptyDatabaseAsync не должен запускать подготовку эталонной БД");
+        // TemplateInitializationCount=0 проверяется внешней migration-only приёмкой
+        // (Task 8 Step 3): здесь счётчик гонится с инициализацией фабрик вне коллекции.
 
         await using var conn = new NpgsqlConnection(db.ConnectionString);
         await conn.OpenAsync();
