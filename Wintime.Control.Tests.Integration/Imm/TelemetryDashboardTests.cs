@@ -29,8 +29,12 @@ public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
         await db.SaveChangesAsync();
 
         // Шаблон TestTemplate содержит датчик "temp" типа float.
-        db.Telemetry.Add(new Telemetry { ImmId = imm.Id, Timestamp = from.AddMinutes(1), ParameterName = "temp", ValueNumeric = 218.4m });
-        db.Telemetry.Add(new Telemetry { ImmId = imm.Id, Timestamp = from.AddMinutes(2), ParameterName = "temp", ValueNumeric = 219.1m });
+        var stream = new TelemetryStream { ImmId = imm.Id, ParameterName = "temp" };
+        db.TelemetryStreams.Add(stream);
+        await db.SaveChangesAsync();
+
+        db.Telemetry.Add(new Telemetry { StreamId = stream.Id, Timestamp = from.AddMinutes(1), ValueNumeric = 218.4m });
+        db.Telemetry.Add(new Telemetry { StreamId = stream.Id, Timestamp = from.AddMinutes(2), ValueNumeric = 219.1m });
         db.ImmCycles.Add(new ImmCycle
         {
             ImmId = imm.Id, StartTime = from.AddMinutes(1), EndTime = from.AddMinutes(2),
@@ -173,8 +177,10 @@ public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
         await db.SaveChangesAsync();
 
         // Точка ДО окна (seed-кандидат) и точка внутри окна.
-        db.Telemetry.Add(new Telemetry { ImmId = imm.Id, Timestamp = from.AddMinutes(-1), ParameterName = "temp", ValueNumeric = 200m });
-        db.Telemetry.Add(new Telemetry { ImmId = imm.Id, Timestamp = from.AddMinutes(1), ParameterName = "temp", ValueNumeric = 210m });
+        var stream = new TelemetryStream { ImmId = imm.Id, ParameterName = "temp" };
+        db.TelemetryStreams.Add(stream);
+        db.Telemetry.Add(new Telemetry { Stream = stream, Timestamp = from.AddMinutes(-1), ValueNumeric = 200m });
+        db.Telemetry.Add(new Telemetry { Stream = stream, Timestamp = from.AddMinutes(1), ValueNumeric = 210m });
         await db.SaveChangesAsync();
 
         var client = await ManagerClientAsync();
@@ -203,8 +209,10 @@ public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
         db.Imms.Add(imm);
         await db.SaveChangesAsync();
 
-        db.Telemetry.Add(new Telemetry { ImmId = imm.Id, Timestamp = from.AddMinutes(-1), ParameterName = "temp", ValueNumeric = 200m });
-        db.Telemetry.Add(new Telemetry { ImmId = imm.Id, Timestamp = from.AddMinutes(1), ParameterName = "temp", ValueNumeric = 210m });
+        var stream = new TelemetryStream { ImmId = imm.Id, ParameterName = "temp" };
+        db.TelemetryStreams.Add(stream);
+        db.Telemetry.Add(new Telemetry { Stream = stream, Timestamp = from.AddMinutes(-1), ValueNumeric = 200m });
+        db.Telemetry.Add(new Telemetry { Stream = stream, Timestamp = from.AddMinutes(1), ValueNumeric = 210m });
         await db.SaveChangesAsync();
 
         var client = await ManagerClientAsync();

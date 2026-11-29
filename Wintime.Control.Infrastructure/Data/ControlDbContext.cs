@@ -20,6 +20,7 @@ public class ControlDbContext : IdentityDbContext<User>
     public DbSet<Event> Events { get; set; }
     public DbSet<DowntimeReason> DowntimeReasons { get; set; }
     public DbSet<Telemetry> Telemetry { get; set; }
+    public DbSet<TelemetryStream> TelemetryStreams { get; set; }
     public DbSet<ImmStatusHistory> ImmStatusHistory { get; set; }
     public DbSet<AppHeartbeat> AppHeartbeat { get; set; }
     public DbSet<Shift> Shifts { get; set; }
@@ -178,13 +179,27 @@ public class ControlDbContext : IdentityDbContext<User>
                 .HasFilter("\"Status\" IN (2, 5)"); // InProgress, Setup
         });
 
-        // Конфигурация Telemetry (Оптимизация)
+        // Конфигурация TelemetryStream (справочник потоков, PZP-39)
+        builder.Entity<TelemetryStream>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Imm).WithMany(i => i.TelemetryStreams).HasForeignKey(e => e.ImmId).OnDelete(DeleteBehavior.Cascade);
+            // Один поток на пару «ТПА + сигнал»; ограничение разрешает гонки конкурентного создания.
+            entity.HasIndex(e => new { e.ImmId, e.ParameterName })
+                  .IsUnique()
+                  .HasDatabaseName("UX_TelemetryStreams_ImmId_ParameterName");
+        });
+
+        // Конфигурация Telemetry (компактная модель, PZP-39)
         builder.Entity<Telemetry>(entity =>
         {
             entity.HasKey(e => e.Id);
-            // Окно телеметрии одного ТПА и выбранные сигналы внутри него.
-            entity.HasIndex(e => new { e.ImmId, e.Timestamp, e.ParameterName })
-                  .HasDatabaseName("IX_Telemetry_ImmId_Timestamp_ParameterName");
+            entity.HasOne(e => e.Stream).WithMany(s => s.Telemetry).HasForeignKey(e => e.StreamId).OnDelete(DeleteBehavior.Cascade);
+            // Естественный ключ измерения: одно значение сигнала ТПА в конкретный момент.
+            // Покрывает оконные range-scan'ы и обратный seek carry-in; DESC не нужен (B-tree обратим).
+            entity.HasIndex(e => new { e.StreamId, e.Timestamp })
+                  .IsUnique()
+                  .HasDatabaseName("UX_Telemetry_StreamId_Timestamp");
         });
 
         // Конфигурация Event

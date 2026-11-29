@@ -52,7 +52,7 @@ public class MigrationRunnerTests : IAsyncLifetime
         await using var db = NewContext(_postgres.GetConnectionString());
         var migrator = db.GetService<IMigrator>();
         var all = db.Database.GetMigrations().ToList();
-        var target = all.Single(m => m.EndsWith("_OptimizeTelemetryIndexes"));
+        var target = all.Single(m => m.EndsWith("_CompactTelemetryStreams"));
         await migrator.MigrateAsync(all[all.IndexOf(target) - 1]);
 
         var builder = new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString())

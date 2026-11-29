@@ -15,7 +15,7 @@ public sealed partial class TelemetryAdministrationApiTests
         var date = new DateOnly(2000, 1, 2);
         var before = await PreviewAsync(client, date);
         var cutoff = new DateTime(2000, 1, 1, 21, 0, 0, DateTimeKind.Utc);
-        var immId = await SeedTelemetryAsync(cutoff.AddTicks(-1), cutoff, cutoff.AddTicks(1));
+        var immId = await SeedTelemetryAsync(cutoff.AddMicroseconds(-1), cutoff, cutoff.AddMicroseconds(1));
         try
         {
             var result = await PreviewAsync(client, date);

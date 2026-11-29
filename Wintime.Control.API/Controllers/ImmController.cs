@@ -437,14 +437,14 @@ public class ImmController : ControllerBase
             .GroupBy(s => s.ParameterName)
             .ToDictionary(g => g.Key, g => g.First().ParameterType);
 
-        // Телеметрия окна с guard по объёму (Take N+1).
+        // Телеметрия окна с guard по объёму (Take N+1). PZP-39: через справочник потоков.
         var maxPoints = _telemetryDashboard.MaxPoints;
         var rows = await _context.Telemetry
-            .Where(t => t.ImmId == id && parameters.Contains(t.ParameterName)
+            .Where(t => t.Stream.ImmId == id && parameters.Contains(t.Stream.ParameterName)
                         && t.Timestamp >= pointsFromUtc && t.Timestamp <= effectiveTo)
             .OrderBy(t => t.Timestamp)
             .Take(maxPoints + 1)
-            .Select(t => new { t.ParameterName, t.Timestamp, t.ValueNumeric, t.ValueText })
+            .Select(t => new { t.Stream.ParameterName, t.Timestamp, t.ValueNumeric, t.ValueText })
             .ToListAsync();
 
         var truncated = rows.Count > maxPoints;
@@ -472,7 +472,7 @@ public class ImmController : ControllerBase
             foreach (var p in parameters.Distinct())
             {
                 var seed = await _context.Telemetry
-                    .Where(t => t.ImmId == id && t.ParameterName == p && t.Timestamp < fromUtc)
+                    .Where(t => t.Stream.ImmId == id && t.Stream.ParameterName == p && t.Timestamp < fromUtc)
                     .OrderByDescending(t => t.Timestamp)
                     .Select(t => new { t.Timestamp, t.ValueNumeric, t.ValueText })
                     .FirstOrDefaultAsync();

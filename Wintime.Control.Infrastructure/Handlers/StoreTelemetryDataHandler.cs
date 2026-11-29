@@ -25,24 +25,19 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 
         var sensorsByName = context.Template!.Sensors.ToDictionary(s => s.ParameterName);
 
-        var entries = new List<Telemetry>(data.Sensors.Count);
+        var entries = new List<(string Name, decimal? Numeric, string? Text)>(data.Sensors.Count);
 
         foreach (var (name, sv) in data.Sensors)
         {
-            var entry = new Telemetry
-            {
-                ImmId = immId,
-                Timestamp = timestamp,
-                ParameterName = name
-            };
+            decimal? numeric = null;
+            string? text = null;
 
             if (name == "cycleCounter")
             {
-                entry.ValueNumeric = decimal.TryParse(sv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numC)
-                    ? numC
-                    : null;
-                if (entry.ValueNumeric is null)
-                    entry.ValueText = sv.Value;
+                if (decimal.TryParse(sv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numC))
+                    numeric = numC;
+                else
+                    text = sv.Value;
             }
             else if (sensorsByName.TryGetValue(name, out var sensorTemplate))
             {
@@ -50,27 +45,27 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
                 {
                     case "float":
                         if (decimal.TryParse(sv.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numF))
-                            entry.ValueNumeric = numF;
+                            numeric = numF;
                         else
-                            entry.ValueText = sv.Value;
+                            text = sv.Value;
                         break;
                     case "int":
                         if (decimal.TryParse(sv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numI))
-                            entry.ValueNumeric = numI;
+                            numeric = numI;
                         else
-                            entry.ValueText = sv.Value;
+                            text = sv.Value;
                         break;
                     default: // string, boolean
-                        entry.ValueText = sv.Value;
+                        text = sv.Value;
                         break;
                 }
             }
             else
             {
-                entry.ValueText = sv.Value; // неизвестный датчик — сохраняем как текст
+                text = sv.Value; // неизвестный датчик — сохраняем как текст
             }
 
-            entries.Add(entry);
+            entries.Add((name, numeric, text));
         }
 
         if (entries.Count == 0)
@@ -79,7 +74,35 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
             return false;
         }
 
-        _dbContext.Telemetry.AddRange(entries);
+        // PZP-39: разрешаем пары (ImmId, ParameterName) в StreamId, лениво создавая потоки.
+        // Промежуточная версия без кеша; финальная — TelemetryStreamResolver (Task 3).
+        var names = entries.Select(e => e.Name).Distinct(StringComparer.Ordinal).ToArray();
+        var streams = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+            .ToDictionaryAsync(
+                _dbContext.TelemetryStreams.Where(s => s.ImmId == immId && names.Contains(s.ParameterName)),
+                s => s.ParameterName, s => s.Id, StringComparer.Ordinal);
+
+        var created = new List<TelemetryStream>();
+        foreach (var name in names.Where(n => !streams.ContainsKey(n)))
+        {
+            var stream = new TelemetryStream { ImmId = immId, ParameterName = name };
+            _dbContext.TelemetryStreams.Add(stream);
+            created.Add(stream);
+        }
+        if (created.Count > 0)
+        {
+            await _dbContext.SaveChangesAsync();
+            foreach (var stream in created)
+                streams[stream.ParameterName] = stream.Id;
+        }
+
+        _dbContext.Telemetry.AddRange(entries.Select(e => new Telemetry
+        {
+            StreamId = streams[e.Name],
+            Timestamp = timestamp,
+            ValueNumeric = e.Numeric,
+            ValueText = e.Text
+        }));
         await _dbContext.SaveChangesAsync();
 
         _logger.LogDebug("IMM {ImmId}: saved {Count} telemetry rows at {Timestamp:O}", immId, entries.Count, timestamp);

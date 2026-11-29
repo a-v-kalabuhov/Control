@@ -22,7 +22,7 @@ public sealed partial class TelemetryAdministrationApiTests
         var date = new DateOnly(2000, 1, 2);
         var cutoff = new DateTime(2000, 1, 1, 21, 0, 0, DateTimeKind.Utc);
         var baseline = await PreviewAsync(client, date);
-        var immId = await SeedTelemetryAsync(cutoff.AddTicks(-1), cutoff, cutoff.AddTicks(1));
+        var immId = await SeedTelemetryAsync(cutoff.AddMicroseconds(-1), cutoff, cutoff.AddMicroseconds(1));
         await SeedRelatedRowsAsync(immId, cutoff);
         try
         {

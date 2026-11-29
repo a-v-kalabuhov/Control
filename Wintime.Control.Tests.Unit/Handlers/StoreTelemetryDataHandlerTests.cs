@@ -44,7 +44,7 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var row = await _dbContext.Telemetry.SingleAsync();
+        var row = await _dbContext.Telemetry.Include(r => r.Stream).SingleAsync();
         row.ValueNumeric.Should().Be(25.5m);
         row.ValueText.Should().BeNull();
     }
@@ -62,7 +62,7 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var row = await _dbContext.Telemetry.SingleAsync();
+        var row = await _dbContext.Telemetry.Include(r => r.Stream).SingleAsync();
         row.ValueNumeric.Should().Be(42m);
         row.ValueText.Should().BeNull();
     }
@@ -80,8 +80,8 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var row = await _dbContext.Telemetry.SingleAsync();
-        row.ParameterName.Should().Be("cycleCounter");
+        var row = await _dbContext.Telemetry.Include(r => r.Stream).SingleAsync();
+        row.Stream.ParameterName.Should().Be("cycleCounter");
         row.ValueNumeric.Should().Be(42m);
         row.ValueText.Should().BeNull();
     }
@@ -99,7 +99,7 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var row = await _dbContext.Telemetry.SingleAsync();
+        var row = await _dbContext.Telemetry.Include(r => r.Stream).SingleAsync();
         row.ValueText.Should().Be("running");
         row.ValueNumeric.Should().BeNull();
     }
@@ -117,7 +117,7 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var row = await _dbContext.Telemetry.SingleAsync();
+        var row = await _dbContext.Telemetry.Include(r => r.Stream).SingleAsync();
         row.ValueText.Should().Be("true");
         row.ValueNumeric.Should().BeNull();
     }
@@ -135,8 +135,8 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var row = await _dbContext.Telemetry.SingleAsync();
-        row.ParameterName.Should().Be("unknown");
+        var row = await _dbContext.Telemetry.Include(r => r.Stream).SingleAsync();
+        row.Stream.ParameterName.Should().Be("unknown");
         row.ValueText.Should().Be("some_value");
         row.ValueNumeric.Should().BeNull();
     }
@@ -154,7 +154,7 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var row = await _dbContext.Telemetry.SingleAsync();
+        var row = await _dbContext.Telemetry.Include(r => r.Stream).SingleAsync();
         row.ValueText.Should().Be("N/A");
         row.ValueNumeric.Should().BeNull();
     }
@@ -181,9 +181,9 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var row = await _dbContext.Telemetry.SingleAsync();
-        row.ImmId.Should().Be(immId);
-        row.ParameterName.Should().Be("temp");
+        var row = await _dbContext.Telemetry.Include(r => r.Stream).SingleAsync();
+        row.Stream.ImmId.Should().Be(immId);
+        row.Stream.ParameterName.Should().Be("temp");
         row.Timestamp.Should().Be(expectedTimestamp);
     }
 
@@ -210,11 +210,11 @@ public class StoreTelemetryDataHandlerTests : IDisposable
 
         await CreateSut().SaveAsync(context);
 
-        var rows = await _dbContext.Telemetry.ToListAsync();
+        var rows = await _dbContext.Telemetry.Include(r => r.Stream).ToListAsync();
         rows.Should().HaveCount(3);
-        rows.Should().ContainSingle(r => r.ParameterName == "temp"   && r.ValueNumeric == 25.0m);
-        rows.Should().ContainSingle(r => r.ParameterName == "cycles" && r.ValueNumeric == 500m);
-        rows.Should().ContainSingle(r => r.ParameterName == "status" && r.ValueText == "running");
+        rows.Should().ContainSingle(r => r.Stream.ParameterName == "temp"   && r.ValueNumeric == 25.0m);
+        rows.Should().ContainSingle(r => r.Stream.ParameterName == "cycles" && r.ValueNumeric == 500m);
+        rows.Should().ContainSingle(r => r.Stream.ParameterName == "status" && r.ValueText == "running");
     }
 
     // =========================================================================

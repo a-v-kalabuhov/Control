@@ -12,8 +12,8 @@ using Wintime.Control.Infrastructure.Data;
 namespace Wintime.Control.Infrastructure.Migrations
 {
     [DbContext(typeof(ControlDbContext))]
-    [Migration("20261127193453_OptimizeTelemetryIndexes")]
-    partial class OptimizeTelemetryIndexes
+    [Migration("20261129124423_CompactTelemetryStreams")]
+    partial class CompactTelemetryStreams
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1336,12 +1336,8 @@ namespace Wintime.Control.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<Guid>("ImmId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ParameterName")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<int>("StreamId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("timestamp with time zone");
@@ -1354,10 +1350,35 @@ namespace Wintime.Control.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ImmId", "Timestamp", "ParameterName")
-                        .HasDatabaseName("IX_Telemetry_ImmId_Timestamp_ParameterName");
+                    b.HasIndex("StreamId", "Timestamp")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Telemetry_StreamId_Timestamp");
 
                     b.ToTable("Telemetry");
+                });
+
+            modelBuilder.Entity("Wintime.Control.Core.Entities.TelemetryStream", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ImmId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ParameterName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImmId", "ParameterName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TelemetryStreams_ImmId_ParameterName");
+
+                    b.ToTable("TelemetryStreams");
                 });
 
             modelBuilder.Entity("Wintime.Control.Core.Entities.Template", b =>
@@ -1974,8 +1995,19 @@ namespace Wintime.Control.Infrastructure.Migrations
 
             modelBuilder.Entity("Wintime.Control.Core.Entities.Telemetry", b =>
                 {
-                    b.HasOne("Wintime.Control.Core.Entities.Imm", "Imm")
+                    b.HasOne("Wintime.Control.Core.Entities.TelemetryStream", "Stream")
                         .WithMany("Telemetry")
+                        .HasForeignKey("StreamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stream");
+                });
+
+            modelBuilder.Entity("Wintime.Control.Core.Entities.TelemetryStream", b =>
+                {
+                    b.HasOne("Wintime.Control.Core.Entities.Imm", "Imm")
+                        .WithMany("TelemetryStreams")
                         .HasForeignKey("ImmId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -2012,7 +2044,7 @@ namespace Wintime.Control.Infrastructure.Migrations
 
                     b.Navigation("ShiftTasks");
 
-                    b.Navigation("Telemetry");
+                    b.Navigation("TelemetryStreams");
                 });
 
             modelBuilder.Entity("Wintime.Control.Core.Entities.Mold", b =>
@@ -2064,6 +2096,11 @@ namespace Wintime.Control.Infrastructure.Migrations
             modelBuilder.Entity("Wintime.Control.Core.Entities.ShiftTask", b =>
                 {
                     b.Navigation("RecipeIngredients");
+                });
+
+            modelBuilder.Entity("Wintime.Control.Core.Entities.TelemetryStream", b =>
+                {
+                    b.Navigation("Telemetry");
                 });
 
             modelBuilder.Entity("Wintime.Control.Core.Entities.Template", b =>

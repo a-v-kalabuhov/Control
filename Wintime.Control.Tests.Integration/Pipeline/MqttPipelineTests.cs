@@ -47,9 +47,10 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
 
         var row = await db.Telemetry
             .AsNoTracking()
-            .SingleAsync(r => r.ImmId == immId && r.ParameterName == "temp");
+            .Include(r => r.Stream)
+            .SingleAsync(r => r.Stream.ImmId == immId && r.Stream.ParameterName == "temp");
 
-        row.ParameterName.Should().Be("temp");
+        row.Stream.ParameterName.Should().Be("temp");
         row.ValueNumeric.Should().Be(25.5m);
         row.ValueText.Should().BeNull();
     }
@@ -63,15 +64,15 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
     {
         var immId = await _factory.CreateFreshImmAsync();
 
-        await RunPipelineAsync(BuildContext(immId, temp: "20.0"));
-        await RunPipelineAsync(BuildContext(immId, temp: "21.0"));
+        await RunPipelineAsync(BuildContext(immId, temp: "20.0", timestampUnix: 1_700_000_000));
+        await RunPipelineAsync(BuildContext(immId, temp: "21.0", timestampUnix: 1_700_000_001));
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
 
         var count = await db.Telemetry
             .AsNoTracking()
-            .CountAsync(r => r.ImmId == immId && r.ParameterName == "temp");
+            .CountAsync(r => r.Stream.ImmId == immId && r.Stream.ParameterName == "temp");
 
         count.Should().Be(2);
     }
@@ -96,6 +97,7 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         // 1. Открытие цикла
         await RunPipelineAsync(BuildCycleContext(
             immId,
+            timestampUnix: 1_700_000_000,
             currentCycleJson: $$$"""
                 {
                     "number": 1,
@@ -120,6 +122,7 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         // 2. Закрытие цикла
         await RunPipelineAsync(BuildCycleContext(
             immId,
+            timestampUnix: 1_700_000_001,
             currentCycleJson: "null",
             lastCycleJson: $$$"""
                 {
@@ -145,6 +148,7 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         // 3. Повторная публикация того же lastCycle — дедупликация
         await RunPipelineAsync(BuildCycleContext(
             immId,
+            timestampUnix: 1_700_000_002,
             currentCycleJson: "null",
             lastCycleJson: $$$"""
                 {
@@ -200,8 +204,8 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
     {
         var immId = await _factory.CreateFreshImmAsync();
 
-        await RunPipelineAsync(BuildContext(immId, mode: "auto"));
-        await RunPipelineAsync(BuildContext(immId, mode: "manual"));
+        await RunPipelineAsync(BuildContext(immId, mode: "auto", timestampUnix: 1_700_000_000));
+        await RunPipelineAsync(BuildContext(immId, mode: "manual", timestampUnix: 1_700_000_001));
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
@@ -268,7 +272,7 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
 
         (await db.Telemetry.AsNoTracking()
-            .AnyAsync(r => r.ImmId == unknownId)).Should().BeFalse();
+            .AnyAsync(r => r.Stream.ImmId == unknownId)).Should().BeFalse();
     }
 
     // =========================================================================
@@ -285,9 +289,10 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
     private static MqttProcessingContext BuildContext(
         Guid immId,
         string temp = "25.5",
-        string mode = "auto")
+        string mode = "auto",
+        long? timestampUnix = null)
     {
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var timestamp = timestampUnix ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var payload   = $$$"""
             {
                 "timestamp": {{{timestamp}}},
@@ -316,9 +321,10 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         Guid immId,
         string currentCycleJson,
         string lastCycleJson,
-        string mode = "auto")
+        string mode = "auto",
+        long? timestampUnix = null)
     {
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var timestamp = timestampUnix ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var payload   = $$$"""
             {
                 "timestamp": {{{timestamp}}},
