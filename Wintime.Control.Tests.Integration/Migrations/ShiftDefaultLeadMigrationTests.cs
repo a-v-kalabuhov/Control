@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using Testcontainers.PostgreSql;
 using Wintime.Control.Infrastructure.Data;
+using Wintime.Control.Tests.Integration.Infrastructure;
 using Xunit;
 
 namespace Wintime.Control.Tests.Integration.Migrations;
@@ -14,13 +14,19 @@ public class ShiftDefaultLeadMigrationTests : IAsyncLifetime
     private const string LeadId = "shift-default-lead-user";
     private const string OtherUserId = "shift-default-other-user";
 
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+    private IntegrationTestDatabase? _db;
 
-    public Task InitializeAsync() => _pg.StartAsync();
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
+    public async Task InitializeAsync() =>
+        _db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_db != null)
+            await _db.DisposeAsync();
+    }
 
     private ControlDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_pg.GetConnectionString()).Options);
+        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_db!.ConnectionString).Options);
 
     [Fact]
     public async Task Up_CreatesPositionKeyedDefaultsWithRestrictUserFkAndNoShiftFk()
@@ -92,7 +98,7 @@ VALUES ({position},'{leadId}');";
 
     private async Task ExecuteSqlAsync(string sql)
     {
-        await using var connection = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var connection = new NpgsqlConnection(_db!.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
@@ -107,7 +113,7 @@ VALUES ({position},'{leadId}');";
 
     private async Task<T> ScalarAsync<T>(string sql)
     {
-        await using var connection = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var connection = new NpgsqlConnection(_db!.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         var value = await command.ExecuteScalarAsync();

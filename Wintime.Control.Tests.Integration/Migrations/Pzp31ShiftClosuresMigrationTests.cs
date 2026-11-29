@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using Testcontainers.PostgreSql;
 using Wintime.Control.Infrastructure.Data;
+using Wintime.Control.Tests.Integration.Infrastructure;
 using Xunit;
 
 namespace Wintime.Control.Tests.Integration.Migrations;
@@ -33,13 +33,19 @@ public class Pzp31ShiftClosuresMigrationTests : IAsyncLifetime
         "ShiftClosures", "ShiftClosureEntries", "ShiftClosureOutputShares", "ShiftClosureCorrections"
     };
 
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+    private IntegrationTestDatabase? _db;
 
-    public Task InitializeAsync() => _pg.StartAsync();
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
+    public async Task InitializeAsync() =>
+        _db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_db != null)
+            await _db.DisposeAsync();
+    }
 
     private ControlDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_pg.GetConnectionString()).Options);
+        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_db!.ConnectionString).Options);
 
     [Fact]
     public async Task Up_creates_exact_typed_snapshot_schema_and_cycle_index()
@@ -450,7 +456,7 @@ VALUES ('{id}',TIMESTAMPTZ '2026-11-18T15:30:00Z','{ChangedById}','[]'::jsonb,no
 
     private async Task<Dictionary<string, (string Type, bool Nullable)>> GetColumnsAsync(string table)
     {
-        await using var conn = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var conn = new NpgsqlConnection(_db!.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(@"
 SELECT column_name, data_type, is_nullable FROM information_schema.columns
@@ -469,7 +475,7 @@ WHERE table_schema = 'public' AND table_name = @table", conn);
 
     private async Task ExecuteSqlAsync(string sql)
     {
-        await using var conn = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var conn = new NpgsqlConnection(_db!.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         await cmd.ExecuteNonQueryAsync();
@@ -477,7 +483,7 @@ WHERE table_schema = 'public' AND table_name = @table", conn);
 
     private async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
     {
-        await using var conn = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var conn = new NpgsqlConnection(_db!.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         foreach (var (name, parameterValue) in parameters)

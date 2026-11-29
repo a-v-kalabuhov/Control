@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using Testcontainers.PostgreSql;
 using Wintime.Control.Infrastructure.Data;
+using Wintime.Control.Tests.Integration.Infrastructure;
 using Xunit;
 
 namespace Wintime.Control.Tests.Integration.Migrations;
@@ -12,13 +12,19 @@ namespace Wintime.Control.Tests.Integration.Migrations;
 /// <summary>PZP-36: одноразовый перенос максимума ПФ в рабочую гнёздовость существующего задания.</summary>
 public class Pzp36CavitiesMigrationTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+    private IntegrationTestDatabase? _db;
 
-    public Task InitializeAsync() => _pg.StartAsync();
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
+    public async Task InitializeAsync() =>
+        _db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_db != null)
+            await _db.DisposeAsync();
+    }
 
     private ControlDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_pg.GetConnectionString()).Options);
+        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_db!.ConnectionString).Options);
 
     [Fact]
     public async Task Up_BackfillsTaskFromMold_AndPreservesCycleSnapshot()
@@ -34,7 +40,7 @@ public class Pzp36CavitiesMigrationTests : IAsyncLifetime
         var moldId = Guid.NewGuid();
         var taskId = Guid.NewGuid();
         var cycleId = Guid.NewGuid();
-        await using (var conn = new NpgsqlConnection(_pg.GetConnectionString()))
+        await using (var conn = new NpgsqlConnection(_db!.ConnectionString))
         {
             await conn.OpenAsync();
             await using var cmd = new NpgsqlCommand($@"
@@ -57,7 +63,7 @@ SELECT '{cycleId}',now(),""Id"",'{moldId}','{taskId}',now(),60,1,TRUE FROM ""Imm
 
         await migrator.MigrateAsync(target);
 
-        await using var verify = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var verify = new NpgsqlConnection(_db!.ConnectionString);
         await verify.OpenAsync();
         await using var taskCmd = new NpgsqlCommand("SELECT \"Cavities\" FROM \"ShiftTasks\" WHERE \"Id\" = @id", verify);
         taskCmd.Parameters.AddWithValue("id", taskId);

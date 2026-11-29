@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using Testcontainers.PostgreSql;
 using Wintime.Control.Infrastructure.Data;
+using Wintime.Control.Tests.Integration.Infrastructure;
 using Xunit;
 
 namespace Wintime.Control.Tests.Integration.Migrations;
@@ -12,13 +12,19 @@ namespace Wintime.Control.Tests.Integration.Migrations;
 /// <summary>PZP-24: перенос весов с непустой БД до удаления колонки ПФ.</summary>
 public class Pzp24ProductPartWeightMigrationTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+    private IntegrationTestDatabase? _db;
 
-    public Task InitializeAsync() => _pg.StartAsync();
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
+    public async Task InitializeAsync() =>
+        _db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_db != null)
+            await _db.DisposeAsync();
+    }
 
     private ControlDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_pg.GetConnectionString()).Options);
+        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_db!.ConnectionString).Options);
 
     [Fact]
     public async Task Up_CopiesMoldWeightsToProductsAndTasks_ThenDropsMoldColumn()
@@ -36,7 +42,7 @@ public class Pzp24ProductPartWeightMigrationTests : IAsyncLifetime
         var mold2Id = Guid.NewGuid();
         var task1Id = Guid.NewGuid();
         var task2Id = Guid.NewGuid();
-        await using (var conn = new NpgsqlConnection(_pg.GetConnectionString()))
+        await using (var conn = new NpgsqlConnection(_db!.ConnectionString))
         {
             await conn.OpenAsync();
             await using var cmd = new NpgsqlCommand($@"
@@ -61,7 +67,7 @@ SELECT '{task2Id}',0,0,now(),0,""Id"",'{mold2Id}','{product1Id}',100,current_dat
 
         await migrator.MigrateAsync(target);
 
-        await using var verifyConn = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var verifyConn = new NpgsqlConnection(_db!.ConnectionString);
         await verifyConn.OpenAsync();
 
         // Контекст описывает последнюю схему, а здесь база остановлена на PZP-24:
