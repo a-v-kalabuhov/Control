@@ -262,6 +262,42 @@ public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task DuplicateParameters_ShareSeedOnlyPoints()
+    {
+        var from = new DateTime(2026, 7, 27, 8, 0, 0, DateTimeKind.Utc);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+        var imm = new Core.Entities.Imm
+        {
+            Name = $"IMM-{Guid.NewGuid():N}", TemplateId = _factory.TestTemplateId, IsActive = true
+        };
+        db.Imms.Add(imm);
+        var stream = new TelemetryStream { ImmId = imm.Id, ParameterName = "temp" };
+        db.TelemetryStreams.Add(stream);
+        db.Telemetry.Add(new Telemetry
+        {
+            Stream = stream, Timestamp = from.AddMinutes(-5), ValueNumeric = 200m
+        });
+        await db.SaveChangesAsync();
+
+        var client = await ManagerClientAsync();
+        var url = $"/api/imm/{imm.Id}/telemetry-dashboard?from={from:O}&to={from.AddHours(1):O}&parameters=temp&parameters=temp";
+        var resp = await client.GetAsync(url);
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var dto = await resp.Content.ReadFromJsonAsync<TelemetryDashboardDto>();
+        dto!.Signals.Should().HaveCount(2);
+        foreach (var signal in dto.Signals)
+        {
+            signal.ParameterName.Should().Be("temp");
+            var point = signal.Points.Should().ContainSingle(
+                "каждый дубликат получает ровно одну общую seed-точку даже без оконных строк").Which;
+            point.T.Should().Be(from.AddMinutes(-5));
+            point.Num.Should().Be(200m);
+        }
+    }
+
+    [Fact]
     public async Task Truncated_GlobalLimitAcrossStreams()
     {
         // В тестовой фабрике MaxPoints = 3.
@@ -325,7 +361,7 @@ public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var dto = await resp.Content.ReadFromJsonAsync<TelemetryDashboardDto>();
-        dto!.Signals[0].Points.Should().ContainSingle(p => p.Num == 1m,
+        dto!.Signals[0].Points.Should().ContainSingle().Which.Num.Should().Be(1m,
             "точка после effectiveTo = min(toUtc, nowUtc) не возвращается");
     }
 
@@ -345,15 +381,19 @@ public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
         db.TelemetryStreams.AddRange(withSeed, withoutSeed);
         await db.SaveChangesAsync();
         db.Telemetry.AddRange(
-            // seed до окна + две точки внутри для temp
+            // Последняя из двух pre-window точек обязана стать seed (DESC LIMIT 1).
+            new Telemetry { StreamId = withSeed.Id, Timestamp = from.AddMinutes(-10), ValueNumeric = 90m },
             new Telemetry { StreamId = withSeed.Id, Timestamp = from.AddMinutes(-5), ValueNumeric = 100m },
+            // Точка ровно на левой границе — оконная (>=), а не carry-in (<).
+            // Одна дополнительная внутренняя точка оставляет temp + pressure в пределах MaxPoints = 3.
+            new Telemetry { StreamId = withSeed.Id, Timestamp = from, ValueNumeric = 99m },
             new Telemetry { StreamId = withSeed.Id, Timestamp = from.AddMinutes(1), ValueNumeric = 101m },
-            new Telemetry { StreamId = withSeed.Id, Timestamp = from.AddMinutes(2), ValueNumeric = 102m },
-            // у pressure точки только внутри окна — seed-точки быть не должно
+            // У pressure точка только внутри окна — seed-точки быть не должно.
             new Telemetry { StreamId = withoutSeed.Id, Timestamp = from.AddMinutes(1), ValueNumeric = 5m });
         await db.SaveChangesAsync();
 
         var client = await ManagerClientAsync();
+        TelemetryTableSqlProbe.Reset();
         var url = $"/api/imm/{imm.Id}/telemetry-dashboard?from={from:O}&to={from.AddHours(1):O}&parameters=temp&parameters=pressure";
         var resp = await client.GetAsync(url);
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -361,9 +401,12 @@ public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
         var dto = await resp.Content.ReadFromJsonAsync<TelemetryDashboardDto>();
         var temp = dto!.Signals.Single(s => s.ParameterName == "temp");
         temp.Points.Should().HaveCount(3);
-        temp.Points[0].T.Should().Be(from.AddMinutes(-5), "seed-точка строго до левой границы окна");
-        temp.Points[0].Num.Should().Be(100m);
+        temp.Points.Select(p => p.T).Should().Equal(
+            from.AddMinutes(-5), from, from.AddMinutes(1));
+        temp.Points.Select(p => p.Num).Should().Equal(100m, 99m, 101m);
         var pressure = dto.Signals.Single(s => s.ParameterName == "pressure");
-        pressure.Points.Should().ContainSingle(p => p.Num == 5m);
+        pressure.Points.Should().ContainSingle().Which.Num.Should().Be(5m);
+        TelemetryTableSqlProbe.CommandsOnTelemetry.Should().Be(2,
+            "один оконный запрос + один пакетный carry-in");
     }
 }

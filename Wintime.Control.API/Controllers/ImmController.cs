@@ -485,11 +485,16 @@ public class ImmController : ControllerBase
                 T = r.Timestamp, Num = r.ValueNumeric, Txt = r.ValueText
             }).ToList());
 
+        // Канонический список на имя: дубликаты параметра разделяют один объект,
+        // поэтому carry-in ниже добавляется один раз и попадает во все дубликаты.
+        foreach (var name in requestedNames)
+            pointsByName.TryAdd(name, new List<TelemetryPointDto>());
+
         var signals = parameters.Select(p => new TelemetrySignalDto
         {
             ParameterName = p,
             Type = typeByName.TryGetValue(p, out var tp) ? tp : "string",
-            Points = pointsByName.TryGetValue(p, out var pts) ? pts : new List<TelemetryPointDto>(),
+            Points = pointsByName[p],
         }).ToList();
 
         // Seed-точка (carry-in): значение сигнала на левой границе окна берём из последней записи
@@ -514,8 +519,10 @@ public class ImmController : ControllerBase
             {
                 if (!seedByStreamId.TryGetValue(streamId, out var seed))
                     continue;
-                var sig = signals.FirstOrDefault(s => s.ParameterName == name);
-                sig?.Points.Insert(0, new TelemetryPointDto { T = seed.Timestamp, Num = seed.ValueNumeric, Txt = seed.ValueText });
+                if (pointsByName.TryGetValue(name, out var points))
+                {
+                    points.Insert(0, new TelemetryPointDto { T = seed.Timestamp, Num = seed.ValueNumeric, Txt = seed.ValueText });
+                }
             }
         }
 
