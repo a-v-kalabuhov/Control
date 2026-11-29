@@ -122,6 +122,10 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
             (int)r["StreamId"]! == tempStreamId
             && (DateTime)r["Timestamp"]! == new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc)
             && (decimal)r["ValueNumeric"]! == 100.5m);
+        rows.Should().Contain(r =>
+            (int)r["StreamId"]! == tempStreamId
+            && (DateTime)r["Timestamp"]! == new DateTime(2026, 1, 1, 10, 1, 0, DateTimeKind.Utc)
+            && (decimal)r["ValueNumeric"]! == 101.5m);
         rows.Should().NotContain(r => r["ValueNumeric"] as decimal? == 999.0m,
             "повторная доставка сохраняет значение строки с минимальным исходным Id");
         rows.Should().Contain(r =>
@@ -171,7 +175,8 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
             .Contain("PK_Telemetry").And.Contain("PK_TelemetryStreams");
 
         var indexes = await QueryAsync("""
-            SELECT ic.relname, ix.indisunique, ix.indisprimary
+            SELECT ic.relname, ix.indisunique, ix.indisprimary,
+                   pg_get_indexdef(ix.indexrelid) AS indexdef
             FROM pg_index ix
             JOIN pg_class tc ON tc.oid = ix.indrelid
             JOIN pg_class ic ON ic.oid = ix.indexrelid
@@ -182,9 +187,14 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
         indexes.Select(r => (string)r["relname"]!).Should().BeEquivalentTo(
             "PK_Telemetry", "UX_Telemetry_StreamId_Timestamp",
             "PK_TelemetryStreams", "UX_TelemetryStreams_ImmId_ParameterName");
-        var uniqueIndex = indexes.Single(r => (string)r["relname"]! == "UX_Telemetry_StreamId_Timestamp");
-        ((bool)uniqueIndex["indisunique"]!).Should().BeTrue();
-        ((bool)uniqueIndex["indisprimary"]!).Should().BeFalse();
+        var telemetryUniqueIndex = indexes.Single(r => (string)r["relname"]! == "UX_Telemetry_StreamId_Timestamp");
+        ((bool)telemetryUniqueIndex["indisunique"]!).Should().BeTrue();
+        ((bool)telemetryUniqueIndex["indisprimary"]!).Should().BeFalse();
+        ((string)telemetryUniqueIndex["indexdef"]!).Should().EndWith("(\"StreamId\", \"Timestamp\")");
+        var streamsUniqueIndex = indexes.Single(r => (string)r["relname"]! == "UX_TelemetryStreams_ImmId_ParameterName");
+        ((bool)streamsUniqueIndex["indisunique"]!).Should().BeTrue();
+        ((bool)streamsUniqueIndex["indisprimary"]!).Should().BeFalse();
+        ((string)streamsUniqueIndex["indexdef"]!).Should().EndWith("(\"ImmId\", \"ParameterName\")");
     }
 
     [Fact]
@@ -291,6 +301,10 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
         rows.Should().OnlyContain(r => (Guid)r["ImmId"]! == ImmId);
         rows.Should().Contain(r =>
             (string)r["ParameterName"]! == "temp" && (decimal)r["ValueNumeric"]! == 100.5m);
+        rows.Should().Contain(r =>
+            (string)r["ParameterName"]! == "temp"
+            && (DateTime)r["Timestamp"]! == new DateTime(2026, 1, 1, 10, 1, 0, DateTimeKind.Utc)
+            && (decimal)r["ValueNumeric"]! == 101.5m);
         rows.Should().Contain(r =>
             (string)r["ParameterName"]! == "door" && (string)r["ValueText"]! == "true");
 
