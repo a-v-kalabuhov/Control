@@ -62,3 +62,4 @@
 - [ADR-0031](0031-shift-closure-identity-and-output-conservation.md) — Closed timeline: текущий `User` по `OperatorId`; сохранение всего автоматического выпуска *(уточняет ADR-0030)*
 - [ADR-0032](0032-shift-default-lead.md) — Эффективный старший: Explicit → Default → первый активный Manager; ленивая материализация и фиксация при закрытии *(уточняет ADR-0027/0030/0031)*
 - [ADR-0034](0034-telemetry-iso-millisecond-timestamps.md) — Миллисекундные ISO-метки телеметрии и инвариант измерения *(уточняет ADR-0012)*
+- [ADR-0035](0035-telemetry-streams-compact-model.md) — Компактная модель телеметрии через справочник потоков, естественный ключ измерения и ограниченный откат

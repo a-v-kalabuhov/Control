@@ -1,7 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Entities;
+using Wintime.Control.Core.Interfaces;
 using Wintime.Control.Infrastructure.Data;
 
 namespace Wintime.Control.Infrastructure.Handlers;
@@ -9,11 +9,16 @@ namespace Wintime.Control.Infrastructure.Handlers;
 public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 {
     private readonly ControlDbContext _dbContext;
+    private readonly ITelemetryStreamResolver _streamResolver;
     private readonly ILogger<StoreTelemetryDataHandler> _logger;
 
-    public StoreTelemetryDataHandler(ControlDbContext dbContext, ILogger<StoreTelemetryDataHandler> logger)
+    public StoreTelemetryDataHandler(
+        ControlDbContext dbContext,
+        ITelemetryStreamResolver streamResolver,
+        ILogger<StoreTelemetryDataHandler> logger)
     {
         _dbContext = dbContext;
+        _streamResolver = streamResolver;
         _logger = logger;
     }
 
@@ -23,66 +28,40 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
         var immId = context.Device!.Id;
         var timestamp = data.TimestampUtc;
 
-        var sensorsByName = context.Template!.Sensors.ToDictionary(s => s.ParameterName);
-
-        var entries = new List<Telemetry>(data.Sensors.Count);
-
-        foreach (var (name, sv) in data.Sensors)
-        {
-            var entry = new Telemetry
-            {
-                ImmId = immId,
-                Timestamp = timestamp,
-                ParameterName = name
-            };
-
-            if (name == "cycleCounter")
-            {
-                entry.ValueNumeric = decimal.TryParse(sv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numC)
-                    ? numC
-                    : null;
-                if (entry.ValueNumeric is null)
-                    entry.ValueText = sv.Value;
-            }
-            else if (sensorsByName.TryGetValue(name, out var sensorTemplate))
-            {
-                switch (sensorTemplate.ParameterType)
-                {
-                    case "float":
-                        if (decimal.TryParse(sv.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numF))
-                            entry.ValueNumeric = numF;
-                        else
-                            entry.ValueText = sv.Value;
-                        break;
-                    case "int":
-                        if (decimal.TryParse(sv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numI))
-                            entry.ValueNumeric = numI;
-                        else
-                            entry.ValueText = sv.Value;
-                        break;
-                    default: // string, boolean
-                        entry.ValueText = sv.Value;
-                        break;
-                }
-            }
-            else
-            {
-                entry.ValueText = sv.Value; // неизвестный датчик — сохраняем как текст
-            }
-
-            entries.Add(entry);
-        }
-
-        if (entries.Count == 0)
+        if (data.Sensors.Count == 0)
         {
             _logger.LogWarning("IMM {ImmId}: no sensor readings to save, message {MessageId}", immId, context.MessageId);
             return false;
         }
 
-        _dbContext.Telemetry.AddRange(entries);
-        await _dbContext.SaveChangesAsync();
+        var streamIdsByName = await _streamResolver.ResolveForWriteAsync(
+            immId, data.Sensors.Keys.ToArray());
 
-        _logger.LogDebug("IMM {ImmId}: saved {Count} telemetry rows at {Timestamp:O}", immId, entries.Count, timestamp);
+        var count = data.Sensors.Count;
+        var streamIds = new int[count];
+        var timestamps = new DateTime[count];
+        var numerics = new decimal?[count];
+        var texts = new string?[count];
+
+        var index = 0;
+        foreach (var (name, sv) in data.Sensors)
+        {
+            var (numeric, text) = TelemetrySensorValueMapper.Map(name, sv.Value, context.Template);
+            streamIds[index] = streamIdsByName[name];
+            timestamps[index] = timestamp;
+            numerics[index] = numeric;
+            texts[index] = text;
+            index++;
+        }
+
+        // Непустое корректное сообщение считается успешно обработанным, даже если все его
+        // измерения уже существовали (ON CONFLICT DO NOTHING пропускает повторные доставки).
+        await _dbContext.Database.ExecuteSqlRawAsync(
+            TelemetryBatchInsert.Sql,
+            TelemetryBatchInsert.CreateParameters(streamIds, timestamps, numerics, texts)
+                .Cast<object>().ToArray());
+
+        _logger.LogDebug("IMM {ImmId}: saved {Count} telemetry rows at {Timestamp:O}", immId, count, timestamp);
 
         return true;
     }

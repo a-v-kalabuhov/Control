@@ -28,12 +28,14 @@ public class ImmController : ControllerBase
     private readonly TelemetryDashboardSettings _telemetryDashboard;
     private readonly IEffectiveStatusHistoryService _effectiveStatusHistory;
     private readonly IReleaseForecastService _releaseForecast;
+    private readonly ITelemetryStreamResolver _streamResolver;
     private readonly ILogger<ImmController> _logger;
 
     public ImmController(ControlDbContext context, IImmStatusCache statusCache, IImmCache immCache,
         IOptions<DowntimeSettings> downtime, ITemplateCache templateCache,
         IOptions<TelemetryDashboardSettings> telemetryDashboard,
-        IEffectiveStatusHistoryService effectiveStatusHistory, IReleaseForecastService releaseForecast, ILogger<ImmController> logger)
+        IEffectiveStatusHistoryService effectiveStatusHistory, IReleaseForecastService releaseForecast,
+        ITelemetryStreamResolver streamResolver, ILogger<ImmController> logger)
     {
         _context = context;
         _statusCache = statusCache;
@@ -43,6 +45,7 @@ public class ImmController : ControllerBase
         _telemetryDashboard = telemetryDashboard.Value;
         _effectiveStatusHistory = effectiveStatusHistory;
         _releaseForecast = releaseForecast;
+        _streamResolver = streamResolver;
         _logger = logger;
     }
 
@@ -437,49 +440,88 @@ public class ImmController : ControllerBase
             .GroupBy(s => s.ParameterName)
             .ToDictionary(g => g.Key, g => g.First().ParameterType);
 
-        // Телеметрия окна с guard по объёму (Take N+1).
+        // PZP-39: разрешаем имена в StreamId; отсутствующий поток означает пустой сигнал
+        // без обращения к большой таблице. Рабочий список дедуплицирован, исходный
+        // список parameters сохраняется для прежнего формирования ответа.
+        var requestedNames = parameters.Distinct(StringComparer.Ordinal).ToArray();
+        var streamIdsByName = await _streamResolver.ResolveForReadAsync(
+            id, requestedNames, HttpContext.RequestAborted);
+        var streamIds = streamIdsByName.Values.Distinct().ToArray();
+        var nameByStreamId = new Dictionary<int, string>();
+        foreach (var (name, streamId) in streamIdsByName)
+            nameByStreamId.TryAdd(streamId, name);
+
+        // Телеметрия окна с guard по объёму (Take N+1): per-stream range seeks с внутренним
+        // лимитом, затем глобальный ORDER BY + LIMIT. Внутренний лимит не меняет семантику:
+        // строка дальше первых MaxPoints+1 записей своего потока не может войти в первые
+        // MaxPoints+1 записей объединённого окна.
         var maxPoints = _telemetryDashboard.MaxPoints;
-        var rows = await _context.Telemetry
-            .Where(t => t.ImmId == id && parameters.Contains(t.ParameterName)
-                        && t.Timestamp >= pointsFromUtc && t.Timestamp <= effectiveTo)
-            .OrderBy(t => t.Timestamp)
-            .Take(maxPoints + 1)
-            .Select(t => new { t.ParameterName, t.Timestamp, t.ValueNumeric, t.ValueText })
-            .ToListAsync();
+        var maxPointsPlusOne = maxPoints + 1;
+        var rows = streamIds.Length == 0
+            ? new List<TelemetryPointRow>()
+            : await _context.Database.SqlQuery<TelemetryPointRow>($"""
+                SELECT per_stream."StreamId", per_stream."Timestamp", per_stream."ValueNumeric", per_stream."ValueText"
+                FROM unnest({streamIds}) AS requested("StreamId")
+                CROSS JOIN LATERAL (
+                    SELECT t."StreamId", t."Timestamp", t."ValueNumeric", t."ValueText"
+                    FROM "Telemetry" t
+                    WHERE t."StreamId" = requested."StreamId"
+                      AND t."Timestamp" >= {pointsFromUtc}
+                      AND t."Timestamp" <= {effectiveTo}
+                    ORDER BY t."Timestamp"
+                    LIMIT {maxPointsPlusOne}
+                ) per_stream
+                ORDER BY per_stream."Timestamp"
+                LIMIT {maxPointsPlusOne}
+                """).ToListAsync();
 
         var truncated = rows.Count > maxPoints;
         if (truncated) rows = rows.Take(maxPoints).ToList();
 
         var pointsByName = rows
-            .GroupBy(r => r.ParameterName)
+            .GroupBy(r => nameByStreamId[r.StreamId])
             .ToDictionary(g => g.Key, g => g.Select(r => new TelemetryPointDto
             {
                 T = r.Timestamp, Num = r.ValueNumeric, Txt = r.ValueText
             }).ToList());
 
+        // Канонический список на имя: дубликаты параметра разделяют один объект,
+        // поэтому carry-in ниже добавляется один раз и попадает во все дубликаты.
+        foreach (var name in requestedNames)
+            pointsByName.TryAdd(name, new List<TelemetryPointDto>());
+
         var signals = parameters.Select(p => new TelemetrySignalDto
         {
             ParameterName = p,
             Type = typeByName.TryGetValue(p, out var tp) ? tp : "string",
-            Points = pointsByName.TryGetValue(p, out var pts) ? pts : new List<TelemetryPointDto>(),
+            Points = pointsByName[p],
         }).ToList();
 
         // Seed-точка (carry-in): значение сигнала на левой границе окна берём из последней записи
         // ДО начала окна. Только на полном запросе (pointsFrom не задан) — на дельта-тике клиент
-        // сам держит carry-in из своего кеша.
-        if (pointsFrom == null)
+        // сам держит carry-in из своего кеша. Один пакетный запрос на все потоки.
+        if (pointsFrom == null && streamIds.Length > 0)
         {
-            foreach (var p in parameters.Distinct())
+            var seeds = await _context.Database.SqlQuery<TelemetryPointRow>($"""
+                SELECT per_stream."StreamId", per_stream."Timestamp", per_stream."ValueNumeric", per_stream."ValueText"
+                FROM unnest({streamIds}) AS requested("StreamId")
+                CROSS JOIN LATERAL (
+                    SELECT t."StreamId", t."Timestamp", t."ValueNumeric", t."ValueText"
+                    FROM "Telemetry" t
+                    WHERE t."StreamId" = requested."StreamId"
+                      AND t."Timestamp" < {fromUtc}
+                    ORDER BY t."Timestamp" DESC
+                    LIMIT 1
+                ) per_stream
+                """).ToListAsync();
+            var seedByStreamId = seeds.ToDictionary(s => s.StreamId);
+            foreach (var (name, streamId) in streamIdsByName)
             {
-                var seed = await _context.Telemetry
-                    .Where(t => t.ImmId == id && t.ParameterName == p && t.Timestamp < fromUtc)
-                    .OrderByDescending(t => t.Timestamp)
-                    .Select(t => new { t.Timestamp, t.ValueNumeric, t.ValueText })
-                    .FirstOrDefaultAsync();
-                if (seed != null)
+                if (!seedByStreamId.TryGetValue(streamId, out var seed))
+                    continue;
+                if (pointsByName.TryGetValue(name, out var points))
                 {
-                    var sig = signals.FirstOrDefault(s => s.ParameterName == p);
-                    sig?.Points.Insert(0, new TelemetryPointDto { T = seed.Timestamp, Num = seed.ValueNumeric, Txt = seed.ValueText });
+                    points.Insert(0, new TelemetryPointDto { T = seed.Timestamp, Num = seed.ValueNumeric, Txt = seed.ValueText });
                 }
             }
         }

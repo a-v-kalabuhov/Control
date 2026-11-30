@@ -19,5 +19,5 @@ public class Imm : BaseEntity
     public Template Template { get; set; } = null!;
     public ICollection<ShiftTask> ShiftTasks { get; set; } = new List<ShiftTask>();
     public ICollection<Event> Events { get; set; } = new List<Event>();
-    public ICollection<Telemetry> Telemetry { get; set; } = new List<Telemetry>();
+    public ICollection<TelemetryStream> TelemetryStreams { get; set; } = new List<TelemetryStream>();
 }

@@ -1,7 +1,9 @@
+using System.Data.Common;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -39,6 +41,12 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         builder.UseEnvironment("Test");
 
+        builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["TelemetryDashboard:MaxPoints"] = "3"
+            }));
+
         builder.ConfigureServices(services =>
         {
             // Заменяем строку подключения на Testcontainers
@@ -48,7 +56,8 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
                 services.Remove(dbDescriptor);
 
             services.AddDbContext<ControlDbContext>(options =>
-                options.UseNpgsql(_postgres.GetConnectionString()));
+                options.UseNpgsql(_postgres.GetConnectionString())
+                       .AddInterceptors(new TelemetryTableSqlProbe.Interceptor()));
 
             // Отключаем MQTT — он не нужен в интеграционных тестах
             // и без брокера упадёт при попытке подключения
@@ -270,5 +279,41 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
             .ToList();
         foreach (var descriptor in toRemove)
             services.Remove(descriptor);
+    }
+}
+
+/// <summary>
+/// Считает SQL-команды, обращающиеся к таблице "Telemetry" (точное имя в кавычках;
+/// "TelemetryStreams" не совпадает). Тесты одной xUnit-коллекции последовательны,
+/// поэтому статический счётчик безопасен при Reset() в начале теста.
+/// </summary>
+public static class TelemetryTableSqlProbe
+{
+    public static int CommandsOnTelemetry;
+
+    public static void Reset() => CommandsOnTelemetry = 0;
+
+    public sealed class Interceptor : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public override InterceptionResult<DbDataReader> ReaderExecuting(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+        {
+            Count(command);
+            return base.ReaderExecuting(command, eventData, result);
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Count(command);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        private static void Count(DbCommand command)
+        {
+            if (command.CommandText.Contains("\"Telemetry\""))
+                Interlocked.Increment(ref CommandsOnTelemetry);
+        }
     }
 }
