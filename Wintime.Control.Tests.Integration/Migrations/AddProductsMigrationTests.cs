@@ -3,25 +3,31 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using Testcontainers.PostgreSql;
 using Wintime.Control.Infrastructure.Data;
+using Wintime.Control.Tests.Integration.Infrastructure;
 using Xunit;
 
 namespace Wintime.Control.Tests.Integration.Migrations;
 
 /// <summary>
 /// Перенос данных миграции AddProducts на непустой БД: обычные тесты гоняют миграции на пустой.
-/// Отдельный контейнер на тест — миграции до предыдущей, сид сырым SQL, затем AddProducts.
+/// Пустая БД общего сервера на тест — миграции до предыдущей, сид сырым SQL, затем AddProducts.
 /// </summary>
 public class AddProductsMigrationTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+    private IntegrationTestDatabase? _db;
 
-    public Task InitializeAsync() => _pg.StartAsync();
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
+    public async Task InitializeAsync() =>
+        _db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_db != null)
+            await _db.DisposeAsync();
+    }
 
     private ControlDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_pg.GetConnectionString()).Options);
+        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_db!.ConnectionString).Options);
 
     private static readonly Guid TemplateId = Guid.Parse("00000000-0000-0000-0000-000000000001");
     private static readonly Guid ImmId      = Guid.Parse("00000000-0000-0000-0000-000000000002");
@@ -51,7 +57,7 @@ VALUES (gen_random_uuid(),0,0,now(),0,'{ImmId}','{MoldId}',100,current_date,0,0,
         var target = all.Single(m => m.EndsWith("_AddProducts"));
         await migrator.MigrateAsync(all[all.IndexOf(target) - 1]);
 
-        await using var conn = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var conn = new NpgsqlConnection(_db!.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(SeedSql(moldTypeSql) + extraSql, conn);
         await cmd.ExecuteNonQueryAsync();

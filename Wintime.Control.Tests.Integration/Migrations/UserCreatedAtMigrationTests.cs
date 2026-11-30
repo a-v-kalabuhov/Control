@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using Testcontainers.PostgreSql;
 using Wintime.Control.Infrastructure.Data;
+using Wintime.Control.Tests.Integration.Infrastructure;
 using Xunit;
 
 namespace Wintime.Control.Tests.Integration.Migrations;
@@ -16,13 +16,19 @@ public class UserCreatedAtMigrationTests : IAsyncLifetime
     private const string SecondUserId = "created-at-user-2";
     private const string IndexName = "IX_Users_IsActive_Role_CreatedAt_Id";
 
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+    private IntegrationTestDatabase? _db;
 
-    public Task InitializeAsync() => _pg.StartAsync();
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
+    public async Task InitializeAsync() =>
+        _db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_db != null)
+            await _db.DisposeAsync();
+    }
 
     private ControlDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_pg.GetConnectionString()).Options);
+        new(new DbContextOptionsBuilder<ControlDbContext>().UseNpgsql(_db!.ConnectionString).Options);
 
     [Fact]
     public async Task Up_BackfillsExistingUsersWithUtcAndCreatesManagerFallbackIndex()
@@ -108,7 +114,7 @@ VALUES ('{id}',0,FALSE,'{id}',TRUE,FALSE,FALSE,1,FALSE,NULL);";
 
     private async Task ExecuteSqlAsync(string sql)
     {
-        await using var conn = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var conn = new NpgsqlConnection(_db!.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         await cmd.ExecuteNonQueryAsync();
@@ -116,7 +122,7 @@ VALUES ('{id}',0,FALSE,'{id}',TRUE,FALSE,FALSE,1,FALSE,NULL);";
 
     private async Task<T> ScalarAsync<T>(string sql)
     {
-        await using var conn = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var conn = new NpgsqlConnection(_db!.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         var value = await cmd.ExecuteScalarAsync();

@@ -1,33 +1,26 @@
 using System.Data.Common;
+using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Testcontainers.PostgreSql;
 using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
 using Wintime.Control.Core.Interfaces;
 using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Services;
-using Wintime.Control.Migrations;
 using Xunit;
 using Task = System.Threading.Tasks.Task;
 
 namespace Wintime.Control.Tests.Integration.Infrastructure;
 
 /// <summary>
-/// Фабрика WebApplicationFactory, поднимающая реальный PostgreSQL через Testcontainers.
+/// Фабрика WebApplicationFactory на клоне эталонной БД общего PostgreSQL-сервера.
 /// Разделяется между всеми тестами в классе через IClassFixture.
+/// Схему не применяет: клон уже содержит последнюю схему эталонной БД.
 /// </summary>
 public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
-        .Build();
+    private IntegrationTestDatabase? _database;
 
     // Идентификаторы тестовых данных, доступных во всех тестах
     public Guid TestImmId { get; } = Guid.NewGuid();
@@ -37,79 +30,92 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     public Guid TestProductId { get; } = Guid.NewGuid();   // изделие «0» типа TestProductTypeId (PZP-19)
     public Guid TestTemplateId { get; } = Guid.NewGuid();
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        builder.UseEnvironment("Test");
+    // Test-only точки расширения для fault injection (см. InfrastructureFaultInjectionTests).
+    internal Func<Task>? BeforeHostStartForTesting { get; set; }
+    internal Func<ValueTask>? HostDisposeOverrideForTesting { get; set; }
+    internal Func<ValueTask>? LeaseDisposeOverrideForTesting { get; set; }
+    internal string? AcquiredDatabaseNameForTesting { get; private set; }
 
-        builder.ConfigureAppConfiguration((_, config) =>
-            config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["TelemetryDashboard:MaxPoints"] = "3"
-            }));
+    private string ConnectionString => _database?.ConnectionString
+        ?? throw new InvalidOperationException(
+            "IntegrationTestFactory: обращение к Services до InitializeAsync — БД ещё не выдана.");
 
-        builder.ConfigureServices(services =>
-        {
-            // Заменяем строку подключения на Testcontainers
-            var dbDescriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(DbContextOptions<ControlDbContext>));
-            if (dbDescriptor != null)
-                services.Remove(dbDescriptor);
-
-            services.AddDbContext<ControlDbContext>(options =>
-                options.UseNpgsql(_postgres.GetConnectionString())
-                       .AddInterceptors(new TelemetryTableSqlProbe.Interceptor()));
-
-            // Отключаем MQTT — он не нужен в интеграционных тестах
-            // и без брокера упадёт при попытке подключения
-            RemoveHostedServicesByName(services, "MqttBackgroundService");
-
-            // Заменяем HTTP-клиент эмулятора на no-op: эмулятор не запущен в тестах
-            var emulatorDescriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(IEmulatorControlService));
-            if (emulatorDescriptor != null)
-                services.Remove(emulatorDescriptor);
-            services.AddSingleton<IEmulatorControlService, NoOpEmulatorControlService>();
-        });
-    }
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        IntegrationTestHostConfiguration.Configure(builder, ConnectionString);
 
     public async Task InitializeAsync()
     {
-        await _postgres.StartAsync();
+        try
+        {
+            _database = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
+            AcquiredDatabaseNameForTesting = _database.DatabaseName;
 
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:DefaultConnection"] = _postgres.GetConnectionString()
-            })
-            .Build();
-        var migrationResult = await MigrationRunner.RunAsync(configuration, NullLogger.Instance);
-        Assert.Equal(0, migrationResult);
+            if (BeforeHostStartForTesting != null)
+                await BeforeHostStartForTesting();
 
-        // Доступ к Services запускает хост только после успешного runner:
-        // Program.cs выполняет прикладной сид, но не меняет схему.
-        using var scope = Services.CreateScope();
+            // Доступ к Services запускает хост: Program.cs выполняет только
+            // прикладной сид; схему ни Program, ни фабрика не применяют.
+            using var scope = Services.CreateScope();
 
-        await SeedTestUsersAsync(scope.ServiceProvider);
-        await SeedTestEntitiesAsync(scope.ServiceProvider);
+            TestAdjusterId = await TestUserSeed.SeedAsync(scope.ServiceProvider);
+            await SeedTestEntitiesAsync(scope.ServiceProvider);
+        }
+        catch (Exception primary)
+        {
+            // Не полагаемся на последующий DisposeAsync: предпринимаем обе
+            // независимые попытки — освободить host и lease.
+            var hostError = await TryDisposeHostAsync();
+            var leaseError = await TryDisposeLeaseAsync();
+            var cleanupErrors = new[] { hostError, leaseError }.Where(e => e != null).ToArray();
+            if (cleanupErrors.Length == 0)
+                ExceptionDispatchInfo.Throw(primary);
+            throw new AggregateException(
+                "Инициализация IntegrationTestFactory завершилась ошибкой; " +
+                "компенсирующая очистка также дала сбой.",
+                new[] { primary }.Concat(cleanupErrors)!);
+        }
     }
 
     public new async Task DisposeAsync()
     {
-        await base.DisposeAsync();
-        await _postgres.DisposeAsync();
+        // Обе попытки независимы: ошибка host не отменяет освобождение lease.
+        var hostError = await TryDisposeHostAsync();
+        var leaseError = await TryDisposeLeaseAsync();
+
+        if (hostError != null && leaseError != null)
+            throw new AggregateException(hostError, leaseError);
+        if (hostError != null)
+            ExceptionDispatchInfo.Throw(hostError);
+        if (leaseError != null)
+            ExceptionDispatchInfo.Throw(leaseError);
     }
 
-    private async Task SeedTestUsersAsync(IServiceProvider sp)
+    private async Task<Exception?> TryDisposeHostAsync()
     {
-        var userManager = sp.GetRequiredService<UserManager<User>>();
+        try
+        {
+            if (HostDisposeOverrideForTesting != null)
+                await HostDisposeOverrideForTesting();
+            else
+                await base.DisposeAsync();
+            return null;
+        }
+        catch (Exception ex) { return ex; }
+    }
 
-        await EnsureUserAsync(userManager, "test_manager",  "Test Manager",  "Manager123!", UserRole.Manager);
-        await EnsureUserAsync(userManager, "test_adjuster", "Test Adjuster", "Adjuster123!", UserRole.Adjuster);
-        await EnsureUserAsync(userManager, "test_observer", "Test Observer", "Observer123!", UserRole.Observer);
-        await EnsureUserAsync(userManager, "test_inactive", "Inactive User", "Inactive123!", UserRole.Admin,
-            isActive: false);
-
-        TestAdjusterId = (await userManager.FindByNameAsync("test_adjuster"))!.Id;
+    private async Task<Exception?> TryDisposeLeaseAsync()
+    {
+        if (_database == null)
+            return null;
+        try
+        {
+            if (LeaseDisposeOverrideForTesting != null)
+                await LeaseDisposeOverrideForTesting();
+            else
+                await _database.DisposeAsync();
+            return null;
+        }
+        catch (Exception ex) { return ex; }
     }
 
     // JSON шаблона с датчиком temp (float) — используется pipeline-тестами
@@ -247,38 +253,6 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         db.ProductTypes.Add(pt);
         await db.SaveChangesAsync();
         return (pt.Id, p.Id);
-    }
-
-    private static async Task EnsureUserAsync(
-        UserManager<User> userManager,
-        string userName,
-        string fullName,
-        string password,
-        UserRole role,
-        bool isActive = true)
-    {
-        if (await userManager.FindByNameAsync(userName) != null)
-            return;
-
-        var user = new User
-        {
-            UserName = userName,
-            Email = $"{userName}@test.local",
-            FullName = fullName,
-            Role = role,
-            IsActive = isActive
-        };
-
-        await userManager.CreateAsync(user, password);
-    }
-
-    private static void RemoveHostedServicesByName(IServiceCollection services, params string[] typeNames)
-    {
-        var toRemove = services
-            .Where(d => d.ImplementationType?.Name is { } name && typeNames.Contains(name))
-            .ToList();
-        foreach (var descriptor in toRemove)
-            services.Remove(descriptor);
     }
 }
 
