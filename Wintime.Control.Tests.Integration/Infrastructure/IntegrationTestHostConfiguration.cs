@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Wintime.Control.Core.Interfaces;
 using Wintime.Control.Infrastructure.Data;
@@ -18,6 +19,12 @@ internal static class IntegrationTestHostConfiguration
     {
         builder.UseEnvironment("Test");
 
+        builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["TelemetryDashboard:MaxPoints"] = "3"
+            }));
+
         builder.ConfigureServices(services =>
         {
             var dbDescriptor = services.SingleOrDefault(d =>
@@ -26,7 +33,8 @@ internal static class IntegrationTestHostConfiguration
                 services.Remove(dbDescriptor);
 
             services.AddDbContext<ControlDbContext>(options =>
-                options.UseNpgsql(connectionString));
+                options.UseNpgsql(connectionString)
+                       .AddInterceptors(new TelemetryTableSqlProbe.Interceptor()));
 
             RemoveHostedServicesByName(services, "MqttBackgroundService");
 

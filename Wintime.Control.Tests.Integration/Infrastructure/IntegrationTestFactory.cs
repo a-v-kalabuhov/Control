@@ -1,7 +1,9 @@
+using System.Data.Common;
 using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Wintime.Control.Core.Entities;
 using Wintime.Control.Core.Interfaces;
@@ -251,5 +253,41 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         db.ProductTypes.Add(pt);
         await db.SaveChangesAsync();
         return (pt.Id, p.Id);
+    }
+}
+
+/// <summary>
+/// Считает SQL-команды, обращающиеся к таблице "Telemetry" (точное имя в кавычках;
+/// "TelemetryStreams" не совпадает). Тесты одной xUnit-коллекции последовательны,
+/// поэтому статический счётчик безопасен при Reset() в начале теста.
+/// </summary>
+public static class TelemetryTableSqlProbe
+{
+    public static int CommandsOnTelemetry;
+
+    public static void Reset() => CommandsOnTelemetry = 0;
+
+    public sealed class Interceptor : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public override InterceptionResult<DbDataReader> ReaderExecuting(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+        {
+            Count(command);
+            return base.ReaderExecuting(command, eventData, result);
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Count(command);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        private static void Count(DbCommand command)
+        {
+            if (command.CommandText.Contains("\"Telemetry\""))
+                Interlocked.Increment(ref CommandsOnTelemetry);
+        }
     }
 }

@@ -27,6 +27,8 @@ public static class MigrationRunner
             await using var provider = services.BuildServiceProvider();
             await using var scope = provider.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            // Большие DDL-миграции не ограничиваем клиентским таймаутом только в one-shot runner.
+            db.Database.SetCommandTimeout(0);
 
             logger.LogInformation("Applying EF Core migrations.");
             await db.Database.MigrateAsync(cancellationToken);

@@ -36,7 +36,7 @@ public sealed partial class TelemetryAdministrationApiTests : IClassFixture<Inte
         void AddPeriodBoundaries(DateOnly start, DateOnly endExclusive)
         {
             timestamps.Add(LocalStartUtc(start, zone));
-            timestamps.Add(LocalStartUtc(endExclusive, zone).AddTicks(-1));
+            timestamps.Add(LocalStartUtc(endExclusive, zone).AddMicroseconds(-1));
             timestamps.Add(LocalStartUtc(endExclusive, zone));
         }
 
@@ -53,6 +53,8 @@ public sealed partial class TelemetryAdministrationApiTests : IClassFixture<Inte
             AddPeriodBoundaries(start, start.AddDays(7));
         }
 
+        // Соседние периоды имеют общую границу; компактная модель хранит её одной строкой.
+        timestamps = timestamps.Distinct().ToList();
         var immId = await SeedTelemetryAsync(timestamps.ToArray());
         try
         {
@@ -144,11 +146,18 @@ public sealed partial class TelemetryAdministrationApiTests : IClassFixture<Inte
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+        var stream = await db.TelemetryStreams
+            .SingleOrDefaultAsync(s => s.ImmId == immId && s.ParameterName == "admin-test");
+        if (stream == null)
+        {
+            stream = new Core.Entities.TelemetryStream { ImmId = immId, ParameterName = "admin-test" };
+            db.TelemetryStreams.Add(stream);
+            await db.SaveChangesAsync();
+        }
         db.Telemetry.AddRange(timestamps.Select(timestamp => new Core.Entities.Telemetry
         {
-            ImmId = immId,
-            Timestamp = DateTime.SpecifyKind(timestamp, DateTimeKind.Utc),
-            ParameterName = "temp",
+            StreamId = stream.Id,
+            Timestamp = timestamp,
             ValueNumeric = 1m
         }));
         await db.SaveChangesAsync();
@@ -158,14 +167,15 @@ public sealed partial class TelemetryAdministrationApiTests : IClassFixture<Inte
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
-        return await db.Telemetry.Where(t => t.ImmId == immId).CountAsync();
+        return await db.Telemetry.Where(t => t.Stream.ImmId == immId).CountAsync();
     }
 
     private async Task DeleteTelemetryAsync(Guid immId)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
-        await db.Telemetry.Where(t => t.ImmId == immId).ExecuteDeleteAsync();
+        await db.Telemetry.Where(t => t.Stream.ImmId == immId).ExecuteDeleteAsync();
+        await db.TelemetryStreams.Where(s => s.ImmId == immId).ExecuteDeleteAsync();
     }
 
     private static DateTime LocalStartUtc(DateOnly date, TimeZoneInfo zone) =>

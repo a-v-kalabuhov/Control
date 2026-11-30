@@ -50,7 +50,9 @@ UNION ALL SELECT 'completed_order_with_open_task', count(*) FROM "Orders" o
   JOIN "ShiftTasks" t ON t."OrderId" = o."Id" WHERE o."Status" = 1 AND t."Status" NOT IN (3, 4)
 UNION ALL SELECT 'active_imm_without_recent_telemetry', count(*) FROM "Imms" i
   WHERE i."IsActive" AND NOT EXISTS
-    (SELECT 1 FROM "Telemetry" tl WHERE tl."ImmId" = i."Id" AND tl."Timestamp" > now() - interval '3 days')
+    (SELECT 1 FROM "TelemetryStreams" ts
+     JOIN "Telemetry" tl ON tl."StreamId" = ts."Id"
+     WHERE ts."ImmId" = i."Id" AND tl."Timestamp" > now() - interval '3 days')
 UNION ALL SELECT 'no_recent_unclassified_downtime',
   CASE WHEN EXISTS (SELECT 1 FROM "Events" WHERE "ReasonId" IS NULL AND "StartTime" > now() - interval '3 hours')
        THEN 0 ELSE 1 END

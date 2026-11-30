@@ -45,7 +45,7 @@ public class DecodeTelemetryDataHandlerTests : IDisposable
         _templateCache.GetById(templateId).Returns(template);
 
         var topic = $"control/imm/{immId}/telemetry";
-        var payload = BuildPayload(1_700_000_000, "auto", new Dictionary<string, string> { ["temp"] = "25.0" });
+        var payload = BuildPayload("2023-11-14T22:13:20.123Z", "auto", new Dictionary<string, string> { ["temp"] = "25.0" });
         var context = PipelineTestFixtures.MakeContext(topic, payload);
 
         var (success, result) = await CreateSut().DecodeAsync(context);
@@ -68,7 +68,7 @@ public class DecodeTelemetryDataHandlerTests : IDisposable
     [InlineData("control/imm/guid-here/events")]
     public async Task DecodeAsync_InvalidTopic_ReturnsFalse(string topic)
     {
-        var payload = BuildPayload(1_700_000_000, "auto", new Dictionary<string, string> { ["s"] = "1" });
+        var payload = BuildPayload("2023-11-14T22:13:20.123Z", "auto", new Dictionary<string, string> { ["s"] = "1" });
         var context = PipelineTestFixtures.MakeContext(topic, payload);
 
         var (success, _) = await CreateSut().DecodeAsync(context);
@@ -124,7 +124,7 @@ public class DecodeTelemetryDataHandlerTests : IDisposable
         // IMM не добавляем в БД
         var immId = Guid.NewGuid();
         var topic = $"control/imm/{immId}/telemetry";
-        var payload = BuildPayload(1_700_000_000, "auto", new Dictionary<string, string> { ["s"] = "1" });
+        var payload = BuildPayload("2023-11-14T22:13:20.123Z", "auto", new Dictionary<string, string> { ["s"] = "1" });
         var context = PipelineTestFixtures.MakeContext(topic, payload);
 
         var (success, _) = await CreateSut().DecodeAsync(context);
@@ -143,7 +143,7 @@ public class DecodeTelemetryDataHandlerTests : IDisposable
         _templateCache.GetById(templateId).Returns((CachedTemplate?)null);
 
         var topic = $"control/imm/{immId}/telemetry";
-        var payload = BuildPayload(1_700_000_000, "auto", new Dictionary<string, string> { ["s"] = "1" });
+        var payload = BuildPayload("2023-11-14T22:13:20.123Z", "auto", new Dictionary<string, string> { ["s"] = "1" });
         var context = PipelineTestFixtures.MakeContext(topic, payload);
 
         var (success, _) = await CreateSut().DecodeAsync(context);
@@ -153,31 +153,56 @@ public class DecodeTelemetryDataHandlerTests : IDisposable
 
     // --- Timestamp нормализация ---
 
-    [Fact]
-    public async Task DecodeAsync_UnixTimestampNumber_PreservedInResult()
+    [Theory]
+    [InlineData(1_700_000_000L)] // Unix-секунды
+    [InlineData(1_700_000_000_123L)] // Unix-миллисекунды тоже не угадываем
+    public async Task DecodeAsync_NumericUnixTimestamp_ReturnsFalse(long timestamp)
     {
         var immId = Guid.NewGuid();
         var templateId = Guid.NewGuid();
         await SeedImm(immId, templateId);
         _templateCache.GetById(templateId).Returns(PipelineTestFixtures.MakeTemplate());
 
-        var unixTs = 1_700_000_000L;
         var topic = $"control/imm/{immId}/telemetry";
-        var payload = BuildPayload(unixTs, "auto", new Dictionary<string, string> { ["s"] = "1" });
+        var payload = $"{{\"timestamp\": {timestamp}, \"mode\": \"auto\", \"sensors\": {{\"cycleCounter\":{{\"value\":\"1\",\"error\":false}}}}, \"currentCycle\": null, \"lastCycle\": null}}";
         var context = PipelineTestFixtures.MakeContext(topic, payload);
 
-        var (success, result) = await CreateSut().DecodeAsync(context);
+        var (success, _) = await CreateSut().DecodeAsync(context);
 
-        success.Should().BeTrue();
-        result.Data!.TimestampUtc.Should().Be(DateTimeOffset.FromUnixTimeSeconds(unixTs).UtcDateTime);
-        result.Data.TimestampUtc.Kind.Should().Be(DateTimeKind.Utc);
+        success.Should().BeFalse("метка времени принимается только как ISO-8601 строка");
+    }
+
+    [Theory]
+    [InlineData("11/14/2023 10:13:20 PM")]
+    [InlineData("14 Nov 2023 22:13:20")]
+    [InlineData("2023-11-14 22:13:20.123Z")]
+    [InlineData("0001-01-01T00:00:00+03:00")] // UTC-нормализация ниже DateTime.MinValue
+    [InlineData("9999-12-31T23:59:59-03:00")] // UTC-нормализация выше DateTime.MaxValue
+    public async Task DecodeAsync_InvalidTimestampString_ReturnsFalse(string timestamp)
+    {
+        var immId = Guid.NewGuid();
+        var templateId = Guid.NewGuid();
+        await SeedImm(immId, templateId);
+        _templateCache.GetById(templateId).Returns(PipelineTestFixtures.MakeTemplate());
+
+        var topic = $"control/imm/{immId}/telemetry";
+        var payload = BuildPayload(timestamp, "auto", new Dictionary<string, string> { ["s"] = "1" });
+        var context = PipelineTestFixtures.MakeContext(topic, payload);
+
+        var (success, _) = await CreateSut().DecodeAsync(context);
+
+        success.Should().BeFalse("принимается только ISO-8601 профиль с допустимым UTC-моментом");
     }
 
     [Theory]
     [InlineData("2023-11-14T22:13:20.1230000Z", "2023-11-14T22:13:20.123")]
     [InlineData("2023-11-14T22:13:20.1230000+03:00", "2023-11-14T19:13:20.123")]
     [InlineData("2023-11-14T22:13:20.1230000", "2023-11-14T22:13:20.123")]
-    public async Task DecodeAsync_IsoTimestampAllThreeForms_NormalizesToUtc(string isoTime, string expectedUtc)
+    [InlineData("2026-08-09T12:34:56.123999999Z", "2026-08-09T12:34:56.123")]
+    [InlineData("2026-08-09T12:34:56.999999999Z", "2026-08-09T12:34:56.999")]
+    [InlineData("0001-01-01T00:00:00.000Z", "0001-01-01T00:00:00.000")]
+    [InlineData("9999-12-31T23:59:59.999Z", "9999-12-31T23:59:59.999")]
+    public async Task DecodeAsync_IsoTimestamp_NormalizesToUtcAndTruncatesToMilliseconds(string isoTime, string expectedUtc)
     {
         var immId = Guid.NewGuid();
         var templateId = Guid.NewGuid();
@@ -365,7 +390,7 @@ public class DecodeTelemetryDataHandlerTests : IDisposable
     /// обязательного cycleCounter), currentCycle/lastCycle как null.
     /// </summary>
     private static string BuildPayload(
-        long timestamp,
+        string timestamp,
         string mode,
         Dictionary<string, string> sensors)
     {
@@ -375,6 +400,6 @@ public class DecodeTelemetryDataHandlerTests : IDisposable
 
         var sensorsJson = string.Join(", ", sensorsWithCounter.Select(kv =>
             $"\"{kv.Key}\": {{ \"value\": \"{kv.Value}\", \"error\": false }}"));
-        return $"{{\"timestamp\": {timestamp}, \"mode\": \"{mode}\", \"sensors\": {{{sensorsJson}}}, \"currentCycle\": null, \"lastCycle\": null}}";
+        return $"{{\"timestamp\": \"{timestamp}\", \"mode\": \"{mode}\", \"sensors\": {{{sensorsJson}}}, \"currentCycle\": null, \"lastCycle\": null}}";
     }
 }

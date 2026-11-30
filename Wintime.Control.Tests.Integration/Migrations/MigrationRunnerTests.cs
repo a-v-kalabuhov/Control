@@ -1,5 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -46,6 +48,44 @@ public class MigrationRunnerTests : IAsyncLifetime
         result.Should().Be(0);
         var after = await GetAppliedMigrationsAsync(_db!.ConnectionString);
         after.Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task LongMigration_IgnoresConnectionStringCommandTimeout()
+    {
+        await using var db = NewContext(_db!.ConnectionString);
+        var migrator = db.GetService<IMigrator>();
+        var all = db.Database.GetMigrations().ToList();
+        var target = all.Single(m => m.EndsWith("_CompactTelemetryStreams"));
+        await migrator.MigrateAsync(all[all.IndexOf(target) - 1]);
+
+        var builder = new NpgsqlConnectionStringBuilder(_db!.ConnectionString)
+        {
+            CommandTimeout = 1,
+            Pooling = false
+        };
+        await using var blocker = new NpgsqlConnection(_db!.ConnectionString);
+        await blocker.OpenAsync();
+        await using var transaction = await blocker.BeginTransactionAsync();
+        await using (var lockCommand = new NpgsqlCommand(
+            "LOCK TABLE \"Telemetry\" IN ACCESS EXCLUSIVE MODE", blocker, transaction))
+        {
+            await lockCommand.ExecuteNonQueryAsync();
+        }
+
+        var run = RunAsync(builder.ConnectionString);
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            run.IsCompleted.Should().BeFalse(
+                "DDL должна ждать снятия блокировки, а не завершаться по CommandTimeout=1");
+        }
+        finally
+        {
+            await transaction.CommitAsync();
+        }
+
+        (await run).Should().Be(0);
     }
 
     [Fact]
