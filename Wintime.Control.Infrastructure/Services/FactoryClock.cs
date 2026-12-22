@@ -13,7 +13,8 @@ public class FactoryClock : IFactoryClock
 
     public FactoryClock(ControlDbContext context) => _context = context;
 
-    public DateTime UtcNow => DateTime.UtcNow;
+    // virtual: демо-утилита (Wintime.Control.DemoTools) подменяет время прогона, расписание — общее
+    public virtual DateTime UtcNow => DateTime.UtcNow;
 
     public async Task<FactorySchedule> GetScheduleAsync(CancellationToken ct = default)
     {

@@ -177,22 +177,14 @@ builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddSingleton<IRefreshTokenStore, MemoryRefreshTokenStore>();
 builder.Services.AddScoped<IPersonnelService, PersonnelService>();
 builder.Services.AddScoped<IShiftService, ShiftService>();
-builder.Services.AddScoped<IShiftDefaultLeadService, ShiftDefaultLeadService>();
-builder.Services.AddScoped<IShiftLeadFallbackProvider, ShiftLeadFallbackProvider>();
-builder.Services.AddScoped<IShiftPlanMaterializer, ShiftPlanMaterializer>();
-builder.Services.AddScoped<IShiftPlanService, ShiftPlanService>();
-builder.Services.AddScoped<IShiftStaffingService, ShiftStaffingService>();
-builder.Services.AddScoped<ShiftClosureReadModelLoader>();
-builder.Services.AddScoped<IShiftClosureIndicatorService, ShiftClosureIndicatorService>();
-builder.Services.AddScoped<IShiftClosureService, ShiftClosureService>();
+// План смен, состав литейщиков и сменный рапорт — общий список с Wintime.Control.DemoTools
+builder.Services.AddShiftServices();
 builder.Services.AddScoped<IShiftClosurePdfService, ShiftClosurePdfService>();
 builder.Services.AddScoped<IFactoryClock, FactoryClock>();
 builder.Services.AddScoped<IPlanningDefaultsService, PlanningDefaultsService>();
 builder.Services.AddScoped<ISecuritySettingsService, SecuritySettingsService>();
-builder.Services.AddScoped<IEffectiveStatusHistoryService, EffectiveStatusHistoryService>();
 builder.Services.AddScoped<IReleaseForecastService, ReleaseForecastService>();
 builder.Services.AddScoped<IPlanConflictService, PlanConflictService>();
-builder.Services.AddScoped<ITaskResultsService, TaskResultsService>();
 builder.Services.AddScoped<ITelemetryAdministrationService, TelemetryAdministrationService>();
 builder.Services.AddSingleton<ITelemetryStreamResolver, TelemetryStreamResolver>();
 // Report Service
@@ -271,10 +263,11 @@ using (var scope = app.Services.CreateScope())
     // JWT-клейма "role", который берётся из User.Role. См. ADR-0004.
 
     // Демо-аккаунты создаются ТОЛЬКО при DemoMode=true.
-    // Их пароли публичны (отображаются на экране входа демо-версии) и имеют полные
-    // права — поэтому они никогда не должны существовать в production-инсталляции,
+    // Их пароли публичны (известны посетителям демо; экран входа их не показывает) и дают
+    // полные права своей роли — поэтому они никогда не должны существовать в production-инсталляции,
     // где DemoMode=false. Ответственность за корректное значение флага лежит на
     // конфигурации окружения (appsettings / env-переменные).
+    // shiftlead — последний: reset-db.sh демо ждёт его как признак, что созданы все аккаунты.
     if (isDemoMode)
     {
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
@@ -285,6 +278,7 @@ using (var scope = app.Services.CreateScope())
             new { UserName = "manager",  Email = "manager@control.local",  FullName = "Начальник цеха",        Role = UserRole.Manager,  Password = "Manager123!"  },
             new { UserName = "adjuster", Email = "adjuster@control.local", FullName = "Наладчик Тестовый",    Role = UserRole.Adjuster, Password = "Adjuster123!" },
             new { UserName = "emulator", Email = "emulator@control.local", FullName = "Эмулятор ТПА",         Role = UserRole.Emulator, Password = "Emulator123!" },
+            new { UserName = "shiftlead", Email = "shiftlead@control.local", FullName = "Старший смены Тестовый", Role = UserRole.ShiftLead, Password = "Shiftlead123!" },
         };
 
         foreach (var seed in seedUsers)

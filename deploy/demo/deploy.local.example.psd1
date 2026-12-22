@@ -7,4 +7,5 @@
     CertFile  = 'C:\certs\controldemo.ru\controldemo.ru.crt'   # сертификат домена
     CaFile    = 'C:\certs\controldemo.ru\ca.crt'                # корневой/промежуточный от УЦ
     KeyFile   = 'C:\certs\controldemo.ru\controldemo.ru.key'   # закрытый ключ (без пароля)
+    Delivery  = 'Registry'   # или 'Scp': образы через docker save + scp, без GHCR (если push в GHCR падает по таймауту)
 }

@@ -18,7 +18,7 @@ dotnet ef migrations add <Name> --project Wintime.Control.Infrastructure --start
 
 docker-compose up   # PostgreSQL + Mosquitto + API
 
-.\deploy\demo\deploy.ps1   # деплой демо-VPS (GHCR + ssh); ПЕРЕД ним поднять номер в VERSION (SemVer); -ResetDbOnly — сброс БД
+.\deploy\demo\deploy.ps1   # деплой демо-VPS (GHCR или -Delivery Scp, + ssh); ПЕРЕД ним поднять номер в VERSION (SemVer); -ResetDbOnly — сброс БД (сид + утилита DemoTools)
 ```
 Схему во всех средах применяет только `Wintime.Control.Migrations` (тот же runner локально,
 в integration-тестах и one-shot Docker-контейнере). API при старте не вызывает

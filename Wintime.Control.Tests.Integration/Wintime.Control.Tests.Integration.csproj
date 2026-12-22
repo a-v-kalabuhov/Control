@@ -30,6 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Wintime.Control.API\Wintime.Control.API.csproj" />
     <ProjectReference Include="..\Wintime.Control.Migrations\Wintime.Control.Migrations.csproj" />
+    <ProjectReference Include="..\Wintime.Control.DemoTools\Wintime.Control.DemoTools.csproj" />
   </ItemGroup>
 
 </Project>

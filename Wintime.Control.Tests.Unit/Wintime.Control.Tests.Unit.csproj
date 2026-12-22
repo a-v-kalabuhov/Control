@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Wintime.Control.Infrastructure\Wintime.Control.Infrastructure.csproj" />
+    <ProjectReference Include="..\Wintime.Control.DemoTools\Wintime.Control.DemoTools.csproj" />
   </ItemGroup>
 
   <ItemGroup>
