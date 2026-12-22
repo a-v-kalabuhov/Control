@@ -2,7 +2,7 @@
 # Деплой публичного демо Control на VPS (controldemo.ru). Подробно — ASSEMBLE.md.
 #   .\deploy.ps1               сборка образов api, migrations, demo-tools -> доставка -> пакет на VPS ->
 #                              stop API -> migrations -> API -> проверка
-#   .\deploy.ps1 -ResetDb      то же + сброс БД: сид и утилита demo-tools (~1–1,5 ч)
+#   .\deploy.ps1 -ResetDb      то же + сброс БД: сид и утилита demo-tools (~10 мин)
 #   .\deploy.ps1 -ResetDbOnly  только сброс БД (перед показом)
 #   .\deploy.ps1 -Certs        только сертификат (fullchain + ключ) на VPS и перезапуск API
 #   -Delivery Registry|Scp     доставка образов: push/pull через GHCR или docker save + scp без реестра
@@ -290,7 +290,7 @@ if ($ResetDbOnly) {
 }
 
 if ($ResetDb -or $ResetDbOnly) {
-    Write-Host "==> Сброс БД: сид и утилита demo-tools (~1–1,5 ч, в фоне на VPS, лог ~/$Remote/reset-db.log)..."
+    Write-Host "==> Сброс БД: сид и утилита demo-tools (~10 мин, в фоне на VPS, лог ~/$Remote/reset-db.log)..."
     Invoke-ResetDb $resetRunning
     Wait-Site
 }

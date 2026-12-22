@@ -2,7 +2,7 @@
 # Сброс БД демо: удаляет volume postgres, грузит свежий seed_demo.sql (даты — от момента запуска) и
 # запускает утилиту demo-tools (план смен, литейщики, сменные рапорты через сервисы сервера).
 # Запуск из папки пакета на VPS: bash reset-db.sh   (deploy.ps1 -ResetDb / -ResetDbOnly вызывает его сам)
-# На 1 ядре сид грузится 45–60 мин, затем утилита; всё это время демо недоступно.
+# На VPS сид грузится ~5 мин, затем утилита ~1,5 мин; всё это время демо недоступно.
 set -euo pipefail
 cd "$(dirname "$0")"
 exec 9>reset-db.lock
@@ -65,7 +65,7 @@ done
 echo "==> 4/7 Останавливаю API на время загрузки (фоновые воркеры не должны видеть полусид)..."
 docker compose stop api
 
-echo "==> 5/7 Загружаю сид (на 1 ядре — 45–60 мин)..."
+echo "==> 5/7 Загружаю сид (на VPS ~5 мин)..."
 start=$(date +%s)
 docker exec -i "$PG" psql -U postgres -d "$DB" -v ON_ERROR_STOP=1 -q < seed_demo.sql
 size=$(docker exec "$PG" psql -U postgres -d "$DB" -Atc "SELECT pg_size_pretty(pg_database_size(current_database()))")
