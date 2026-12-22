@@ -23,12 +23,14 @@ internal static class Program
             return 2;
         }
 
-        await using var provider = new ServiceCollection()
-            .AddDemoTools(connectionString)
-            .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
-        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("DemoTools");
+        // Логгер берётся из провайдера: до его создания ошибки DI идут в Console.Error
+        ILogger? logger = null;
         try
         {
+            await using var provider = new ServiceCollection()
+                .AddDemoTools(connectionString)
+                .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+            logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("DemoTools");
             var stopwatch = Stopwatch.StartNew();
             await provider.GetRequiredService<DemoOperationsRunner>().RunAsync(CancellationToken.None);
             logger.LogInformation("Операционный слой готов за {Elapsed}", stopwatch.Elapsed.ToString(@"mm\:ss"));
@@ -36,7 +38,10 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Утилита остановлена: {Message}", ex.Message);
+            if (logger is null)
+                Console.Error.WriteLine($"Утилита остановлена: {ex}");
+            else
+                logger.LogError(ex, "Утилита остановлена: {Message}", ex.Message);
             return 1;
         }
     }
