@@ -177,22 +177,14 @@ builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddSingleton<IRefreshTokenStore, MemoryRefreshTokenStore>();
 builder.Services.AddScoped<IPersonnelService, PersonnelService>();
 builder.Services.AddScoped<IShiftService, ShiftService>();
-builder.Services.AddScoped<IShiftDefaultLeadService, ShiftDefaultLeadService>();
-builder.Services.AddScoped<IShiftLeadFallbackProvider, ShiftLeadFallbackProvider>();
-builder.Services.AddScoped<IShiftPlanMaterializer, ShiftPlanMaterializer>();
-builder.Services.AddScoped<IShiftPlanService, ShiftPlanService>();
-builder.Services.AddScoped<IShiftStaffingService, ShiftStaffingService>();
-builder.Services.AddScoped<ShiftClosureReadModelLoader>();
-builder.Services.AddScoped<IShiftClosureIndicatorService, ShiftClosureIndicatorService>();
-builder.Services.AddScoped<IShiftClosureService, ShiftClosureService>();
+// План смен, состав литейщиков и сменный рапорт — общий список с Wintime.Control.DemoTools
+builder.Services.AddShiftServices();
 builder.Services.AddScoped<IShiftClosurePdfService, ShiftClosurePdfService>();
 builder.Services.AddScoped<IFactoryClock, FactoryClock>();
 builder.Services.AddScoped<IPlanningDefaultsService, PlanningDefaultsService>();
 builder.Services.AddScoped<ISecuritySettingsService, SecuritySettingsService>();
-builder.Services.AddScoped<IEffectiveStatusHistoryService, EffectiveStatusHistoryService>();
 builder.Services.AddScoped<IReleaseForecastService, ReleaseForecastService>();
 builder.Services.AddScoped<IPlanConflictService, PlanConflictService>();
-builder.Services.AddScoped<ITaskResultsService, TaskResultsService>();
 builder.Services.AddScoped<ITelemetryAdministrationService, TelemetryAdministrationService>();
 builder.Services.AddSingleton<ITelemetryStreamResolver, TelemetryStreamResolver>();
 // Report Service
