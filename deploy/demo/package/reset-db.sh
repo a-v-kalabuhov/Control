@@ -73,7 +73,7 @@ echo "    готово за $(( ($(date +%s) - start) / 60 )) мин, разме
 
 echo "==> 6/7 Утилита demo-tools: план смен, литейщики, рапорты (API остановлен)..."
 start=$(date +%s)
-if ! docker compose run --rm --no-deps demo-tools > demo-tools.log 2>&1; then
+if ! docker compose run -T --rm --no-deps demo-tools > demo-tools.log 2>&1; then
   echo "Утилита demo-tools завершилась ошибкой — API не запущен. Последние строки (полный лог — demo-tools.log):" >&2
   tail -n 100 demo-tools.log >&2
   exit 1
