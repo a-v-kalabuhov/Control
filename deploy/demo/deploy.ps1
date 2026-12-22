@@ -1,14 +1,18 @@
 #Requires -Version 7.3
 # Деплой публичного демо Control на VPS (controldemo.ru). Подробно — ASSEMBLE.md.
-#   .\deploy.ps1               сборка -> push двух образов в GHCR -> пакет на VPS -> pull -> stop API -> migrations -> API -> проверка
-#   .\deploy.ps1 -ResetDb      то же + сброс БД свежим сидом (45–60 мин)
+#   .\deploy.ps1               сборка образов api, migrations, demo-tools -> доставка -> пакет на VPS ->
+#                              stop API -> migrations -> API -> проверка
+#   .\deploy.ps1 -ResetDb      то же + сброс БД: сид и утилита demo-tools (~1–1,5 ч)
 #   .\deploy.ps1 -ResetDbOnly  только сброс БД (перед показом)
 #   .\deploy.ps1 -Certs        только сертификат (fullchain + ключ) на VPS и перезапуск API
+#   -Delivery Registry|Scp     доставка образов: push/pull через GHCR или docker save + scp без реестра
+#                              (умолчание — ключ Delivery в deploy.local.psd1, без него — Registry)
 #   -Force                     не проверять чистоту дерева и то, что VERSION поднят
 param(
     [switch]$ResetDb,
     [switch]$ResetDbOnly,
     [switch]$Certs,
+    [ValidateSet('Registry', 'Scp')][string]$Delivery,
     [switch]$Force
 )
 $ErrorActionPreference = "Stop"
@@ -21,6 +25,7 @@ $ControlRoot  = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 $PackageDir   = Join-Path $ScriptDir "package"
 $SeedFile     = Join-Path $ScriptDir "seed\seed_demo.sql"
 $Registry     = "ghcr.io/a-v-kalabuhov/control"
+$Images       = @('api', 'migrations', 'demo-tools')
 $ApiContainer = "wtctrl-demo-api"
 $MigrationsContainer = "wtctrl-demo-migrations"
 $MinFreeMb    = 1536
@@ -33,6 +38,8 @@ $cfg     = Import-PowerShellDataFile $cfgPath
 $Target  = "$($cfg.User)@$($cfg.Host)"
 $Remote  = $cfg.RemoteDir
 $SshOpts = @("-o", "BatchMode=yes", "-o", "ServerAliveInterval=30", "-o", "ConnectTimeout=15")
+if (-not $Delivery) { $Delivery = if ($cfg.Delivery) { $cfg.Delivery } else { 'Registry' } }
+if ($Delivery -notin 'Registry', 'Scp') { throw "Delivery = '$Delivery' в deploy.local.psd1: ожидается Registry или Scp" }
 
 # VPS иногда не принимает подключение, если ssh идут подряд (код 255) — повторяем до 4 раз.
 # Любой другой ненулевой код — ошибка самой удалённой команды, её не повторяем.
@@ -68,11 +75,18 @@ function Assert-FreeSpace {
 }
 
 function Assert-ResetDbOnlyPrerequisites {
-    Write-Host "==> Проверка TD-06-пакета и образов API и migrations на VPS..."
+    Write-Host "==> Проверка пакета и образов $($Images -join ', ') на VPS ($Delivery)..."
+    $base = "cd $Remote && test -f .env && grep -q '^APP_VERSION=.' .env && docker compose config --services | grep -qx migrations && docker compose --profile tools config --services | grep -qx demo-tools"
+    # Registry — скачать образы версии из .env; Scp — реестр не трогаем, образы уже загружены деплоем
+    $images = if ($Delivery -eq 'Registry') {
+        "docker compose pull $($Images -join ' ')"
+    } else {
+        "v=`$(sed -n 's/^APP_VERSION=//p' .env | tail -1) && for s in $($Images -join ' '); do docker image inspect $Registry/`${s}:`$v > /dev/null || exit 1; done"
+    }
     try {
-        Invoke-Remote "cd $Remote && test -f .env && grep -q '^APP_VERSION=.' .env && docker compose config --services | grep -qx migrations && docker compose pull api migrations"
+        Invoke-Remote "$base && $images"
     } catch {
-        throw "Нельзя безопасно запустить -ResetDbOnly: на VPS не подтверждены APP_VERSION, сервис migrations и доступные образы API и migrations. Сначала выполните обычный деплой TD-06 версии 1.38+: .\deploy\demo\deploy.ps1. Сброс не запускался, файлы пакета и БД не изменялись. $($_.Exception.Message)"
+        throw "Нельзя безопасно запустить -ResetDbOnly: на VPS не подтверждены APP_VERSION, сервисы migrations и demo-tools и образы $($Images -join ', ') ($Delivery). Сначала выполните обычный деплой версии 1.42+: .\deploy\demo\deploy.ps1 -Delivery $Delivery. Сброс не запускался, файлы пакета и БД не изменялись. $($_.Exception.Message)"
     }
 }
 
@@ -91,7 +105,7 @@ function Wait-Site {
 }
 
 # Сброс БД идёт на VPS в фоне (nohup): обрыв SSH или закрытая крышка ноутбука его не останавливают.
-# Здесь только опрашиваем лог раз в 30 с.
+# Здесь только опрашиваем лог раз в 30 с. Сид + утилита: таймаут 120 мин.
 function Invoke-ResetDb([bool]$AlreadyRunning) {
     $log = "$Remote/reset-db.log"
     if ($AlreadyRunning) {
@@ -105,8 +119,8 @@ function Invoke-ResetDb([bool]$AlreadyRunning) {
     $started = Get-Date
     while ($true) {
         Start-Sleep -Seconds 30
-        if (((Get-Date) - $started).TotalMinutes -gt 90) {
-            throw "Сброс БД не завершился за 90 мин — см. ~/$log"
+        if (((Get-Date) - $started).TotalMinutes -gt 120) {
+            throw "Сброс БД не завершился за 120 мин — см. ~/$log"
         }
         $PSNativeCommandUseErrorActionPreference = $false   # временный сбой SSH не должен ронять опрос
         $lines = @(ssh @SshOpts $Target "cat $log 2>/dev/null || true")   # лога ещё нет — не «нет связи»
@@ -152,23 +166,67 @@ function Publish-Certs {
     Invoke-Remote "chmod 755 $Remote/certs && chmod 644 $Remote/certs/fullchain.pem $Remote/certs/privkey.pem"
 }
 
-function Build-And-Push([string]$Version) {
+function Build-Images([string]$Version) {
     Write-Host "==> Сборка фронта..."
     Push-Location (Join-Path $ControlRoot "Wintime-Control-Frontend")
     try { npm ci; npm run build } finally { Pop-Location }
-    Write-Host "==> Publish и образы API/migrations $Version..."
+    Write-Host "==> Publish и образы $($Images -join ', ') $Version..."
     Push-Location $ControlRoot
     try {
+        # Образ копирует publish\<имя> целиком: старые файлы прошлых сборок раздувают его (API — 477 МБ вместо 113)
+        foreach ($name in $Images) {
+            $dir = Join-Path $ControlRoot "publish\$name"
+            if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+        }
         dotnet publish Wintime.Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
         dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
+        dotnet publish Wintime.Control.DemoTools -c Release -o .\publish\demo-tools /p:UseAppHost=false
         docker build -f Wintime.Control.API\Dockerfile.prod -t "$Registry/api:$Version" -t "$Registry/api:latest" .
         docker build -f Wintime.Control.Migrations\Dockerfile.prod -t "$Registry/migrations:$Version" -t "$Registry/migrations:latest" .
+        docker build -f Wintime.Control.DemoTools\Dockerfile.prod -t "$Registry/demo-tools:$Version" -t "$Registry/demo-tools:latest" .
     } finally { Pop-Location }
+}
+
+function Push-Images([string]$Version) {
     Write-Host "==> Push в GHCR (нужен docker login ghcr.io)..."
-    docker push "$Registry/api:$Version"
-    docker push "$Registry/api:latest"
-    docker push "$Registry/migrations:$Version"
-    docker push "$Registry/migrations:latest"
+    foreach ($name in $Images) {
+        docker push "$Registry/${name}:$Version"
+        docker push "$Registry/${name}:latest"
+    }
+}
+
+# Доставка без реестра: один tar трёх образов (общие слои — один раз), gzip средствами .NET (в pwsh 7.3
+# пайп между внешними командами портит бинарный поток), scp с повтором, на VPS — docker load.
+# Теги сохраняют имя реестра, поэтому compose не меняется и pull не нужен.
+function Send-ImagesByScp([string]$Version) {
+    $tar = Join-Path ([IO.Path]::GetTempPath()) "wtctrl-demo-images-$Version.tar"
+    $gz  = "$tar.gz"
+    try {
+        Write-Host "==> docker save $($Images -join ', ') $Version..."
+        docker save -o $tar @($Images | ForEach-Object { "$Registry/${_}:$Version" })
+        Write-Host "==> Сжатие..."
+        $in = [IO.File]::OpenRead($tar)
+        try {
+            $out = [IO.File]::Create($gz)
+            try {
+                $zip = [IO.Compression.GZipStream]::new($out, [IO.Compression.CompressionLevel]::Optimal)
+                try { $in.CopyTo($zip) } finally { $zip.Dispose() }
+            } finally { $out.Dispose() }
+        } finally { $in.Dispose() }
+        Write-Host ("==> scp {0:N0} МБ на VPS..." -f ((Get-Item $gz).Length / 1MB))
+        Copy-ToRemote @($gz) "$Remote/"
+        $name = Split-Path $gz -Leaf
+        Write-Host "==> docker load на VPS..."
+        Invoke-Remote "cd $Remote && gunzip -c $name | docker load && rm -f $name" | Out-Null
+    } finally {
+        Remove-Item $tar, $gz -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Образ demo-tools не держит контейнер (docker compose run --rm), поэтому `docker image prune -af` удалил бы его
+# и сломал следующий -ResetDbOnly в режиме Scp. Удаляем образы control/* других версий и висячие слои.
+function Remove-OldImages([string]$Version) {
+    Invoke-Remote "docker images --format '{{.Repository}}:{{.Tag}}' | grep '^$Registry/' | grep -v ':${Version}`$' | xargs -r docker rmi > /dev/null 2>&1; docker image prune -f > /dev/null; true" | Out-Null
 }
 
 try { Invoke-Remote "true" }
@@ -194,7 +252,7 @@ if ($ResetDbOnly) {
     }
 } else {
     $Version = (Get-Content (Join-Path $ControlRoot "VERSION") -Raw).Trim()
-    Write-Host "==> Версия $Version"
+    Write-Host "==> Версия $Version, доставка $Delivery"
     if (-not $Force) {
         if (git -C $ControlRoot status --porcelain) { throw "Рабочее дерево не чистое — закоммитьте изменения (или -Force)" }
         if ((Get-RemoteImage $ApiContainer) -eq "$Registry/api:$Version") { throw "На VPS уже $Version — поднимите VERSION (или -Force)" }
@@ -202,16 +260,19 @@ if ($ResetDbOnly) {
     Assert-FreeSpace
     try { Invoke-Remote "test -f $Remote/.env && test -f $Remote/certs/fullchain.pem && test -f $Remote/certs/privkey.pem" }
     catch { throw "На VPS нет $Remote/.env или сертификата — ASSEMBLE.md, «Первичная настройка», шаги 5–6" }
-    Build-And-Push $Version
+    Build-Images $Version
+    if ($Delivery -eq 'Registry') { Push-Images $Version } else { Send-ImagesByScp $Version }
 
     Write-Host "==> Пакет на VPS..."
     Invoke-Remote "mkdir -p $Remote"
     Copy-ToRemote @((Join-Path $PackageDir "docker-compose.yml"), (Join-Path $PackageDir "mosquitto.conf"),
                     (Join-Path $PackageDir ".env.example"), (Join-Path $PackageDir "reset-db.sh"), $SeedFile) "$Remote/"
 
-    Write-Host "==> pull, остановка API, миграции, запуск API..."
+    Write-Host "==> Версия в .env, остановка API, миграции, запуск API..."
+    # pull — явным списком: без имён compose пропускает сервисы с profiles (demo-tools)
+    $pull = if ($Delivery -eq 'Registry') { " && docker compose pull $($Images -join ' ')" } else { "" }
     try {
-        Invoke-Remote "cd $Remote && sed -i '/^API_TAG=/d;/^APP_VERSION=/d' .env && printf '\nAPP_VERSION=%s\n' $Version >> .env && docker compose pull api migrations"
+        Invoke-Remote "cd $Remote && sed -i '/^API_TAG=/d;/^APP_VERSION=/d' .env && printf '\nAPP_VERSION=%s\n' $Version >> .env$pull"
         Invoke-Remote "cd $Remote && docker compose stop api"
         Invoke-Remote "cd $Remote && docker compose up -d --force-recreate migrations api"
     } catch {
@@ -225,11 +286,11 @@ if ($ResetDbOnly) {
     if ($apiImage -ne "$Registry/api:$Version") { throw "На VPS запущен $apiImage, ожидался $Registry/api:$Version" }
     $migrationsImage = Get-RemoteImage $MigrationsContainer
     if ($migrationsImage -ne "$Registry/migrations:$Version") { throw "На VPS миграции выполнены образом $migrationsImage, ожидался $Registry/migrations:$Version" }
-    Invoke-Remote "docker image prune -af" | Out-Null
+    Remove-OldImages $Version
 }
 
 if ($ResetDb -or $ResetDbOnly) {
-    Write-Host "==> Сброс БД (45–60 мин, в фоне на VPS, лог ~/$Remote/reset-db.log)..."
+    Write-Host "==> Сброс БД: сид и утилита demo-tools (~1–1,5 ч, в фоне на VPS, лог ~/$Remote/reset-db.log)..."
     Invoke-ResetDb $resetRunning
     Wait-Site
 }

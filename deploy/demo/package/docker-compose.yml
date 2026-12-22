@@ -87,6 +87,18 @@ services:
     logging: *logging
     networks: [wtctrl]
 
+  # Утилита операционного слоя демо (BL-51): план смен, литейщики, сменные рапорты через сервисы сервера.
+  # Только из reset-db.sh: docker compose run --rm --no-deps demo-tools (profiles — обычный up её не трогает).
+  demo-tools:
+    image: ghcr.io/a-v-kalabuhov/control/demo-tools:${APP_VERSION:-latest}
+    profiles: [tools]
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+    restart: "no"
+    mem_limit: 256m
+    logging: *logging
+    networks: [wtctrl]
+
 volumes:
   postgres_data:
   mosquitto_data:
