@@ -389,6 +389,8 @@ var dateUtc = DateTime.SpecifyKind(date.Date, DateTimeKind.Utc); // AddDays/AddM
 
 ### Тесты
 Добавляешь — xUnit для .NET, Vitest для фронта.
+Полный прогон — строго последовательно: сначала Vitest до зелёного, затем интеграционные.
+Параллельно нельзя: перегрузка CPU даёт таймауты Docker.
 
 ## Процесс работы (superpowers)
 `superpowers:brainstorming` и его цепочка (`writing-plans` → `subagent-driven-development`,
@@ -408,12 +410,16 @@ skill» из `using-superpowers` на них не распространяетс
 
 Остальные skills (TDD, systematic-debugging, verification-before-completion, code review) — как обычно.
 
-При `subagent-driven-development` файлы `implementer-prompt.md` и `task-reviewer-prompt.md` —
-ресурсы активированного skill, а не отдельные skills: контроллер обязан один раз прочитать оба
-шаблона через `Read` при старте и заполнить placeholders. Общий запрет ручного чтения skill-файлов на них не
-распространяется. Не заменяй их самодельными или сокращёнными промптами: ревьюер получает полный
-шаблон, brief + global constraints + report + diff; код вне diff проверяется только для конкретного
-названного риска, а непроверяемое отмечается `⚠️` без обхода репозитория.
+При `subagent-driven-development` контроллер берёт `implementer-prompt.md`, `task-reviewer-prompt.md`
+и `re-review-prompt.md` дословно, заполняя только placeholders; файлы `references/` читает, когда их
+требует skill. Самодельные и сокращённые промпты запрещены. Код вне diff проверяется только для
+конкретного названного риска, непроверяемое отмечается `⚠️` без обхода репозитория.
+
+Автономные решения (`Ruling`) при выполнении плана допустимы только в деталях реализации. Если решение
+затрагивает инвариант из этого файла, схему БД, контракт API или расходится со спекой — остановись и спроси.
+
+Финальное ревью ветки — на `opus`. Все `Ruling:` и отложенные замечания (`minor (deferred)`, `parked`)
+перенеси в промпт следующей фазы и в описание PR до удаления рабочей папки плана (`.superpowers/sdd/<план>/`).
 
 ## ADR
 Архитектурные решения — в `docs/adr/` (формат MADR, см. `docs/adr/README.md`).
