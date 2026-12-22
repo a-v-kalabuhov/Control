@@ -24,10 +24,12 @@ internal static class Program
         }
 
         // Логгер берётся из провайдера: до его создания ошибки DI идут в Console.Error
+        // Провайдер освобождается в finally — уже после записи ошибки в лог
         ILogger? logger = null;
+        ServiceProvider? provider = null;
         try
         {
-            await using var provider = new ServiceCollection()
+            provider = new ServiceCollection()
                 .AddDemoTools(connectionString)
                 .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
             logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("DemoTools");
@@ -43,6 +45,11 @@ internal static class Program
             else
                 logger.LogError(ex, "Утилита остановлена: {Message}", ex.Message);
             return 1;
+        }
+        finally
+        {
+            if (provider is not null)
+                await provider.DisposeAsync();
         }
     }
 }
