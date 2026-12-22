@@ -1,6 +1,6 @@
 #Requires -Version 7.3
 # Локальная проверка демо-сида: временный postgres -> схема из миграций текущих исходников ->
-# пользователь adjuster (как его создаёт API в DemoMode) -> seed\seed_demo.sql -> seed\check_seed.sql.
+# демо-аккаунты manager, adjuster, shiftlead (как их создаёт API в DemoMode) -> seed\seed_demo.sql -> seed\check_seed.sql.
 # Каждая проверка должна дать 0 нарушений. Контейнер удаляется в любом случае.
 $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
@@ -23,13 +23,15 @@ finally {
     Pop-Location
 }
 
-# Демо-аккаунт adjuster: в проде его создаёт API при DemoMode=true, сид ищет его по UserName
-$adjusterSql = @'
+# Демо-аккаунты: в проде их создаёт API при DemoMode=true, сид ищет manager/adjuster/shiftlead по UserName
+$accountsSql = @'
 INSERT INTO "Users" ("Id","FullName","Role","IsActive","UserName","NormalizedUserName","EmailConfirmed",
-                     "PhoneNumberConfirmed","TwoFactorEnabled","LockoutEnabled","AccessFailedCount")
-VALUES ('test-demo-adjuster','Наладчик Тестовый',2,true,'adjuster','ADJUSTER',false,false,false,true,0);
+                     "PhoneNumberConfirmed","TwoFactorEnabled","LockoutEnabled","AccessFailedCount","CreatedAt")
+VALUES ('test-demo-manager',  'Начальник цеха',         1,true,'manager',  'MANAGER',  false,false,false,true,0,now() - interval '100 days'),
+       ('test-demo-adjuster', 'Наладчик Тестовый',      2,true,'adjuster', 'ADJUSTER', false,false,false,true,0,now() - interval '100 days'),
+       ('test-demo-shiftlead','Старший смены Тестовый', 6,true,'shiftlead','SHIFTLEAD',false,false,false,true,0,now() - interval '100 days');
 '@
-[IO.File]::WriteAllText((Join-Path $Tmp "adjuster.sql"), $adjusterSql)
+[IO.File]::WriteAllText((Join-Path $Tmp "accounts.sql"), $accountsSql)
 
 Write-Host "==> 2/5 Временный postgres..."
 $PSNativeCommandUseErrorActionPreference = $false   # контейнера может не быть — это норма
@@ -51,13 +53,13 @@ try {
     if (-not $ready) { throw "postgres не поднялся за 60 с" }
 
     docker cp (Join-Path $Tmp "schema.sql")         "${Container}:/tmp/schema.sql"
-    docker cp (Join-Path $Tmp "adjuster.sql")       "${Container}:/tmp/adjuster.sql"
+    docker cp (Join-Path $Tmp "accounts.sql")       "${Container}:/tmp/accounts.sql"
     docker cp (Join-Path $SeedDir "seed_demo.sql")  "${Container}:/tmp/seed.sql"
     docker cp (Join-Path $SeedDir "check_seed.sql") "${Container}:/tmp/check.sql"
 
-    Write-Host "==> 3/5 Схема и демо-аккаунт adjuster..."
+    Write-Host "==> 3/5 Схема и демо-аккаунты manager, adjuster, shiftlead..."
     docker exec $Container psql -q -U postgres -d $Db -v ON_ERROR_STOP=1 -f /tmp/schema.sql | Out-Null
-    docker exec $Container psql -q -U postgres -d $Db -v ON_ERROR_STOP=1 -f /tmp/adjuster.sql | Out-Null
+    docker exec $Container psql -q -U postgres -d $Db -v ON_ERROR_STOP=1 -f /tmp/accounts.sql | Out-Null
 
     Write-Host "==> 4/5 Сид..."
     $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -68,7 +70,7 @@ try {
     Write-Host "==> 5/5 Проверки..."
     $rows = docker exec $Container psql -U postgres -d $Db -At -F "|" -v ON_ERROR_STOP=1 -f /tmp/check.sql
     # Число SELECT-строк в check_seed.sql: пустой или обрезанный вывод не должен пройти как «всё в порядке»
-    $ExpectedChecks = 25
+    $ExpectedChecks = 34
     $failed = @()
     $parsed = 0
     foreach ($row in $rows) {
