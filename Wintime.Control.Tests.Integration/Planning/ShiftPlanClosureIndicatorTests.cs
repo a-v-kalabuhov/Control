@@ -85,11 +85,14 @@ public sealed class ShiftPlanClosureIndicatorTests : IClassFixture<IntegrationTe
         await using var noFallback = await NoLeadFallbackScope.CreateAsync(_factory);
         var localNow = TimeZoneInfo.ConvertTimeFromUtc(
             DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow"));
+        // Текущая смена началась 30 мин назад. Позиция относится к дате своего начала:
+        // в 00:00–00:29 это вчерашний день, а не DateOnly(localNow).
+        var shiftStartLocal = localNow.AddMinutes(-30);
         var schedule = new List<ShiftScheduleItemDto>
         {
             new()
             {
-                StartMinutes = ((localNow.Hour * 60 + localNow.Minute - 30) % 1440 + 1440) % 1440,
+                StartMinutes = shiftStartLocal.Hour * 60 + shiftStartLocal.Minute,
                 DurationMinutes = 120,
                 TimeZoneId = "Europe/Moscow"
             }
@@ -97,15 +100,15 @@ public sealed class ShiftPlanClosureIndicatorTests : IClassFixture<IntegrationTe
 
         await WithScheduleAsync(manager, schedule, async () =>
         {
-            var today = DateOnly.FromDateTime(localNow);
-            await DeleteDayAsync(today);
+            var currentShiftDate = DateOnly.FromDateTime(shiftStartLocal);
+            await DeleteDayAsync(currentShiftDate);
             var pastDate = NewDate();
             var lateDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(100);
             var now = DateTime.UtcNow;
             await SeedDayAsync(pastDate, Item(1, null, now.AddHours(-4), now.AddHours(-2)));
             await SeedDayAsync(lateDate, Item(1, null, now.AddHours(8), now.AddHours(10)));
 
-            var virtualDay = await GetDayAsync(manager, today);
+            var virtualDay = await GetDayAsync(manager, currentShiftDate);
             var virtualItem = Item(virtualDay, 1);
             virtualDay.GetProperty("isSaved").GetBoolean().Should().BeFalse();
             virtualItem.GetProperty("id").ValueKind.Should().Be(JsonValueKind.Null);

@@ -44,6 +44,7 @@ public static class ShiftPlanCandidateBuilder
 
         var savedDates = savedItems.Select(i => i.Day.ShiftDate).ToHashSet();
         var virtualDates = requestedVirtualDays.Select(d => d.ShiftDate).ToHashSet();
+        AddYesterdayVirtualDay(candidates, savedDates, virtualDates, shifts, factoryToday);
         for (var date = factoryToday; ; date = date.AddDays(1))
         {
             ct.ThrowIfCancellationRequested();
@@ -91,6 +92,7 @@ public static class ShiftPlanCandidateBuilder
 
         var savedDates = savedItems.Select(i => i.Day.ShiftDate).ToHashSet();
         var virtualDates = requestedVirtualDays.Select(d => d.ShiftDate).ToHashSet();
+        AddYesterdayVirtualDay(candidates, savedDates, virtualDates, shifts, factoryToday);
         for (var date = factoryToday; ; date = date.AddDays(1))
         {
             ct.ThrowIfCancellationRequested();
@@ -105,5 +107,22 @@ public static class ShiftPlanCandidateBuilder
                 ((nearest.StartAtUtc <= now && now < nearest.EndAtUtc) || nearest.Day.ShiftDate <= date))
                 return candidates;
         }
+    }
+
+    /// <summary>
+    /// Смена, перешедшая через полночь, относится к дате своего начала: после 00:00 текущей может быть
+    /// позиция вчерашнего дня. Смена короче суток, поэтому раньше вчерашнего дня текущих позиций нет.
+    /// Вчерашний день не обрывает поиск вперёд: сегодняшние позиции добавляет основной цикл.
+    /// </summary>
+    private static void AddYesterdayVirtualDay(
+        List<ShiftPlanItem> candidates,
+        HashSet<DateOnly> savedDates,
+        HashSet<DateOnly> virtualDates,
+        IReadOnlyCollection<Shift> shifts,
+        DateOnly factoryToday)
+    {
+        var yesterday = factoryToday.AddDays(-1);
+        if (!savedDates.Contains(yesterday) && !virtualDates.Contains(yesterday))
+            candidates.AddRange(BuildVirtualDay(yesterday, shifts).Items);
     }
 }
