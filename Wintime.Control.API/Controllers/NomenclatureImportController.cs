@@ -23,7 +23,7 @@ public class NomenclatureImportController : ControllerBase
     [HttpPost]
     [RequestSizeLimit(MaxFileSize)]
     public async Task<ActionResult<NomenclatureImportResult>> Upload(
-        [FromForm] IFormFile file, [FromForm] bool skipInvalidRows = false,
+        IFormFile file, [FromForm] bool skipInvalidRows = false,
         CancellationToken cancellationToken = default)
     {
         if (file.Length == 0)
