@@ -136,4 +136,45 @@ UNION ALL SELECT 'default_leads_not_two_crews',
              WHERE u."UserName" = 'shiftlead') = 1
        THEN 0 ELSE 1 END
 UNION ALL SELECT 'heartbeat_not_t0',
-  CASE WHEN (SELECT t0 FROM hb) <= now() THEN 0 ELSE 1 END;
+  CASE WHEN (SELECT t0 FROM hb) <= now() THEN 0 ELSE 1 END
+-- ===== Операционный слой смен (утилита DemoTools); время — от hb.t0, не от now() =====
+-- Каждая завершённая к t0 смена истории материализована
+UNION ALL SELECT 'past_shift_not_materialized', count(*) FROM
+  generate_series((SELECT min("ChangedAt") FROM "ImmStatusHistory"), (SELECT t0 FROM hb) - interval '12 hours',
+                  interval '12 hours') g(s)
+  WHERE NOT EXISTS (SELECT 1 FROM "ShiftPlanItems" i WHERE i."StartAtUtc" = g.s)
+-- Закрыты все завершённые смены, кроме одной (pending)
+UNION ALL SELECT 'ended_shift_open_not_exactly_one', abs(1 - (SELECT count(*) FROM "ShiftPlanItems" i
+  LEFT JOIN "ShiftClosures" c ON c."ShiftPlanItemId" = i."Id"
+  WHERE i."EndAtUtc" <= (SELECT t0 FROM hb) AND (c."Id" IS NULL OR c."State" <> 1)))
+-- Эффективный старший pending — shiftlead
+UNION ALL SELECT 'pending_lead_not_shiftlead', count(*) FROM "ShiftPlanItems" i
+  LEFT JOIN "ShiftClosures" c ON c."ShiftPlanItemId" = i."Id"
+  LEFT JOIN "ShiftDefaultLeads" d ON d."Position" = i."Position"
+  WHERE i."EndAtUtc" <= (SELECT t0 FROM hb) AND (c."Id" IS NULL OR c."State" <> 1)
+    AND COALESCE(i."ShiftLeadId", d."ShiftLeadId") IS DISTINCT FROM (SELECT "Id" FROM "Users" WHERE "UserName" = 'shiftlead')
+-- Pending готова к живому закрытию: черновика нет, литейщики назначены
+UNION ALL SELECT 'pending_has_draft_or_no_operators', count(*) FROM "ShiftPlanItems" i
+  LEFT JOIN "ShiftClosures" c ON c."ShiftPlanItemId" = i."Id"
+  WHERE i."EndAtUtc" <= (SELECT t0 FROM hb) AND (c."Id" IS NULL OR c."State" <> 1)
+    AND (c."Id" IS NOT NULL
+         OR NOT EXISTS (SELECT 1 FROM "ShiftImmOperatorAssignments" a WHERE a."ShiftPlanItemId" = i."Id"))
+-- В текущей смене на каждом активном ТПА есть литейщик с границей по умолчанию
+UNION ALL SELECT 'current_shift_imm_without_operator', count(*) FROM "Imms" m
+  WHERE m."IsActive" AND NOT EXISTS (SELECT 1 FROM "ShiftImmOperatorAssignments" a
+    JOIN "ShiftPlanItems" i ON i."Id" = a."ShiftPlanItemId"
+    WHERE a."ImmId" = m."Id" AND a."UnassignedAt" IS NULL
+      AND i."StartAtUtc" <= (SELECT t0 FROM hb) AND i."EndAtUtc" > (SELECT t0 FROM hb))
+-- Будущие смены (в том числе ближайшая смена shiftlead) без назначений
+UNION ALL SELECT 'future_shift_with_assignments', count(*) FROM "ShiftImmOperatorAssignments" a
+  JOIN "ShiftPlanItems" i ON i."Id" = a."ShiftPlanItemId" WHERE i."StartAtUtc" > (SELECT t0 FROM hb)
+UNION ALL SELECT 'closed_closure_without_entries', count(*) FROM "ShiftClosures" c
+  WHERE c."State" = 1 AND NOT EXISTS (SELECT 1 FROM "ShiftClosureEntries" e WHERE e."ShiftClosureId" = c."Id")
+-- Σ долей литейщиков = автоматический выпуск строки (orphan = 0)
+UNION ALL SELECT 'closure_shares_mismatch', count(*) FROM "ShiftClosureEntries" e
+  JOIN "ShiftClosures" c ON c."Id" = e."ShiftClosureId"
+  WHERE c."State" = 1 AND e."AutomaticOutputQuantity" <>
+        COALESCE((SELECT sum(s."Quantity") FROM "ShiftClosureOutputShares" s WHERE s."ShiftClosureEntryId" = e."Id"), 0)
+UNION ALL SELECT 'shift_rows_after_t0',
+    (SELECT count(*) FROM "ShiftClosures" WHERE GREATEST("CreatedAt", "ClosedAt") > (SELECT t0 FROM hb))
+  + (SELECT count(*) FROM "ShiftImmOperatorAssignments" WHERE GREATEST("CreatedAt", "UpdatedAt") > (SELECT t0 FROM hb));
