@@ -76,7 +76,7 @@ PZP-09 вводит каталог изделий **один раз** как о�
 Новая сущность:
 
 ```csharp
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 public class ProductType : BaseEntity   // Id (Guid) — суррогатный ключ / FK-цель
 {

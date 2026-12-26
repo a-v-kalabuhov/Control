@@ -8,7 +8,7 @@ services:
     image: postgres:16-alpine
     container_name: wtctrl-smoke-postgres
     environment:
-      POSTGRES_DB: WintimeControlDb
+      POSTGRES_DB: ControlDb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     command: postgres -c shared_buffers=128MB -c max_connections=20 -c max_wal_size=256MB
@@ -19,7 +19,7 @@ services:
       # Кроме рабочей БД здесь лежит её эталонная копия, из которой demo-db.ps1 делает сброс.
       - postgres_demo_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d WintimeControlDb"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ControlDb"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -42,20 +42,20 @@ services:
     networks: [wtctrl]
 
   migrations:
-    image: wintime/migrations:smoke-test
+    image: control/migrations:smoke-test
     container_name: wtctrl-smoke-migrations
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
       Installation__Id: "${INSTALLATION_ID:?INSTALLATION_ID обязателен — сгенерируйте один раз и храните в .env}"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]
 
   api:
-    image: wintime/api:smoke-test
+    image: control/api:smoke-test
     container_name: wtctrl-smoke-api
     depends_on:
       migrations:
@@ -71,7 +71,7 @@ services:
       ASPNETCORE_URLS: "http://+:8080"
       DOTNET_gcServer: "0"
       Https__Redirect: "false"
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
       MqttSettings__BrokerUrl: mosquitto
     ports:
       - "5000:8080"
@@ -80,7 +80,7 @@ services:
     networks: [wtctrl]
 
   connector:
-    image: wintime/connector:smoke-test
+    image: control/connector:smoke-test
     container_name: wtctrl-smoke-connector
     depends_on:
       mosquitto:
@@ -104,10 +104,10 @@ services:
 
   # Утилита операционного слоя (план смен, литейщики, рапорты) - только из demo-db.ps1 -Fresh.
   demo-tools:
-    image: wintime/demo-tools:smoke-test
+    image: control/demo-tools:smoke-test
     profiles: [tools]
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]
@@ -116,7 +116,7 @@ services:
   # т.к. это интерактивный TUI (Spectre.Console, читает клавиатуру), не фоновый сервис.
   # См. TESTING_GUIDE.md §3.
   emulator:
-    image: wintime/emulator:smoke-test
+    image: control/emulator:smoke-test
     profiles: [manual]
     container_name: wtctrl-smoke-emulator
     stdin_open: true

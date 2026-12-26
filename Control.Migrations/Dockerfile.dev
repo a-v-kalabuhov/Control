@@ -1,0 +1,18 @@
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+WORKDIR /src
+
+COPY ["Control.Migrations/Control.Migrations.csproj", "Control.Migrations/"]
+COPY ["Control.Core/Control.Core.csproj", "Control.Core/"]
+COPY ["Control.Infrastructure/Control.Infrastructure.csproj", "Control.Infrastructure/"]
+COPY ["Control.Shared/Control.Shared.csproj", "Control.Shared/"]
+RUN dotnet restore "Control.Migrations/Control.Migrations.csproj"
+
+COPY . .
+WORKDIR "/src/Control.Migrations"
+RUN dotnet publish "Control.Migrations.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/runtime:9.0 AS runtime
+WORKDIR /app
+COPY --from=build --chown=app:app /app/publish .
+USER app
+ENTRYPOINT ["dotnet", "Control.Migrations.dll"]

@@ -4,7 +4,7 @@
 
 **Goal:** Сырой `Offline` всегда даёт эффективное состояние «Нет связи» и никогда не открывает авто-простой.
 
-**Architecture:** Две чистые функции в `Wintime.Control.Core/Policies`: `ImmEffectiveStatus.Resolve`
+**Architecture:** Две чистые функции в `Control.Core/Policies`: `ImmEffectiveStatus.Resolve`
 (матрица эффективного состояния — общая для плитки, хронологии, отчётов, итогов задания) и
 `DowntimeDecision.Evaluate` (решение воркера авто-простоев). Схема БД, API и фронт не меняются.
 
@@ -27,9 +27,9 @@
 ### Task 1: `Offline` доминирует в матрице эффективного состояния
 
 **Files:**
-- Modify: `Wintime.Control.Core/Policies/ImmEffectiveStatus.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs`
+- Modify: `Control.Core/Policies/ImmEffectiveStatus.cs`
+- Test: `Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`
+- Test: `Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs`
 
 **Interfaces:**
 - Consumes: —
@@ -123,14 +123,14 @@
 
 - [ ] **Step 3: Запустить тесты — должны упасть**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ImmEffectiveStatusTests|FullyQualifiedName~EffectiveStatusTimelineTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ImmEffectiveStatusTests|FullyQualifiedName~EffectiveStatusTimelineTests"`
 Expected: FAIL — `Resolve_MatchesMatrix` (3 кейса: ожидается `Offline`, получено `Setup`/`Downtime`),
 `Resolve_Offline_AlwaysOffline` (Setup, InProgress), `Build_OfflineInsideOpenDowntime_IsOffline`,
 `Build_OfflineDuringSetup_IsOffline`.
 
 - [ ] **Step 4: Реализация в `ImmEffectiveStatus.Resolve`**
 
-Заменить тело метода `Resolve` (файл `Wintime.Control.Core/Policies/ImmEffectiveStatus.cs`) целиком:
+Заменить тело метода `Resolve` (файл `Control.Core/Policies/ImmEffectiveStatus.cs`) целиком:
 
 ```csharp
     public static string Resolve(string rawMode, ActiveTaskStatus task,
@@ -162,13 +162,13 @@ Expected: FAIL — `Resolve_MatchesMatrix` (3 кейса: ожидается `Of
 
 - [ ] **Step 5: Запустить тесты — должны пройти**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ImmEffectiveStatusTests|FullyQualifiedName~EffectiveStatusTimelineTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ImmEffectiveStatusTests|FullyQualifiedName~EffectiveStatusTimelineTests"`
 Expected: PASS, 0 failed.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/ImmEffectiveStatus.cs Wintime.Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs Wintime.Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs
+git add Control.Core/Policies/ImmEffectiveStatus.cs Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs
 git commit -m "fix(status): Offline dominates setup and downtime in effective status"
 ```
 
@@ -177,8 +177,8 @@ git commit -m "fix(status): Offline dominates setup and downtime in effective st
 ### Task 2: Авто-простой не открывается по `Offline`
 
 **Files:**
-- Modify: `Wintime.Control.Core/Policies/DowntimeDecision.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/DowntimeDecisionTests.cs`
+- Modify: `Control.Core/Policies/DowntimeDecision.cs`
+- Test: `Control.Tests.Unit/Policies/DowntimeDecisionTests.cs`
 
 **Interfaces:**
 - Consumes: —
@@ -230,14 +230,14 @@ git commit -m "fix(status): Offline dominates setup and downtime in effective st
 
 - [ ] **Step 2: Запустить тесты — должен упасть один**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~DowntimeDecisionTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~DowntimeDecisionTests"`
 Expected: FAIL — `Offline_InProgress_PastThreshold_DoesNotOpen` (ожидается `None`, получено `Open`).
 `Offline_WithOpenAutoDowntime_KeepsItOpen` и `AfterReconnect_IdlePastThreshold_OpensAtIdleSince`
 проходят уже сейчас — они закрепляют неизменное поведение.
 
 - [ ] **Step 3: Реализация в `DowntimeDecision.Evaluate`**
 
-В `Wintime.Control.Core/Policies/DowntimeDecision.cs` после строки
+В `Control.Core/Policies/DowntimeDecision.cs` после строки
 `bool productionActive = task == ActiveTaskStatus.InProgress;` добавить:
 
 ```csharp
@@ -273,13 +273,13 @@ Expected: FAIL — `Offline_InProgress_PastThreshold_DoesNotOpen` (ожидае�
 
 - [ ] **Step 4: Запустить тесты — должны пройти**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~DowntimeDecisionTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~DowntimeDecisionTests"`
 Expected: PASS, 0 failed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/DowntimeDecision.cs Wintime.Control.Tests.Unit/Policies/DowntimeDecisionTests.cs
+git add Control.Core/Policies/DowntimeDecision.cs Control.Tests.Unit/Policies/DowntimeDecisionTests.cs
 git commit -m "fix(downtime): do not open auto downtime on Offline"
 ```
 
@@ -383,10 +383,10 @@ ADR-0019 убрал подмену «нет данных» на «Работу»
 
 - [ ] **Step 5: Полный прогон тестов**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Unit`
 Expected: PASS, 0 failed.
 
-Run: `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Integration`
 Expected: PASS, 0 failed. (Интеграционные тесты отчёта и итогов задания не содержат `Offline`,
 пересекающегося с простоем или наладкой, — правки в них не нужны. Если тест падает из-за Docker/БД
 окружения, а не из-за утверждений, — сообщить, не править.)

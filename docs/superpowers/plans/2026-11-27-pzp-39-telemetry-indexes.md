@@ -15,11 +15,11 @@
 - Работать только в worktree `.claude/worktrees/pzp-39-telemetry-indexes`, ветка `feature/pzp-39-telemetry-indexes`; все команды выполнять из его корня.
 - Целевой единственный дополнительный индекс: `IX_Telemetry_ImmId_Timestamp_ParameterName (ImmId, Timestamp, ParameterName)`, порядок колонок обязателен.
 - Удалить `IX_Telemetry_ParameterName`, `IX_Telemetry_ImmId_Timestamp`, `IX_Telemetry_Imm_Param_Time`; `Down` восстанавливает их исходные имена, колонки и порядок.
-- Использовать стандартную EF Core-миграцию `OptimizeTelemetryIndexes` с проектом `Wintime.Control.Infrastructure` и startup project `Wintime.Control.API`; старые миграции и migration history не редактировать.
+- Использовать стандартную EF Core-миграцию `OptimizeTelemetryIndexes` с проектом `Control.Infrastructure` и startup project `Control.API`; старые миграции и migration history не редактировать.
 - Миграция атомарна и использует обычный `CREATE INDEX`, не `CREATE INDEX CONCURRENTLY`; invalid-index handling и нетранзакционный режим не добавлять.
-- В `Wintime.Control.Migrations` установить бессрочный клиентский таймаут команды `CommandTimeout = 0` непосредственно перед `MigrateAsync`.
+- В `Control.Migrations` установить бессрочный клиентский таймаут команды `CommandTimeout = 0` непосредственно перед `MigrateAsync`.
 - Не менять API, UI, DTO, запросы телеметрии, запись телеметрии, панель и очистку PZP-38, строки подключения, Compose и конфигурацию приложения.
-- 30-минутный таймаут `TelemetryAdministrationService.CleanupAsync` остаётся `30 * 60` секунд; бессрочный таймаут относится только к процессу `Wintime.Control.Migrations`.
+- 30-минутный таймаут `TelemetryAdministrationService.CleanupAsync` остаётся `30 * 60` секунд; бессрочный таймаут относится только к процессу `Control.Migrations`.
 - Не добавлять synthetic benchmark на Testcontainers, background worker, progress reporting, retry, online migration или новые настройки.
 - Integration-тесты используют `postgres:16-alpine` и требуют запущенный Docker; не запускать реальный deploy и не применять миграцию к рабочей/демо БД.
 - PZP-39 выпускается тем же обновлением, что и PZP-38: `VERSION` остаётся `1.39.0`, второй minor bump не делать.
@@ -31,11 +31,11 @@
 ### Task 1: EF-модель и обратимая миграция индексов Telemetry
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs:181-190`
-- Create (EF-generated, фактический UTC-префикс не редактировать): `Wintime.Control.Infrastructure/Migrations/*_OptimizeTelemetryIndexes.cs`
-- Create (EF-generated): `Wintime.Control.Infrastructure/Migrations/*_OptimizeTelemetryIndexes.Designer.cs`
-- Modify (EF-generated): `Wintime.Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
-- Test: `Wintime.Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs:181-190`
+- Create (EF-generated, фактический UTC-префикс не редактировать): `Control.Infrastructure/Migrations/*_OptimizeTelemetryIndexes.cs`
+- Create (EF-generated): `Control.Infrastructure/Migrations/*_OptimizeTelemetryIndexes.Designer.cs`
+- Modify (EF-generated): `Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
+- Test: `Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs`
 
 Маски с суффиксом `_OptimizeTelemetryIndexes` обозначают ровно два файла одной новой миграции; не переименовывать timestamp и не переносить изменения в старые миграции.
 
@@ -45,7 +45,7 @@
 
 - [ ] **Step 1: Написать failing integration-тесты Up/Down и атомарности**
 
-Создать `Wintime.Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs`:
+Создать `Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs`:
 
 ```csharp
 using FluentAssertions;
@@ -54,10 +54,10 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Testcontainers.PostgreSql;
-using Wintime.Control.Infrastructure.Data;
+using Control.Infrastructure.Data;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Migrations;
+namespace Control.Tests.Integration.Migrations;
 
 public class OptimizeTelemetryIndexesMigrationTests : IAsyncLifetime
 {
@@ -183,14 +183,14 @@ ORDER BY index_class.relname, key.ordinal;", connection);
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --filter "FullyQualifiedName~OptimizeTelemetryIndexesMigrationTests" --logger "console;verbosity=normal"
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --filter "FullyQualifiedName~OptimizeTelemetryIndexesMigrationTests" --logger "console;verbosity=normal"
 ```
 
 Expected: BUILD SUCCEEDED, оба теста FAIL на `миграция OptimizeTelemetryIndexes должна существовать`; это не Docker connection failure и не compile error.
 
 - [ ] **Step 3: Заменить конфигурацию индексов в EF-модели**
 
-В `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` заменить весь блок `// Конфигурация Telemetry (Оптимизация)` на:
+В `Control.Infrastructure/Data/ControlDbContext.cs` заменить весь блок `// Конфигурация Telemetry (Оптимизация)` на:
 
 ```csharp
         // Конфигурация Telemetry (Оптимизация)
@@ -211,7 +211,7 @@ Run:
 
 ```powershell
 dotnet tool restore
-dotnet ef migrations add OptimizeTelemetryIndexes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add OptimizeTelemetryIndexes --project Control.Infrastructure --startup-project Control.API
 ```
 
 Expected: команда завершается `0`, создаёт `*_OptimizeTelemetryIndexes.cs`, designer-файл и обновляет `ControlDbContextModelSnapshot.cs`. Не редактировать никакие прежние migration/designer-файлы.
@@ -223,7 +223,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Wintime.Control.Infrastructure.Migrations
+namespace Control.Infrastructure.Migrations
 {
     /// <inheritdoc />
     public partial class OptimizeTelemetryIndexes : Migration
@@ -289,7 +289,7 @@ namespace Wintime.Control.Infrastructure.Migrations
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --filter "FullyQualifiedName~OptimizeTelemetryIndexesMigrationTests" --logger "console;verbosity=normal"
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --filter "FullyQualifiedName~OptimizeTelemetryIndexesMigrationTests" --logger "console;verbosity=normal"
 ```
 
 Expected: 2/2 PASS. `UpAndDown` подтверждает исходные индексы, новый порядок `ImmId → Timestamp → ParameterName` и полное восстановление при `Down`; атомарность-тест подтверждает `42P07`, откат удалений и отсутствие target в истории.
@@ -297,7 +297,7 @@ Expected: 2/2 PASS. `UpAndDown` подтверждает исходные инд
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations Wintime.Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs
+git add Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs
 git commit -m "feat(telemetry): оптимизировать индексы телеметрии (PZP-39)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -308,8 +308,8 @@ Expected: в commit входят только модель, новая мигр�
 ### Task 2: Бессрочный клиентский таймаут только в migration runner
 
 **Files:**
-- Modify: `Wintime.Control.Migrations/MigrationRunner.cs:29-33`
-- Test: `Wintime.Control.Tests.Integration/Migrations/MigrationRunnerTests.cs:1-72`
+- Modify: `Control.Migrations/MigrationRunner.cs:29-33`
+- Test: `Control.Tests.Integration/Migrations/MigrationRunnerTests.cs:1-72`
 
 **Interfaces:**
 - Consumes: существующий `public static Task<int> MigrationRunner.RunAsync(IConfiguration configuration, ILogger logger, CancellationToken cancellationToken = default)` и миграцию из Task 1.
@@ -317,7 +317,7 @@ Expected: в commit входят только модель, новая мигр�
 
 - [ ] **Step 1: Добавить failing regression-тест на ожидание DDL дольше CommandTimeout из строки подключения**
 
-В `Wintime.Control.Tests.Integration/Migrations/MigrationRunnerTests.cs` добавить using:
+В `Control.Tests.Integration/Migrations/MigrationRunnerTests.cs` добавить using:
 
 ```csharp
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -373,14 +373,14 @@ using Microsoft.EntityFrameworkCore.Migrations;
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --filter "FullyQualifiedName~LongMigration_IgnoresConnectionStringCommandTimeout" --logger "console;verbosity=normal"
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --filter "FullyQualifiedName~LongMigration_IgnoresConnectionStringCommandTimeout" --logger "console;verbosity=normal"
 ```
 
 Expected: BUILD SUCCEEDED, тест FAIL на `run.IsCompleted.Should().BeFalse`, потому что runner завершился ошибкой по `CommandTimeout=1`; блокировка снята в `finally`, контейнер удалён при dispose.
 
 - [ ] **Step 3: Установить CommandTimeout = 0 перед MigrateAsync**
 
-В `Wintime.Control.Migrations/MigrationRunner.cs` заменить участок после получения `db` на:
+В `Control.Migrations/MigrationRunner.cs` заменить участок после получения `db` на:
 
 ```csharp
             var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
@@ -398,7 +398,7 @@ Expected: BUILD SUCCEEDED, тест FAIL на `run.IsCompleted.Should().BeFalse`
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --filter "FullyQualifiedName~MigrationRunnerTests|FullyQualifiedName~OptimizeTelemetryIndexesMigrationTests" --logger "console;verbosity=normal"
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --filter "FullyQualifiedName~MigrationRunnerTests|FullyQualifiedName~OptimizeTelemetryIndexesMigrationTests" --logger "console;verbosity=normal"
 ```
 
 Expected: 7/7 PASS — пять `MigrationRunnerTests` и два новых migration-теста. Полный runner применяет `OptimizeTelemetryIndexes` на пустой БД; второй запуск возвращает `0` без изменения истории; unreachable/missing connection cases по-прежнему ненулевые; длительная DDL ждёт снятия блокировки.
@@ -406,7 +406,7 @@ Expected: 7/7 PASS — пять `MigrationRunnerTests` и два новых migr
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Migrations/MigrationRunner.cs Wintime.Control.Tests.Integration/Migrations/MigrationRunnerTests.cs
+git add Control.Migrations/MigrationRunner.cs Control.Tests.Integration/Migrations/MigrationRunnerTests.cs
 git commit -m "fix(migrations): снять клиентский таймаут длительных миграций (PZP-39)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -418,7 +418,7 @@ Expected: commit содержит только runner и его тест.
 
 **Files:**
 - Verify only: все файлы из Tasks 1–2.
-- Verify unchanged: `VERSION`, `Wintime.Control.Infrastructure/Services/TelemetryAdministrationService.cs`, `Wintime.Control.API/Controllers/ImmController.cs`, API/UI/DTO/Compose.
+- Verify unchanged: `VERSION`, `Control.Infrastructure/Services/TelemetryAdministrationService.cs`, `Control.API/Controllers/ImmController.cs`, API/UI/DTO/Compose.
 - Add to final commit: `docs/superpowers/plans/2026-11-27-pzp-39-telemetry-indexes.md`
 
 **Interfaces:**
@@ -430,7 +430,7 @@ Expected: commit содержит только runner и его тест.
 Run:
 
 ```powershell
-git grep -n -E '\.Telemetry|FROM "Telemetry"|JOIN "Telemetry"' -- Wintime.Control.API Wintime.Control.Infrastructure ':(exclude)Wintime.Control.Infrastructure/Migrations'
+git grep -n -E '\.Telemetry|FROM "Telemetry"|JOIN "Telemetry"' -- Control.API Control.Infrastructure ':(exclude)Control.Infrastructure/Migrations'
 ```
 
 Проверить каждый найденный production case:
@@ -446,10 +446,10 @@ Expected: audit подтверждает отсутствие неподдерж
 Run:
 
 ```powershell
-dotnet restore Wintime.Control.sln
-dotnet build Wintime.Control.sln --configuration Release --no-restore /p:SkipFrontendBuild=true
-dotnet test Wintime.Control.Tests.Unit/Wintime.Control.Tests.Unit.csproj --configuration Release --no-build
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --configuration Release --no-build
+dotnet restore Control.sln
+dotnet build Control.sln --configuration Release --no-restore /p:SkipFrontendBuild=true
+dotnet test Control.Tests.Unit/Control.Tests.Unit.csproj --configuration Release --no-build
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --configuration Release --no-build
 ```
 
 Expected: restore и BUILD SUCCEEDED; все unit и integration tests PASS, `Failed: 0`, включая существующие PZP-38 administration tests, два новых index migration tests и пять runner tests. Любой FAIL блокирует завершение; не маскировать его фильтром или пропуском.
@@ -459,7 +459,7 @@ Expected: restore и BUILD SUCCEEDED; все unit и integration tests PASS, `Fa
 Run:
 
 ```powershell
-dotnet ef migrations has-pending-model-changes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API --configuration Release --no-build
+dotnet ef migrations has-pending-model-changes --project Control.Infrastructure --startup-project Control.API --configuration Release --no-build
 ```
 
 Expected: exit code `0`, EF сообщает об отсутствии pending model changes для `ControlDbContext`. Не создавать вторую миграцию для исправления snapshot: если команда показывает различия, вернуться к Task 1 и исправить исходную модель/новую миграцию до повторной полной проверки.
@@ -470,8 +470,8 @@ Run:
 
 ```powershell
 if ((Get-Content VERSION -Raw).Trim() -ne "1.39.0") { throw "PZP-39 входит в выпуск 1.39.0" }
-if (git diff --name-only HEAD -- Wintime.Control.API Wintime-Control-Frontend docker-compose.dev.yml deploy) { throw "Обнаружены изменения вне границ PZP-39" }
-if (git diff --name-only HEAD -- Wintime.Control.Infrastructure/Services/TelemetryAdministrationService.cs) { throw "PZP-38 cleanup изменён" }
+if (git diff --name-only HEAD -- Control.API Control-Frontend docker-compose.dev.yml deploy) { throw "Обнаружены изменения вне границ PZP-39" }
+if (git diff --name-only HEAD -- Control.Infrastructure/Services/TelemetryAdministrationService.cs) { throw "PZP-38 cleanup изменён" }
 git diff --check HEAD
 ```
 

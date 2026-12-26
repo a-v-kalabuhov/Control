@@ -75,13 +75,13 @@
 
 **Files:**
 
-- Modify: `Wintime.Control.Core/Entities/ShiftImmOperatorAssignment.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
-- Create: `Wintime.Control.Infrastructure/Migrations/<timestamp>_Pzp31ActualOperatorIntervals.cs`
-- Create: `Wintime.Control.Infrastructure/Migrations/<timestamp>_Pzp31ActualOperatorIntervals.Designer.cs`
-- Modify: `Wintime.Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
-- Test: `Wintime.Control.Tests.Integration/Migrations/Pzp31ActualOperatorIntervalsMigrationTests.cs`
-- Modify: `Wintime.Control.Tests.Integration/Migrations/Pzp32ShiftLeadStaffingMigrationTests.cs`
+- Modify: `Control.Core/Entities/ShiftImmOperatorAssignment.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs`
+- Create: `Control.Infrastructure/Migrations/<timestamp>_Pzp31ActualOperatorIntervals.cs`
+- Create: `Control.Infrastructure/Migrations/<timestamp>_Pzp31ActualOperatorIntervals.Designer.cs`
+- Modify: `Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
+- Test: `Control.Tests.Integration/Migrations/Pzp31ActualOperatorIntervalsMigrationTests.cs`
+- Modify: `Control.Tests.Integration/Migrations/Pzp32ShiftLeadStaffingMigrationTests.cs`
 
 **Interfaces:**
 
@@ -120,7 +120,7 @@ public async Task Same_operator_cannot_overlap_on_same_imm_but_can_on_another_im
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~Pzp31ActualOperatorIntervalsMigrationTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~Pzp31ActualOperatorIntervalsMigrationTests`
 Expected: FAIL — новые столбцы и exclusion constraints отсутствуют.
 
 - [ ] **Step 3: Добавить audit-поля и убрать active-only уникальность из EF-модели**
@@ -149,7 +149,7 @@ public class ShiftImmOperatorAssignment : BaseEntity
 
 - [ ] **Step 4: Сгенерировать миграцию и добавить PostgreSQL-ограничения**
 
-Run: `dotnet ef migrations add Pzp31ActualOperatorIntervals --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet ef migrations add Pzp31ActualOperatorIntervals --project Control.Infrastructure --startup-project Control.API`
 
 Backfill существующих строк: `CreatedById = ShiftPlanItem.ShiftLeadId`, унаследованный `CreatedAt` не менять, `UpdatedById = NULL`, `UpdatedAt = NULL`; затем сделать `CreatedById` required. В Up выполнить:
 
@@ -179,14 +179,14 @@ EXCLUDE USING gist (
 
 - [ ] **Step 5: Запустить GREEN и проверить модель**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Pzp31ActualOperatorIntervalsMigrationTests|FullyQualifiedName~Pzp32ShiftLeadStaffingMigrationTests"`
-Run: `dotnet ef migrations has-pending-model-changes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Pzp31ActualOperatorIntervalsMigrationTests|FullyQualifiedName~Pzp32ShiftLeadStaffingMigrationTests"`
+Run: `dotnet ef migrations has-pending-model-changes --project Control.Infrastructure --startup-project Control.API`
 Expected: оба test target PASS; pending model changes отсутствуют.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Entities/ShiftImmOperatorAssignment.cs Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations Wintime.Control.Tests.Integration/Migrations/Pzp31ActualOperatorIntervalsMigrationTests.cs Wintime.Control.Tests.Integration/Migrations/Pzp32ShiftLeadStaffingMigrationTests.cs
+git add Control.Core/Entities/ShiftImmOperatorAssignment.cs Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations Control.Tests.Integration/Migrations/Pzp31ActualOperatorIntervalsMigrationTests.cs Control.Tests.Integration/Migrations/Pzp32ShiftLeadStaffingMigrationTests.cs
 git commit -m "feat(staffing): добавить временные ограничения интервалов (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -196,15 +196,15 @@ git commit -m "feat(staffing): добавить временные ограни�
 
 **Files:**
 
-- Modify: `Wintime.Control.Core/Policies/OperatorWorkIntervalPolicy.cs`
-- Modify: `Wintime.Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftStaffingService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftStaffingService.cs`
-- Modify: `Wintime.Control.API/Controllers/ShiftStaffingController.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/OperatorWorkIntervalPolicyTests.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingIntervalApiTests.cs`
-- Modify: `Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingMutationApiTests.cs`
-- Modify: `Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingReadApiTests.cs`
+- Modify: `Control.Core/Policies/OperatorWorkIntervalPolicy.cs`
+- Modify: `Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs`
+- Modify: `Control.Core/Interfaces/IShiftStaffingService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftStaffingService.cs`
+- Modify: `Control.API/Controllers/ShiftStaffingController.cs`
+- Test: `Control.Tests.Unit/Policies/OperatorWorkIntervalPolicyTests.cs`
+- Test: `Control.Tests.Integration/ShiftStaffing/ShiftStaffingIntervalApiTests.cs`
+- Modify: `Control.Tests.Integration/ShiftStaffing/ShiftStaffingMutationApiTests.cs`
+- Modify: `Control.Tests.Integration/ShiftStaffing/ShiftStaffingReadApiTests.cs`
 
 **Interfaces:**
 
@@ -256,8 +256,8 @@ public void Unassign_default_is_clamped_to_actual_work_and_shift_end()
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~OperatorWorkIntervalPolicyTests`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffingIntervalApiTests|FullyQualifiedName~ShiftStaffingMutationApiTests|FullyQualifiedName~ShiftStaffingReadApiTests"`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~OperatorWorkIntervalPolicyTests`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffingIntervalApiTests|FullyQualifiedName~ShiftStaffingMutationApiTests|FullyQualifiedName~ShiftStaffingReadApiTests"`
 Expected: FAIL на новых request members, historical edit и overlap capacity.
 
 - [ ] **Step 4: Реализовать политику и interval-aware mutations**
@@ -294,14 +294,14 @@ public Task<ShiftOperatorAssignmentDto> UpdateInterval(
 
 Изменить существующий unassign на `[FromBody] UnassignOperatorRequest request`; пустое JSON `{}` означает умолчание. Не принимать Slot, автора или CreatedAt от клиента.
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~OperatorWorkIntervalPolicyTests`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffingIntervalApiTests|FullyQualifiedName~ShiftStaffingMutationApiTests|FullyQualifiedName~ShiftStaffingReadApiTests"`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~OperatorWorkIntervalPolicyTests`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffingIntervalApiTests|FullyQualifiedName~ShiftStaffingMutationApiTests|FullyQualifiedName~ShiftStaffingReadApiTests"`
 Expected: PASS, включая concurrency и обновлённые historical expectations.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Policies/OperatorWorkIntervalPolicy.cs Wintime.Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs Wintime.Control.Core/Interfaces/IShiftStaffingService.cs Wintime.Control.Infrastructure/Services/ShiftStaffingService.cs Wintime.Control.API/Controllers/ShiftStaffingController.cs Wintime.Control.Tests.Unit/Policies/OperatorWorkIntervalPolicyTests.cs Wintime.Control.Tests.Integration/ShiftStaffing
+git add Control.Core/Policies/OperatorWorkIntervalPolicy.cs Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs Control.Core/Interfaces/IShiftStaffingService.cs Control.Infrastructure/Services/ShiftStaffingService.cs Control.API/Controllers/ShiftStaffingController.cs Control.Tests.Unit/Policies/OperatorWorkIntervalPolicyTests.cs Control.Tests.Integration/ShiftStaffing
 git commit -m "feat(staffing): редактировать фактические интервалы до закрытия (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -311,16 +311,16 @@ git commit -m "feat(staffing): редактировать фактические
 
 **Files:**
 
-- Create: `Wintime.Control.Core/Entities/ShiftClosure.cs`
-- Create: `Wintime.Control.Core/Entities/ShiftClosureEntry.cs`
-- Create: `Wintime.Control.Core/Entities/ShiftClosureOutputShare.cs`
-- Create: `Wintime.Control.Core/Entities/ShiftClosureCorrection.cs`
-- Modify: `Wintime.Control.Core/Entities/ShiftPlanItem.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
-- Create: `Wintime.Control.Infrastructure/Migrations/<timestamp>_Pzp31ShiftClosures.cs`
-- Create: `Wintime.Control.Infrastructure/Migrations/<timestamp>_Pzp31ShiftClosures.Designer.cs`
-- Modify: `Wintime.Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
-- Test: `Wintime.Control.Tests.Integration/Migrations/Pzp31ShiftClosuresMigrationTests.cs`
+- Create: `Control.Core/Entities/ShiftClosure.cs`
+- Create: `Control.Core/Entities/ShiftClosureEntry.cs`
+- Create: `Control.Core/Entities/ShiftClosureOutputShare.cs`
+- Create: `Control.Core/Entities/ShiftClosureCorrection.cs`
+- Modify: `Control.Core/Entities/ShiftPlanItem.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs`
+- Create: `Control.Infrastructure/Migrations/<timestamp>_Pzp31ShiftClosures.cs`
+- Create: `Control.Infrastructure/Migrations/<timestamp>_Pzp31ShiftClosures.Designer.cs`
+- Modify: `Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
+- Test: `Control.Tests.Integration/Migrations/Pzp31ShiftClosuresMigrationTests.cs`
 
 **Interfaces:**
 
@@ -342,7 +342,7 @@ git commit -m "feat(staffing): редактировать фактические
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~Pzp31ShiftClosuresMigrationTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~Pzp31ShiftClosuresMigrationTests`
 Expected: FAIL — таблицы отсутствуют.
 
 - [ ] **Step 3: Добавить entities со всеми snapshot-полями**
@@ -403,19 +403,19 @@ public List<ShiftClosureOutputShare> OutputShares { get; set; } = new();
 
 Использовать существующую точность `ShiftTask.PartWeightGrams` для обоих весов, `decimal(18,2)` для `PackagingPlaces` и `PlannedMaterialWeightGrams`. Настроить уникальность, checks и Restrict/Cascade из Step 1. Добавить простой индекс `(TaskId, EndTime)` для предыдущего и сменного выпуска.
 
-Run: `dotnet ef migrations add Pzp31ShiftClosures --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet ef migrations add Pzp31ShiftClosures --project Control.Infrastructure --startup-project Control.API`
 Expected: созданы migration/Designer и обновлён snapshot.
 
 - [ ] **Step 5: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Pzp31ShiftClosuresMigrationTests|FullyQualifiedName~Pzp31ActualOperatorIntervalsMigrationTests"`
-Run: `dotnet ef migrations has-pending-model-changes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Pzp31ShiftClosuresMigrationTests|FullyQualifiedName~Pzp31ActualOperatorIntervalsMigrationTests"`
+Run: `dotnet ef migrations has-pending-model-changes --project Control.Infrastructure --startup-project Control.API`
 Expected: PASS; pending model changes отсутствуют.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Entities Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations Wintime.Control.Tests.Integration/Migrations/Pzp31ShiftClosuresMigrationTests.cs
+git add Control.Core/Entities Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations Control.Tests.Integration/Migrations/Pzp31ShiftClosuresMigrationTests.cs
 git commit -m "feat(db): добавить модель сменного рапорта (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -425,11 +425,11 @@ git commit -m "feat(db): добавить модель сменного рапо
 
 **Files:**
 
-- Create: `Wintime.Control.Core/Policies/ShiftClosurePlanCalculator.cs`
-- Create: `Wintime.Control.Core/Policies/ShiftClosureCycleMetrics.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftClosurePlanCalculatorTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftClosureCycleMetricsTests.cs`
-- Modify: `Wintime.Control.Tests.Unit/Policies/ShiftTaskWindowTests.cs`
+- Create: `Control.Core/Policies/ShiftClosurePlanCalculator.cs`
+- Create: `Control.Core/Policies/ShiftClosureCycleMetrics.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftClosurePlanCalculatorTests.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftClosureCycleMetricsTests.cs`
+- Modify: `Control.Tests.Unit/Policies/ShiftTaskWindowTests.cs`
 
 **Interfaces:**
 
@@ -493,7 +493,7 @@ public void Metrics_use_end_time_and_exclude_open_unsuccessful_and_shift_end()
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ShiftClosurePlanCalculatorTests|FullyQualifiedName~ShiftClosureCycleMetricsTests|FullyQualifiedName~ShiftTaskWindowTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ShiftClosurePlanCalculatorTests|FullyQualifiedName~ShiftClosureCycleMetricsTests|FullyQualifiedName~ShiftTaskWindowTests"`
 Expected: FAIL — новые калькуляторы отсутствуют.
 
 - [ ] **Step 4: Реализовать чистые калькуляторы через существующие политики**
@@ -531,13 +531,13 @@ public static int Calculate(ShiftTask task, DateTime plannedStartAtUtc,
 
 - [ ] **Step 5: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ShiftClosurePlanCalculatorTests|FullyQualifiedName~ShiftClosureCycleMetricsTests|FullyQualifiedName~ShiftTaskWindowTests|FullyQualifiedName~TaskPeriodPlanTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ShiftClosurePlanCalculatorTests|FullyQualifiedName~ShiftClosureCycleMetricsTests|FullyQualifiedName~ShiftTaskWindowTests|FullyQualifiedName~TaskPeriodPlanTests"`
 Expected: все PASS; сумма планов по смежным сменам не превышает норматив задания.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Policies/ShiftClosurePlanCalculator.cs Wintime.Control.Core/Policies/ShiftClosureCycleMetrics.cs Wintime.Control.Tests.Unit/Policies/ShiftClosurePlanCalculatorTests.cs Wintime.Control.Tests.Unit/Policies/ShiftClosureCycleMetricsTests.cs Wintime.Control.Tests.Unit/Policies/ShiftTaskWindowTests.cs
+git add Control.Core/Policies/ShiftClosurePlanCalculator.cs Control.Core/Policies/ShiftClosureCycleMetrics.cs Control.Tests.Unit/Policies/ShiftClosurePlanCalculatorTests.cs Control.Tests.Unit/Policies/ShiftClosureCycleMetricsTests.cs Control.Tests.Unit/Policies/ShiftTaskWindowTests.cs
 git commit -m "feat(closures): рассчитать план и автоматические показатели (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -547,8 +547,8 @@ git commit -m "feat(closures): рассчитать план и автомати
 
 **Files:**
 
-- Create: `Wintime.Control.Core/Policies/ShiftOutputDistributor.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftOutputDistributorTests.cs`
+- Create: `Control.Core/Policies/ShiftOutputDistributor.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftOutputDistributorTests.cs`
 
 **Interfaces:**
 
@@ -585,7 +585,7 @@ public void Adjacent_same_pair_is_merged_before_odd_split_and_slot_swap_does_not
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftOutputDistributorTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftOutputDistributorTests`
 Expected: FAIL — тип распределителя отсутствует.
 
 - [ ] **Step 3: Реализовать границы, merge и распределение**
@@ -607,13 +607,13 @@ var secondShare = quantity / 2;
 
 - [ ] **Step 4: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftOutputDistributorTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftOutputDistributorTests`
 Expected: все PASS; property-style проверка суммы по нескольким наборам интервалов/циклов PASS.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Policies/ShiftOutputDistributor.cs Wintime.Control.Tests.Unit/Policies/ShiftOutputDistributorTests.cs
+git add Control.Core/Policies/ShiftOutputDistributor.cs Control.Tests.Unit/Policies/ShiftOutputDistributorTests.cs
 git commit -m "feat(closures): распределить выпуск по объединённым интервалам (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -623,14 +623,14 @@ git commit -m "feat(closures): распределить выпуск по объ
 
 **Files:**
 
-- Create: `Wintime.Control.Core/Policies/ShiftOfflineFallback.cs`
-- Create: `Wintime.Control.Core/Policies/ShiftClosureValidator.cs`
-- Create: `Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
-- Create: `Wintime.Control.Core/Exceptions/ShiftClosureValidationException.cs`
-- Modify: `Wintime.Control.API/ExceptionHandling/DomainExceptionHandler.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftOfflineFallbackTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftClosureValidatorTests.cs`
-- Test: `Wintime.Control.Tests.Integration/Errors/DomainExceptionHandlerTests.cs`
+- Create: `Control.Core/Policies/ShiftOfflineFallback.cs`
+- Create: `Control.Core/Policies/ShiftClosureValidator.cs`
+- Create: `Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
+- Create: `Control.Core/Exceptions/ShiftClosureValidationException.cs`
+- Modify: `Control.API/ExceptionHandling/DomainExceptionHandler.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftOfflineFallbackTests.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftClosureValidatorTests.cs`
+- Test: `Control.Tests.Integration/Errors/DomainExceptionHandlerTests.cs`
 
 **Interfaces:**
 
@@ -674,7 +674,7 @@ public void Any_raw_offline_inside_activity_requires_fallback_only_with_operator
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ShiftOfflineFallbackTests|FullyQualifiedName~ShiftClosureValidatorTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ShiftOfflineFallbackTests|FullyQualifiedName~ShiftClosureValidatorTests"`
 Expected: FAIL — политики отсутствуют.
 
 - [ ] **Step 4: Реализовать чистую валидацию и structured errors**
@@ -685,14 +685,14 @@ Expected: FAIL — политики отсутствуют.
 
 - [ ] **Step 5: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ShiftOfflineFallbackTests|FullyQualifiedName~ShiftClosureValidatorTests"`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~DomainExceptionHandlerTests`
-Expected: PASS; прежние ответы ошибок не сломаны. Если отдельного handler test suite нет, создать `Wintime.Control.Tests.Integration/Errors/DomainExceptionHandlerTests.cs` с old/new response contracts.
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ShiftOfflineFallbackTests|FullyQualifiedName~ShiftClosureValidatorTests"`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~DomainExceptionHandlerTests`
+Expected: PASS; прежние ответы ошибок не сломаны. Если отдельного handler test suite нет, создать `Control.Tests.Integration/Errors/DomainExceptionHandlerTests.cs` с old/new response contracts.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Policies/ShiftOfflineFallback.cs Wintime.Control.Core/Policies/ShiftClosureValidator.cs Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Wintime.Control.Core/Exceptions/ShiftClosureValidationException.cs Wintime.Control.API/ExceptionHandling/DomainExceptionHandler.cs Wintime.Control.Tests.Unit/Policies/ShiftOfflineFallbackTests.cs Wintime.Control.Tests.Unit/Policies/ShiftClosureValidatorTests.cs Wintime.Control.Tests.Integration/Errors
+git add Control.Core/Policies/ShiftOfflineFallback.cs Control.Core/Policies/ShiftClosureValidator.cs Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Control.Core/Exceptions/ShiftClosureValidationException.cs Control.API/ExceptionHandling/DomainExceptionHandler.cs Control.Tests.Unit/Policies/ShiftOfflineFallbackTests.cs Control.Tests.Unit/Policies/ShiftClosureValidatorTests.cs Control.Tests.Integration/Errors
 git commit -m "feat(closures): проверить fallback и ручные показатели (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -702,13 +702,13 @@ git commit -m "feat(closures): проверить fallback и ручные по�
 
 **Files:**
 
-- Modify: `Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
-- Create: `Wintime.Control.Core/Interfaces/IShiftClosureService.cs`
-- Create: `Wintime.Control.Infrastructure/Services/ShiftClosureReadModelLoader.cs`
-- Create: `Wintime.Control.Infrastructure/Services/ShiftClosureService.cs`
-- Create: `Wintime.Control.API/Controllers/ShiftClosuresController.cs`
-- Modify: `Wintime.Control.API/Program.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosureReadApiTests.cs`
+- Modify: `Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
+- Create: `Control.Core/Interfaces/IShiftClosureService.cs`
+- Create: `Control.Infrastructure/Services/ShiftClosureReadModelLoader.cs`
+- Create: `Control.Infrastructure/Services/ShiftClosureService.cs`
+- Create: `Control.API/Controllers/ShiftClosuresController.cs`
+- Modify: `Control.API/Program.cs`
+- Test: `Control.Tests.Integration/ShiftClosures/ShiftClosureReadApiTests.cs`
 
 **Interfaces:**
 
@@ -733,7 +733,7 @@ git commit -m "feat(closures): проверить fallback и ручные по�
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureReadApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureReadApiTests`
 Expected: FAIL — controller/DI отсутствуют.
 
 - [ ] **Step 3: Реализовать единый loader актуальных данных**
@@ -757,13 +757,13 @@ Controller класс — `[Route("api/shift-closures")]`, `[Authorize(Policy="S
 
 - [ ] **Step 5: Запустить GREEN и регрессию staffing**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosureReadApiTests|FullyQualifiedName~ShiftStaffingReadApiTests|FullyQualifiedName~ShiftStaffingTaskApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosureReadApiTests|FullyQualifiedName~ShiftStaffingReadApiTests|FullyQualifiedName~ShiftStaffingTaskApiTests"`
 Expected: PASS; ShiftLead не получил новых прав на общие API.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Wintime.Control.Core/Interfaces/IShiftClosureService.cs Wintime.Control.Infrastructure/Services/ShiftClosureReadModelLoader.cs Wintime.Control.Infrastructure/Services/ShiftClosureService.cs Wintime.Control.API/Controllers/ShiftClosuresController.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosureReadApiTests.cs
+git add Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Control.Core/Interfaces/IShiftClosureService.cs Control.Infrastructure/Services/ShiftClosureReadModelLoader.cs Control.Infrastructure/Services/ShiftClosureService.cs Control.API/Controllers/ShiftClosuresController.cs Control.API/Program.cs Control.Tests.Integration/ShiftClosures/ShiftClosureReadApiTests.cs
 git commit -m "feat(closures): читать динамический черновик и pending (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -773,11 +773,11 @@ git commit -m "feat(closures): читать динамический черно�
 
 **Files:**
 
-- Modify: `Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftClosureService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftClosureService.cs`
-- Modify: `Wintime.Control.API/Controllers/ShiftClosuresController.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosureDraftApiTests.cs`
+- Modify: `Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
+- Modify: `Control.Core/Interfaces/IShiftClosureService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftClosureService.cs`
+- Modify: `Control.API/Controllers/ShiftClosuresController.cs`
+- Test: `Control.Tests.Integration/ShiftClosures/ShiftClosureDraftApiTests.cs`
 
 **Interfaces:**
 
@@ -799,7 +799,7 @@ git commit -m "feat(closures): читать динамический черно�
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureDraftApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureDraftApiTests`
 Expected: FAIL — PUT отсутствует.
 
 - [ ] **Step 3: Реализовать транзакционный upsert только ручных полей**
@@ -810,14 +810,14 @@ Expected: FAIL — PUT отсутствует.
 
 - [ ] **Step 4: Запустить GREEN и unit validation regression**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosureDraftApiTests|FullyQualifiedName~ShiftClosureReadApiTests"`
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftClosureValidatorTests`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosureDraftApiTests|FullyQualifiedName~ShiftClosureReadApiTests"`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftClosureValidatorTests`
 Expected: PASS; ручные значения не копируются в автоматические snapshot-колонки.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Wintime.Control.Core/Interfaces/IShiftClosureService.cs Wintime.Control.Infrastructure/Services/ShiftClosureService.cs Wintime.Control.API/Controllers/ShiftClosuresController.cs Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosureDraftApiTests.cs
+git add Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Control.Core/Interfaces/IShiftClosureService.cs Control.Infrastructure/Services/ShiftClosureService.cs Control.API/Controllers/ShiftClosuresController.cs Control.Tests.Integration/ShiftClosures/ShiftClosureDraftApiTests.cs
 git commit -m "feat(closures): сохранять ручные поля черновика (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -827,11 +827,11 @@ git commit -m "feat(closures): сохранять ручные поля черн
 
 **Files:**
 
-- Modify: `Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftClosureService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftClosureService.cs`
-- Modify: `Wintime.Control.API/Controllers/ShiftClosuresController.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosureCloseApiTests.cs`
+- Modify: `Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
+- Modify: `Control.Core/Interfaces/IShiftClosureService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftClosureService.cs`
+- Modify: `Control.API/Controllers/ShiftClosuresController.cs`
+- Test: `Control.Tests.Integration/ShiftClosures/ShiftClosureCloseApiTests.cs`
 
 **Interfaces:**
 
@@ -861,7 +861,7 @@ git commit -m "feat(closures): сохранять ручные поля черн
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureCloseApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureCloseApiTests`
 Expected: FAIL — close route отсутствует.
 
 - [ ] **Step 4: Реализовать close как один повторный расчёт и save**
@@ -879,14 +879,14 @@ Expected: FAIL — close route отсутствует.
 
 - [ ] **Step 5: Запустить GREEN и повторный concurrency прогон**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosureCloseApiTests|FullyQualifiedName~ShiftClosureDraftApiTests|FullyQualifiedName~ShiftClosureReadApiTests"`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureCloseApiTests -- xUnit.ParallelizeTestCollections=false`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosureCloseApiTests|FullyQualifiedName~ShiftClosureDraftApiTests|FullyQualifiedName~ShiftClosureReadApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureCloseApiTests -- xUnit.ParallelizeTestCollections=false`
 Expected: оба PASS; один снимок, нет потерянных/удвоенных Shares, задание закрытием не изменено.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Wintime.Control.Core/Interfaces/IShiftClosureService.cs Wintime.Control.Infrastructure/Services/ShiftClosureService.cs Wintime.Control.API/Controllers/ShiftClosuresController.cs Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosureCloseApiTests.cs
+git add Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Control.Core/Interfaces/IShiftClosureService.cs Control.Infrastructure/Services/ShiftClosureService.cs Control.API/Controllers/ShiftClosuresController.cs Control.Tests.Integration/ShiftClosures/ShiftClosureCloseApiTests.cs
 git commit -m "feat(closures): закрывать смену неизменяемым снимком (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -896,11 +896,11 @@ git commit -m "feat(closures): закрывать смену неизменяе�
 
 **Files:**
 
-- Modify: `Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftClosureService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftClosureService.cs`
-- Modify: `Wintime.Control.API/Controllers/ShiftClosuresController.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosureCorrectionApiTests.cs`
+- Modify: `Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs`
+- Modify: `Control.Core/Interfaces/IShiftClosureService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftClosureService.cs`
+- Modify: `Control.API/Controllers/ShiftClosuresController.cs`
+- Test: `Control.Tests.Integration/ShiftClosures/ShiftClosureCorrectionApiTests.cs`
 
 **Interfaces:**
 
@@ -923,7 +923,7 @@ git commit -m "feat(closures): закрывать смену неизменяе�
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureCorrectionApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftClosureCorrectionApiTests`
 Expected: FAIL — PATCH/history отсутствуют.
 
 - [ ] **Step 3: Реализовать атомарную correction + append-only audit**
@@ -934,13 +934,13 @@ Expected: FAIL — PATCH/history отсутствуют.
 
 - [ ] **Step 4: Запустить GREEN и закрытую регрессию**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosureCorrectionApiTests|FullyQualifiedName~ShiftClosureCloseApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosureCorrectionApiTests|FullyQualifiedName~ShiftClosureCloseApiTests"`
 Expected: PASS; rollback не оставляет частичных Entries/Corrections; Shares неизменны.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Wintime.Control.Core/Interfaces/IShiftClosureService.cs Wintime.Control.Infrastructure/Services/ShiftClosureService.cs Wintime.Control.API/Controllers/ShiftClosuresController.cs Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosureCorrectionApiTests.cs
+git add Control.Core/DTOs/ShiftClosures/ShiftClosureDtos.cs Control.Core/Interfaces/IShiftClosureService.cs Control.Infrastructure/Services/ShiftClosureService.cs Control.API/Controllers/ShiftClosuresController.cs Control.Tests.Integration/ShiftClosures/ShiftClosureCorrectionApiTests.cs
 git commit -m "feat(closures): аудировать исправления закрытого рапорта (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -950,16 +950,16 @@ git commit -m "feat(closures): аудировать исправления за�
 
 **Files:**
 
-- Create: `Wintime.Control.Core/Interfaces/IShiftClosureIndicatorService.cs`
-- Create: `Wintime.Control.Infrastructure/Services/ShiftClosureIndicatorService.cs`
-- Modify: `Wintime.Control.Core/DTOs/ShiftPlans/ShiftPlanDtos.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftPlanService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftPlanService.cs`
-- Modify: `Wintime.Control.API/Controllers/ShiftPlanController.cs`
-- Modify: `Wintime.Control.API/Program.cs`
-- Test: `Wintime.Control.Tests.Integration/Planning/ShiftPlanClosureIndicatorTests.cs`
-- Modify: `Wintime.Control.Tests.Integration/Planning/ShiftPlanApiTests.cs`
-- Modify: `Wintime.Control.Tests.Integration/Planning/ShiftPlanScheduleSynchronizationTests.cs`
+- Create: `Control.Core/Interfaces/IShiftClosureIndicatorService.cs`
+- Create: `Control.Infrastructure/Services/ShiftClosureIndicatorService.cs`
+- Modify: `Control.Core/DTOs/ShiftPlans/ShiftPlanDtos.cs`
+- Modify: `Control.Core/Interfaces/IShiftPlanService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftPlanService.cs`
+- Modify: `Control.API/Controllers/ShiftPlanController.cs`
+- Modify: `Control.API/Program.cs`
+- Test: `Control.Tests.Integration/Planning/ShiftPlanClosureIndicatorTests.cs`
+- Modify: `Control.Tests.Integration/Planning/ShiftPlanApiTests.cs`
+- Modify: `Control.Tests.Integration/Planning/ShiftPlanScheduleSynchronizationTests.cs`
 
 **Interfaces:**
 
@@ -986,7 +986,7 @@ git commit -m "feat(closures): аудировать исправления за�
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlanClosureIndicatorTests|FullyQualifiedName~ShiftPlanApiTests|FullyQualifiedName~ShiftPlanScheduleSynchronizationTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlanClosureIndicatorTests|FullyQualifiedName~ShiftPlanApiTests|FullyQualifiedName~ShiftPlanScheduleSynchronizationTests"`
 Expected: FAIL на новых полях и self-assign.
 
 - [ ] **Step 4: Реализовать пакетные индикаторы и доступ**
@@ -999,13 +999,13 @@ Expected: FAIL на новых полях и self-assign.
 
 - [ ] **Step 5: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlanClosureIndicatorTests|FullyQualifiedName~ShiftPlanApiTests|FullyQualifiedName~ShiftPlanScheduleSynchronizationTests|FullyQualifiedName~ShiftClosureCloseApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlanClosureIndicatorTests|FullyQualifiedName~ShiftPlanApiTests|FullyQualifiedName~ShiftPlanScheduleSynchronizationTests|FullyQualifiedName~ShiftClosureCloseApiTests"`
 Expected: PASS; полный день материализуется один раз, будущий справочник откатывается при защищённом Draft.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Interfaces/IShiftClosureIndicatorService.cs Wintime.Control.Infrastructure/Services/ShiftClosureIndicatorService.cs Wintime.Control.Core/DTOs/ShiftPlans/ShiftPlanDtos.cs Wintime.Control.Core/Interfaces/IShiftPlanService.cs Wintime.Control.Infrastructure/Services/ShiftPlanService.cs Wintime.Control.API/Controllers/ShiftPlanController.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Integration/Planning
+git add Control.Core/Interfaces/IShiftClosureIndicatorService.cs Control.Infrastructure/Services/ShiftClosureIndicatorService.cs Control.Core/DTOs/ShiftPlans/ShiftPlanDtos.cs Control.Core/Interfaces/IShiftPlanService.cs Control.Infrastructure/Services/ShiftPlanService.cs Control.API/Controllers/ShiftPlanController.cs Control.API/Program.cs Control.Tests.Integration/Planning
 git commit -m "feat(shift-plan): показать закрытие и выпуск без литейщика (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1015,12 +1015,12 @@ git commit -m "feat(shift-plan): показать закрытие и выпус
 
 **Files:**
 
-- Create: `Wintime.Control.Core/Interfaces/IShiftClosurePdfService.cs`
-- Create: `Wintime.Control.Infrastructure/Reports/ShiftClosurePdfService.cs`
-- Modify: `Wintime.Control.API/Controllers/ShiftClosuresController.cs`
-- Modify: `Wintime.Control.API/Program.cs`
-- Test: `Wintime.Control.Tests.Unit/Reports/ShiftClosurePdfModelTests.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosurePdfApiTests.cs`
+- Create: `Control.Core/Interfaces/IShiftClosurePdfService.cs`
+- Create: `Control.Infrastructure/Reports/ShiftClosurePdfService.cs`
+- Modify: `Control.API/Controllers/ShiftClosuresController.cs`
+- Modify: `Control.API/Program.cs`
+- Test: `Control.Tests.Unit/Reports/ShiftClosurePdfModelTests.cs`
+- Test: `Control.Tests.Integration/ShiftClosures/ShiftClosurePdfApiTests.cs`
 
 **Interfaces:**
 
@@ -1046,8 +1046,8 @@ git commit -m "feat(shift-plan): показать закрытие и выпус
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftClosurePdfModelTests`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftClosurePdfApiTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftClosurePdfModelTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftClosurePdfApiTests`
 Expected: FAIL — renderer/routes отсутствуют.
 
 - [ ] **Step 4: Реализовать альбомный A4 с повторяющимися заголовками**
@@ -1058,14 +1058,14 @@ Expected: FAIL — renderer/routes отсутствуют.
 
 - [ ] **Step 5: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftClosurePdfModelTests`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosurePdfApiTests|FullyQualifiedName~ShiftClosureCloseApiTests"`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftClosurePdfModelTests`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosurePdfApiTests|FullyQualifiedName~ShiftClosureCloseApiTests"`
 Expected: PASS; оба документа генерируются без текущих справочников в closed path.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Interfaces/IShiftClosurePdfService.cs Wintime.Control.Infrastructure/Reports/ShiftClosurePdfService.cs Wintime.Control.API/Controllers/ShiftClosuresController.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Unit/Reports/ShiftClosurePdfModelTests.cs Wintime.Control.Tests.Integration/ShiftClosures/ShiftClosurePdfApiTests.cs
+git add Control.Core/Interfaces/IShiftClosurePdfService.cs Control.Infrastructure/Reports/ShiftClosurePdfService.cs Control.API/Controllers/ShiftClosuresController.cs Control.API/Program.cs Control.Tests.Unit/Reports/ShiftClosurePdfModelTests.cs Control.Tests.Integration/ShiftClosures/ShiftClosurePdfApiTests.cs
 git commit -m "feat(closures): печатать бланк и закрытый рапорт (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1075,14 +1075,14 @@ git commit -m "feat(closures): печатать бланк и закрытый �
 
 **Files:**
 
-- Create: `Wintime-Control-Frontend/src/api/shiftClosures.js`
-- Create: `Wintime-Control-Frontend/src/composables/useShiftClosureEditor.js`
-- Create: `Wintime-Control-Frontend/src/components/shift-closures/ShiftClosureTable.vue`
-- Modify: `Wintime-Control-Frontend/src/views/planning/ShiftWorkPlanView.vue`
-- Test: `Wintime-Control-Frontend/src/api/__tests__/shiftClosures.spec.js`
-- Test: `Wintime-Control-Frontend/src/composables/__tests__/useShiftClosureEditor.spec.js`
-- Test: `Wintime-Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureTable.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/planning/__tests__/ShiftWorkPlanView.spec.js`
+- Create: `Control-Frontend/src/api/shiftClosures.js`
+- Create: `Control-Frontend/src/composables/useShiftClosureEditor.js`
+- Create: `Control-Frontend/src/components/shift-closures/ShiftClosureTable.vue`
+- Modify: `Control-Frontend/src/views/planning/ShiftWorkPlanView.vue`
+- Test: `Control-Frontend/src/api/__tests__/shiftClosures.spec.js`
+- Test: `Control-Frontend/src/composables/__tests__/useShiftClosureEditor.spec.js`
+- Test: `Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureTable.spec.js`
+- Test: `Control-Frontend/src/views/planning/__tests__/ShiftWorkPlanView.spec.js`
 
 **Interfaces:**
 
@@ -1116,7 +1116,7 @@ it('maps_server_field_error_to_the_matching_task_input', async () => {
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/api/__tests__/shiftClosures.spec.js src/composables/__tests__/useShiftClosureEditor.spec.js src/components/shift-closures/__tests__/ShiftClosureTable.spec.js src/views/planning/__tests__/ShiftWorkPlanView.spec.js`
+Run: `cd Control-Frontend; npm test -- src/api/__tests__/shiftClosures.spec.js src/composables/__tests__/useShiftClosureEditor.spec.js src/components/shift-closures/__tests__/ShiftClosureTable.spec.js src/views/planning/__tests__/ShiftWorkPlanView.spec.js`
 Expected: FAIL — модули/вкладка отсутствуют.
 
 - [ ] **Step 4: Реализовать API module, composable и таблицу**
@@ -1127,14 +1127,14 @@ Expected: FAIL — модули/вкладка отсутствуют.
 
 - [ ] **Step 5: Запустить GREEN и регрессию существующего плана работ**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/api/__tests__/shiftClosures.spec.js src/composables/__tests__/useShiftClosureEditor.spec.js src/components/shift-closures/__tests__/ShiftClosureTable.spec.js src/views/planning/__tests__/ShiftWorkPlanView.spec.js`
-Run: `cd Wintime-Control-Frontend; npm test -- src/views/planning src/components/planning`
+Run: `cd Control-Frontend; npm test -- src/api/__tests__/shiftClosures.spec.js src/composables/__tests__/useShiftClosureEditor.spec.js src/components/shift-closures/__tests__/ShiftClosureTable.spec.js src/views/planning/__tests__/ShiftWorkPlanView.spec.js`
+Run: `cd Control-Frontend; npm test -- src/views/planning src/components/planning`
 Expected: PASS; существующая вкладка назначения наладчиков не изменила API.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/api/shiftClosures.js Wintime-Control-Frontend/src/composables/useShiftClosureEditor.js Wintime-Control-Frontend/src/api/__tests__/shiftClosures.spec.js src/composables/__tests__/useShiftClosureEditor.spec.js Wintime-Control-Frontend/src/components/shift-closures Wintime-Control-Frontend/src/views/planning/ShiftWorkPlanView.vue Wintime-Control-Frontend/src/views/planning/__tests__/ShiftWorkPlanView.spec.js
+git add Control-Frontend/src/api/shiftClosures.js Control-Frontend/src/composables/useShiftClosureEditor.js Control-Frontend/src/api/__tests__/shiftClosures.spec.js src/composables/__tests__/useShiftClosureEditor.spec.js Control-Frontend/src/components/shift-closures Control-Frontend/src/views/planning/ShiftWorkPlanView.vue Control-Frontend/src/views/planning/__tests__/ShiftWorkPlanView.spec.js
 git commit -m "feat(closure-ui): добавить сменный рапорт на ПК (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1144,14 +1144,14 @@ git commit -m "feat(closure-ui): добавить сменный рапорт н
 
 **Files:**
 
-- Create: `Wintime-Control-Frontend/src/views/shift-lead/ShiftClosureView.vue`
-- Create: `Wintime-Control-Frontend/src/components/shift-closures/ShiftClosureCards.vue`
-- Modify: `Wintime-Control-Frontend/src/views/shift-lead/ShiftLeadHomeView.vue`
-- Modify: `Wintime-Control-Frontend/src/router/index.js`
-- Test: `Wintime-Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureCards.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/shift-lead/__tests__/ShiftClosureView.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/shift-lead/__tests__/ShiftLeadHomeView.spec.js`
-- Test: `Wintime-Control-Frontend/src/router/__tests__/shiftLeadRoute.spec.js`
+- Create: `Control-Frontend/src/views/shift-lead/ShiftClosureView.vue`
+- Create: `Control-Frontend/src/components/shift-closures/ShiftClosureCards.vue`
+- Modify: `Control-Frontend/src/views/shift-lead/ShiftLeadHomeView.vue`
+- Modify: `Control-Frontend/src/router/index.js`
+- Test: `Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureCards.spec.js`
+- Test: `Control-Frontend/src/views/shift-lead/__tests__/ShiftClosureView.spec.js`
+- Test: `Control-Frontend/src/views/shift-lead/__tests__/ShiftLeadHomeView.spec.js`
+- Test: `Control-Frontend/src/router/__tests__/shiftLeadRoute.spec.js`
 
 **Interfaces:**
 
@@ -1168,7 +1168,7 @@ git commit -m "feat(closure-ui): добавить сменный рапорт н
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureCards.spec.js src/views/shift-lead src/router/__tests__/shiftLeadRoute.spec.js`
+Run: `cd Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureCards.spec.js src/views/shift-lead src/router/__tests__/shiftLeadRoute.spec.js`
 Expected: FAIL — view/route/pending отсутствуют.
 
 - [ ] **Step 3: Реализовать карточки, view и route**
@@ -1179,13 +1179,13 @@ Expected: FAIL — view/route/pending отсутствуют.
 
 - [ ] **Step 4: Запустить GREEN и route regression**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureCards.spec.js src/views/shift-lead src/router`
+Run: `cd Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureCards.spec.js src/views/shift-lead src/router`
 Expected: PASS; старые nearest/history таймеры и редиректы не сломаны.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/views/shift-lead Wintime-Control-Frontend/src/components/shift-closures Wintime-Control-Frontend/src/router
+git add Control-Frontend/src/views/shift-lead Control-Frontend/src/components/shift-closures Control-Frontend/src/router
 git commit -m "feat(shift-lead-ui): добавить рапорт и pending на мобильном (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1195,16 +1195,16 @@ git commit -m "feat(shift-lead-ui): добавить рапорт и pending н�
 
 **Files:**
 
-- Create: `Wintime-Control-Frontend/src/components/shift-closures/ShiftClosureTimeline.vue`
-- Create: `Wintime-Control-Frontend/src/components/shift-staffing/OperatorIntervalDialog.vue`
-- Modify: `Wintime-Control-Frontend/src/api/shiftStaffing.js`
-- Modify: `Wintime-Control-Frontend/src/views/shift-lead/ShiftStaffingItemView.vue`
-- Modify: `Wintime-Control-Frontend/src/stores/shiftStaffing.js`
-- Test: `Wintime-Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureTimeline.spec.js`
-- Test: `Wintime-Control-Frontend/src/components/shift-staffing/__tests__/OperatorIntervalDialog.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/shift-lead/__tests__/ShiftStaffingItemView.spec.js`
-- Test: `Wintime-Control-Frontend/src/api/__tests__/shiftStaffing.spec.js`
-- Modify: `Wintime-Control-Frontend/src/stores/__tests__/shiftStaffing.spec.js`
+- Create: `Control-Frontend/src/components/shift-closures/ShiftClosureTimeline.vue`
+- Create: `Control-Frontend/src/components/shift-staffing/OperatorIntervalDialog.vue`
+- Modify: `Control-Frontend/src/api/shiftStaffing.js`
+- Modify: `Control-Frontend/src/views/shift-lead/ShiftStaffingItemView.vue`
+- Modify: `Control-Frontend/src/stores/shiftStaffing.js`
+- Test: `Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureTimeline.spec.js`
+- Test: `Control-Frontend/src/components/shift-staffing/__tests__/OperatorIntervalDialog.spec.js`
+- Test: `Control-Frontend/src/views/shift-lead/__tests__/ShiftStaffingItemView.spec.js`
+- Test: `Control-Frontend/src/api/__tests__/shiftStaffing.spec.js`
+- Modify: `Control-Frontend/src/stores/__tests__/shiftStaffing.spec.js`
 
 **Interfaces:**
 
@@ -1220,7 +1220,7 @@ git commit -m "feat(shift-lead-ui): добавить рапорт и pending н�
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureTimeline.spec.js src/components/shift-staffing/__tests__/OperatorIntervalDialog.spec.js src/views/shift-lead/__tests__/ShiftStaffingItemView.spec.js src/api/__tests__/shiftStaffing.spec.js src/stores/__tests__/shiftStaffing.spec.js`
+Run: `cd Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureTimeline.spec.js src/components/shift-staffing/__tests__/OperatorIntervalDialog.spec.js src/views/shift-lead/__tests__/ShiftStaffingItemView.spec.js src/api/__tests__/shiftStaffing.spec.js src/stores/__tests__/shiftStaffing.spec.js`
 Expected: FAIL — timeline/dialog/новые mutations отсутствуют.
 
 - [ ] **Step 3: Реализовать timeline и формы без дублирования Slot-логики**
@@ -1231,13 +1231,13 @@ Expected: FAIL — timeline/dialog/новые mutations отсутствуют.
 
 - [ ] **Step 4: Запустить GREEN и staffing regression**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureTimeline.spec.js src/components/shift-staffing src/views/shift-lead src/stores`
+Run: `cd Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureTimeline.spec.js src/components/shift-staffing src/views/shift-lead src/stores`
 Expected: PASS; назначение без задания, два литейщика и повторное назначение сохраняются.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/components/shift-closures/ShiftClosureTimeline.vue Wintime-Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureTimeline.spec.js Wintime-Control-Frontend/src/components/shift-staffing Wintime-Control-Frontend/src/api/shiftStaffing.js Wintime-Control-Frontend/src/views/shift-lead/ShiftStaffingItemView.vue Wintime-Control-Frontend/src/views/shift-lead/__tests__/ShiftStaffingItemView.spec.js Wintime-Control-Frontend/src/stores
+git add Control-Frontend/src/components/shift-closures/ShiftClosureTimeline.vue Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureTimeline.spec.js Control-Frontend/src/components/shift-staffing Control-Frontend/src/api/shiftStaffing.js Control-Frontend/src/views/shift-lead/ShiftStaffingItemView.vue Control-Frontend/src/views/shift-lead/__tests__/ShiftStaffingItemView.spec.js Control-Frontend/src/stores
 git commit -m "feat(staffing-ui): редактировать интервалы на временной шкале (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1247,13 +1247,13 @@ git commit -m "feat(staffing-ui): редактировать интервалы 
 
 **Files:**
 
-- Create: `Wintime-Control-Frontend/src/components/shift-closures/ShiftClosureCorrectionsDialog.vue`
-- Create: `Wintime-Control-Frontend/src/components/shift-closures/ShiftClosurePdfActions.vue`
-- Create: `Wintime-Control-Frontend/src/utils/downloadBlob.js`
-- Modify: `Wintime-Control-Frontend/src/views/planning/ShiftWorkPlanView.vue`
-- Modify: `Wintime-Control-Frontend/src/views/shift-lead/ShiftClosureView.vue`
-- Test: `Wintime-Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureCorrectionsDialog.spec.js`
-- Test: `Wintime-Control-Frontend/src/components/shift-closures/__tests__/ShiftClosurePdfActions.spec.js`
+- Create: `Control-Frontend/src/components/shift-closures/ShiftClosureCorrectionsDialog.vue`
+- Create: `Control-Frontend/src/components/shift-closures/ShiftClosurePdfActions.vue`
+- Create: `Control-Frontend/src/utils/downloadBlob.js`
+- Modify: `Control-Frontend/src/views/planning/ShiftWorkPlanView.vue`
+- Modify: `Control-Frontend/src/views/shift-lead/ShiftClosureView.vue`
+- Test: `Control-Frontend/src/components/shift-closures/__tests__/ShiftClosureCorrectionsDialog.spec.js`
+- Test: `Control-Frontend/src/components/shift-closures/__tests__/ShiftClosurePdfActions.spec.js`
 
 **Interfaces:**
 
@@ -1268,7 +1268,7 @@ git commit -m "feat(staffing-ui): редактировать интервалы 
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureCorrectionsDialog.spec.js src/components/shift-closures/__tests__/ShiftClosurePdfActions.spec.js`
+Run: `cd Control-Frontend; npm test -- src/components/shift-closures/__tests__/ShiftClosureCorrectionsDialog.spec.js src/components/shift-closures/__tests__/ShiftClosurePdfActions.spec.js`
 Expected: FAIL — components отсутствуют.
 
 - [ ] **Step 3: Реализовать общие dialog/actions и download helper**
@@ -1279,13 +1279,13 @@ PDF actions выбирают endpoint по `state`; не предлагать cl
 
 - [ ] **Step 4: Запустить GREEN**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/components/shift-closures src/views/planning/__tests__/ShiftWorkPlanView.spec.js src/views/shift-lead/__tests__/ShiftClosureView.spec.js`
+Run: `cd Control-Frontend; npm test -- src/components/shift-closures src/views/planning/__tests__/ShiftWorkPlanView.spec.js src/views/shift-lead/__tests__/ShiftClosureView.spec.js`
 Expected: PASS; ShiftLead не получил action исправления, но получил history/PDF собственной смены.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/components/shift-closures Wintime-Control-Frontend/src/utils Wintime-Control-Frontend/src/views/planning/ShiftWorkPlanView.vue Wintime-Control-Frontend/src/views/shift-lead/ShiftClosureView.vue
+git add Control-Frontend/src/components/shift-closures Control-Frontend/src/utils Control-Frontend/src/views/planning/ShiftWorkPlanView.vue Control-Frontend/src/views/shift-lead/ShiftClosureView.vue
 git commit -m "feat(closure-ui): добавить исправления и печать (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1295,10 +1295,10 @@ git commit -m "feat(closure-ui): добавить исправления и пе
 
 **Files:**
 
-- Modify: `Wintime-Control-Frontend/src/views/planning/ShiftPlanView.vue`
-- Modify: `Wintime-Control-Frontend/src/components/planning/ShiftPlanItemDialog.vue`
-- Test: `Wintime-Control-Frontend/src/views/planning/__tests__/ShiftPlanView.spec.js`
-- Test: `Wintime-Control-Frontend/src/components/planning/__tests__/ShiftPlanItemDialog.spec.js`
+- Modify: `Control-Frontend/src/views/planning/ShiftPlanView.vue`
+- Modify: `Control-Frontend/src/components/planning/ShiftPlanItemDialog.vue`
+- Test: `Control-Frontend/src/views/planning/__tests__/ShiftPlanView.spec.js`
+- Test: `Control-Frontend/src/components/planning/__tests__/ShiftPlanItemDialog.spec.js`
 
 **Interfaces:**
 
@@ -1313,7 +1313,7 @@ Current/nearest `hasMissingLeadWarning` отображает предупреж�
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/views/planning/__tests__/ShiftPlanView.spec.js src/components/planning/__tests__/ShiftPlanItemDialog.spec.js`
+Run: `cd Control-Frontend; npm test -- src/views/planning/__tests__/ShiftPlanView.spec.js src/components/planning/__tests__/ShiftPlanItemDialog.spec.js`
 Expected: FAIL — badges/self-action отсутствуют.
 
 - [ ] **Step 3: Реализовать отображение только по server flags**
@@ -1322,13 +1322,13 @@ Expected: FAIL — badges/self-action отсутствуют.
 
 - [ ] **Step 4: Запустить GREEN и полный planning regression**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/views/planning src/components/planning`
+Run: `cd Control-Frontend; npm test -- src/views/planning src/components/planning`
 Expected: PASS; разное число колонок, прошлый/current/future styling и старые lead actions не сломаны.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/views/planning/ShiftPlanView.vue Wintime-Control-Frontend/src/views/planning/__tests__/ShiftPlanView.spec.js Wintime-Control-Frontend/src/components/planning/ShiftPlanItemDialog.vue Wintime-Control-Frontend/src/components/planning/__tests__/ShiftPlanItemDialog.spec.js
+git add Control-Frontend/src/views/planning/ShiftPlanView.vue Control-Frontend/src/views/planning/__tests__/ShiftPlanView.spec.js Control-Frontend/src/components/planning/ShiftPlanItemDialog.vue Control-Frontend/src/components/planning/__tests__/ShiftPlanItemDialog.spec.js
 git commit -m "feat(shift-plan-ui): показать закрытие и отсутствие старшего (PZP-31)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1384,18 +1384,18 @@ Expected: нет whitespace errors.
 
 - [ ] **Step 4: Запустить полную backend verification**
 
-Run: `dotnet test Wintime.Control.sln --configuration Release`
+Run: `dotnet test Control.sln --configuration Release`
 Expected: все unit и integration tests PASS, включая Testcontainers/PostgreSQL 16; failed=0. Если Docker недоступен, не объявлять integration проверку выполненной: зафиксировать ошибку и повторить после восстановления Docker.
 
-Run: `dotnet ef migrations has-pending-model-changes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet ef migrations has-pending-model-changes --project Control.Infrastructure --startup-project Control.API`
 Expected: pending model changes отсутствуют.
 
 - [ ] **Step 5: Запустить полную frontend verification и production build**
 
-Run: `cd Wintime-Control-Frontend; npm test`
+Run: `cd Control-Frontend; npm test`
 Expected: все Vitest files/tests PASS.
 
-Run: `cd Wintime-Control-Frontend; npm run build`
+Run: `cd Control-Frontend; npm run build`
 Expected: Vite build успешен; lazy routes и closure components включены без unresolved imports.
 
 - [ ] **Step 6: Поднять VERSION только после зелёной проверки**

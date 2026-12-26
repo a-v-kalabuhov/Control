@@ -9,7 +9,7 @@ exec 9>reset-db.lock
 flock -n 9 || { echo "Сброс БД уже идёт" >&2; exit 3; }
 
 NEED_GB=7
-DB=WintimeControlDb
+DB=ControlDb
 PG=wtctrl-demo-postgres
 
 [ -f seed_demo.sql ] || { echo "Нет seed_demo.sql рядом со скриптом" >&2; exit 1; }

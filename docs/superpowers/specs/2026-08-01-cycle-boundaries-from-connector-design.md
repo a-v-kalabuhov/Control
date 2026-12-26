@@ -5,7 +5,7 @@
 `cycleStart`/`cycleEnd` заменён более полным MQTT-контрактом v2 (коннектор сам детектирует
 цикл целиком и передаёт готовые блоки, а не две точки времени для пересборки на стороне
 Control). Документ сохранён для истории решения, реализовывать не нужно.
-**Область:** `Wintime.Control` + `Sources/Connectors/Wintime.Connector.UsrModbus` (отдельная работа)
+**Область:** `Control` + `Sources/Connectors/Wintime.Connector.UsrModbus` (отдельная работа)
 **Отменяет части:** `2026-08-01-work-mode-and-two-level-cycle-design.md` — разделы «Контракт с
 коннектором» (163–170) и «Чего перенос не даёт» (227–231)
 

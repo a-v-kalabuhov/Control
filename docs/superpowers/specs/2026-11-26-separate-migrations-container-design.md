@@ -6,7 +6,7 @@
 
 ## 1. Контекст и проблема
 
-Сейчас `Wintime.Control.API` при старте синхронно вызывает `ControlDbContext.Database.Migrate()` в `Program.cs`. В том же блоке выполняются создание демо-пользователей, первого production-администратора и смены по умолчанию.
+Сейчас `Control.API` при старте синхронно вызывает `ControlDbContext.Database.Migrate()` в `Program.cs`. В том же блоке выполняются создание демо-пользователей, первого production-администратора и смены по умолчанию.
 
 Из-за этого изменение схемы БД является побочным эффектом запуска web-приложения. Порядок обновления и причина сбоя видны только через жизненный цикл и логи API. При нескольких экземплярах API автоматическая миграция также создавала бы гонку за изменение схемы.
 
@@ -17,7 +17,7 @@
 ### Цели
 
 1. Убрать применение миграций из API во всех средах.
-2. Создать отдельное консольное приложение `Wintime.Control.Migrations` на .NET 9.
+2. Создать отдельное консольное приложение `Control.Migrations` на .NET 9.
 3. Использовать одно и то же приложение для локальной разработки и Docker Compose.
 4. Гарантировать при `docker compose up`, что API запускается только после успешного завершения миграций.
 5. При штатном обновлении останавливать старый API до миграций и не запускать новый API после их сбоя.
@@ -50,9 +50,9 @@
 ### UC-1. Локальный запуск на пустой БД
 
 1. Разработчик запускает PostgreSQL.
-2. Выполняет `dotnet run --project Wintime.Control.Migrations`.
+2. Выполняет `dotnet run --project Control.Migrations`.
 3. Migrator применяет все миграции и возвращает `0`.
-4. Разработчик запускает `Wintime.Control.API`.
+4. Разработчик запускает `Control.API`.
 5. API не меняет схему, выполняет существующий прикладной сид и начинает обслуживать запросы.
 
 Если шаг 2 завершился ошибкой, API разработчик не запускает; повторный запуск migrator после исправления причины продолжает с фактически применённого состояния `__EFMigrationsHistory`.
@@ -108,9 +108,9 @@
 
 ## 4. Архитектура приложения
 
-### 4.1. `Wintime.Control.Migrations`
+### 4.1. `Control.Migrations`
 
-Новый консольный проект добавляется в `Wintime.Control.sln` и ссылается на `Wintime.Control.Infrastructure`. Используется существующий `ControlDbContext`; отдельная модель и копии миграций не создаются.
+Новый консольный проект добавляется в `Control.sln` и ссылается на `Control.Infrastructure`. Используется существующий `ControlDbContext`; отдельная модель и копии миграций не создаются.
 
 Обязанности приложения:
 
@@ -126,7 +126,7 @@ Migrator не регистрирует Identity, MQTT, hosted services, controll
 
 ### 4.2. Изменение API
 
-Из блока инициализации в `Wintime.Control.API/Program.cs` удаляется только:
+Из блока инициализации в `Control.API/Program.cs` удаляется только:
 
 ```csharp
 db.Database.Migrate();
@@ -142,10 +142,10 @@ db.Database.Migrate();
 
 ### 4.3. Локальная конфигурация
 
-`Wintime.Control.Migrations/appsettings.json` содержит тот же локальный connection string по умолчанию, что API:
+`Control.Migrations/appsettings.json` содержит тот же локальный connection string по умолчанию, что API:
 
 ```text
-Host=localhost;Database=WintimeControlDb;Username=postgres;Password=password;
+Host=localhost;Database=ControlDb;Username=postgres;Password=password;
 ```
 
 Переменная `ConnectionStrings__DefaultConnection` переопределяет его в Docker и других средах. Пароль в лог не выводится.
@@ -153,8 +153,8 @@ Host=localhost;Database=WintimeControlDb;Username=postgres;Password=password;
 Нормальная локальная последовательность:
 
 ```powershell
-dotnet run --project Wintime.Control.Migrations
-dotnet run --project Wintime.Control.API
+dotnet run --project Control.Migrations
+dotnet run --project Control.API
 ```
 
 Команда `dotnet ef migrations add` остаётся способом создавать новые миграции. `dotnet ef database update` убирается из документированного штатного процесса: применение выполняет новый migrator.
@@ -163,14 +163,14 @@ dotnet run --project Wintime.Control.API
 
 Для migrator добавляются два Dockerfile по существующим паттернам репозитория:
 
-- `Wintime.Control.Migrations/Dockerfile.prod` — `dotnet/runtime:9.0`, копирует локально собранное `publish/migrations`, запускается под непривилегированным пользователем;
-- `Wintime.Control.Migrations/Dockerfile.dev` — SDK stage для restore/publish и runtime stage, frontend не собирает.
+- `Control.Migrations/Dockerfile.prod` — `dotnet/runtime:9.0`, копирует локально собранное `publish/migrations`, запускается под непривилегированным пользователем;
+- `Control.Migrations/Dockerfile.dev` — SDK stage для restore/publish и runtime stage, frontend не собирает.
 
 Версии образов не различаются:
 
 - demo: `ghcr.io/a-v-kalabuhov/control/api` и `ghcr.io/a-v-kalabuhov/control/migrations` получают одинаковый тег из файла `VERSION`; при публикации `latest` обновляется у обоих;
-- PZP: `wintime/api:pilot` и `wintime/migrations:pilot`;
-- smoke: `wintime/api:smoke-test` и `wintime/migrations:smoke-test`.
+- PZP: `control/api:pilot` и `control/migrations:pilot`;
+- smoke: `control/api:smoke-test` и `control/migrations:smoke-test`.
 
 В demo Compose и deploy-скрипте `API_TAG` заменяется на `APP_VERSION`, поскольку одна переменная теперь относится к двум образам. PZP/smoke сборки и offline-пакеты дополнительно включают publish, build, save/load образа миграций.
 
@@ -186,7 +186,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
     restart: "no"
     networks: [wtctrl]
 
@@ -270,7 +270,7 @@ Deploy-скрипты не полагаются на неявное повтор
 
 ### 9.2. Сборка
 
-- `Wintime.Control.sln` собирается с новым проектом.
+- `Control.sln` собирается с новым проектом.
 - Production publish migrator не требует frontend.
 - Локально собираются production-образы API и migrator.
 - Demo push, PZP save и smoke save включают образ миграций; offline-пакет содержит всё необходимое для его загрузки.
@@ -302,7 +302,7 @@ Deploy-скрипты не полагаются на неявное повтор
 В фазе реализации:
 
 1. Создаётся **ADR-0033** о выделении EF Core-миграций в one-shot application/container, с альтернативами и последствиями.
-2. В `CLAUDE.md` обновляются команды локального запуска и добавляется правило: схему применяет `Wintime.Control.Migrations`, API миграции не выполняет.
+2. В `CLAUDE.md` обновляются команды локального запуска и добавляется правило: схему применяет `Control.Migrations`, API миграции не выполняет.
 3. Обновляются demo/PZP/smoke инструкции, комментарии Compose и `reset-db.sh`.
 4. В описание TD-06 после выполнения добавляются PR и ADR; задача переносится в архив беклога по обычному процессу.
 

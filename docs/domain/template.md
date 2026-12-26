@@ -12,7 +12,7 @@
 
 ## Код
 
-- Сущность: `Wintime.Control.Core.Entities.Template`; датчик — `SensorTemplate` (разобранный `JsonConfig`).
+- Сущность: `Control.Core.Entities.Template`; датчик — `SensorTemplate` (разобранный `JsonConfig`).
 - Разбор: `Infrastructure/Cache/TemplateCache.Parse`; проверка телеметрии — `ValidateTelemetryDataHandler`.
 - Связанные: `Imm` ([`imm.md`](imm.md)).
 

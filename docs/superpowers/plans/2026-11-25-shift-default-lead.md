@@ -44,17 +44,17 @@ public interface IShiftLeadFallbackProvider
 ### Task 1: User.CreatedAt
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/User.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
+- Modify: `Control.Core/Entities/User.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs`
 - Create: migration `AddUserCreatedAt` + Designer/snapshot
-- Modify: `Wintime.Control.Tests.Integration/Auth/PersonnelManagementTests.cs`
-- Create: `Wintime.Control.Tests.Integration/Migrations/UserCreatedAtMigrationTests.cs`
+- Modify: `Control.Tests.Integration/Auth/PersonnelManagementTests.cs`
+- Create: `Control.Tests.Integration/Migrations/UserCreatedAtMigrationTests.cs`
 
 - [ ] Написать failing tests: API create заполняет UTC CreatedAt; клиентский createdAt игнорируется; bootstrap/seed покрываются инициализатором; migration backfill/index/Down.
 - [ ] Добавить `public DateTime CreatedAt { get; set; } = DateTime.UtcNow;`, EF `timestamptz` и index `(IsActive, Role, CreatedAt, Id)`.
-- [ ] `dotnet ef migrations add AddUserCreatedAt --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`; в migration `defaultValueSql: "now()"`.
+- [ ] `dotnet ef migrations add AddUserCreatedAt --project Control.Infrastructure --startup-project Control.API`; в migration `defaultValueSql: "now()"`.
 - [ ] Не менять CreatePersonnelRequestDto/PersonnelDto.
-- [ ] `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~UserCreatedAt|FullyQualifiedName~PersonnelManagementTests"` — 0 failed.
+- [ ] `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~UserCreatedAt|FullyQualifiedName~PersonnelManagementTests"` — 0 failed.
 - [ ] Commit `feat(users): добавить серверную дату создания пользователя`.
 
 ### Task 2: Defaults, resolver, fallback provider и settings API
@@ -78,7 +78,7 @@ public interface IShiftLeadFallbackProvider
 - [ ] PUT в транзакции под ShiftScheduleLock: полный набор позиций, повторная проверка после lock, active ShiftLead/Manager только; замена разрешена; очистка переходит к Manager; без Manager нельзя оставить assignments/closure без lead.
 - [ ] Синхронизация с `ShiftService.SaveShiftsAsync` в той же транзакции: defaults 1..N сохранить, >N удалить, rollback вместе с графиком/планом.
 - [ ] Зарегистрировать DI и создать миграцию обязательно с project/startup-project.
-- [ ] `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~EffectiveShiftLeadResolverTests"` и `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftDefaultLead"` — 0 failed.
+- [ ] `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~EffectiveShiftLeadResolverTests"` и `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftDefaultLead"` — 0 failed.
 - [ ] Commit `feat(shifts): добавить старших по умолчанию и fallback менеджера`.
 
 ### Task 3: Effective lead в плане и индикаторах
@@ -96,7 +96,7 @@ public interface IShiftLeadFallbackProvider
 - [ ] NearestShiftSelector.ForLead/IsNearestForManager принимает effective-ID selector; ShiftPlanService Get/Set/Nearest/projection использует provider/resolver.
 - [ ] Day cleanup учитывает effective lead + assignments + closure. Indicator использует resolver.
 - [ ] До Task 4 CanEditOperators виртуальных остаётся false.
-- [ ] `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~NearestShiftSelectorTests"` и `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlan"` — 0 failed.
+- [ ] `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~NearestShiftSelectorTests"` и `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlan"` — 0 failed.
 - [ ] Commit `feat(shift-plan): показывать эффективного старшего смены`.
 
 ### Task 4: Общий materializer и materialize API
@@ -113,7 +113,7 @@ public interface IShiftLeadFallbackProvider
 - [ ] Materializer: transaction + ShiftScheduleLock, re-read schedule/default/Manager, saved или virtual day, effective lead check, idempotent save. Shared tracked-load использовать SetLeadAsync.
 - [ ] POST `/api/shift-plan/days/{date}/items/{position}/materialize` возвращает ShiftPlanDayDto.
 - [ ] После реализации CanEditOperators virtual по effective lead и nearest/ended.
-- [ ] `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlan"` — 0 failed.
+- [ ] `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlan"` — 0 failed.
 - [ ] Commit `feat(shift-plan): материализовать виртуальные fallback-смены`.
 
 ### Task 5: Staffing/nearest/history через resolver
@@ -127,7 +127,7 @@ public interface IShiftLeadFallbackProvider
 - [ ] GetNearestAsync использует ShiftPlanCandidateBuilder + resolver + materializer; после lock повторный resolve, смена выбора 409.
 - [ ] Заменить прямые проверки ShiftLeadId во всех read/mutations/CanEdit paths и DTO name projection.
 - [ ] History фильтрует materialized items после загрузки по effective lead.
-- [ ] `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~NearestShiftSelectorTests"` и `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffing"` — 0 failed.
+- [ ] `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~NearestShiftSelectorTests"` и `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffing"` — 0 failed.
 - [ ] Commit `feat(shift-staffing): разрешать доступ через default и fallback`.
 
 ### Task 6: Closures через resolver и freeze при close
@@ -140,7 +140,7 @@ public interface IShiftLeadFallbackProvider
 - [ ] EnsureAccess после locks использует resolver; pending фильтрует ended nonclosed по effective lead, не прежним SQL ShiftLeadId != null.
 - [ ] Close после всех проверок перед SaveChanges: `item.ShiftLeadId ??= readModel.ShiftLeadId;` в существующей транзакции.
 - [ ] Draft/corrections/PDF используют resolver; Closed становится Explicit через frozen ID.
-- [ ] `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosure"` — 0 failed.
+- [ ] `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftClosure"` — 0 failed.
 - [ ] Commit `feat(shift-closures): фиксировать fallback старшего при закрытии`.
 
 ### Task 7: Сериализация изменений Manager в персонале
@@ -154,7 +154,7 @@ public interface IShiftLeadFallbackProvider
 - [ ] Failing tests: archive первого Manager → следующий; restore более раннего → возврат; Manager→other исключает; other→Manager возвращает; поздний CreatedAt не меняет fallback; нет Manager → no lead; race с materialize/staffing/close сериализован.
 - [ ] Перенести update workflow в Infrastructure service, т.к. ShiftScheduleLock internal. Для old/new Manager или IsActive: transaction + lock + re-read + повторные guards + save + commit.
 - [ ] Сохранить последнего admin, password/login rules, response contracts; refresh revocation только после commit. Не очищать defaults и не материализовать дни.
-- [ ] `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~PersonnelManagementTests|FullyQualifiedName~ShiftManagerFallbackTests"` и close suite — 0 failed.
+- [ ] `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~PersonnelManagementTests|FullyQualifiedName~ShiftManagerFallbackTests"` и close suite — 0 failed.
 - [ ] Commit `fix(personnel): сериализовать изменения резервного менеджера`.
 
 ### Task 8: Панель default-настроек в справочнике смен
@@ -169,7 +169,7 @@ public interface IShiftLeadFallbackProvider
 - [ ] Failing tests: GET/PUT `/shifts/default-leads`; полный payload с null; кнопка только Manager/Admin; Observer не вызывает APIs; временные колонки + default; один кандидат в нескольких строках; archived option; fallbackManager; 400 сохраняет ввод; 409 reload; Cancel без сохранения.
 - [ ] Отдельный dialog/panel, не основной диалог редактирования графика. Кандидаты lazy через getLeadCandidates. После save использовать серверный response.
 - [ ] Основной PUT `/shifts` не менять.
-- [ ] `npm test -- src/api/__tests__/shifts.spec.js src/components/shifts/__tests__/ShiftDefaultLeadsDialog.spec.js src/views/dictionary/__tests__/ShiftsDictionary.spec.js` и `npm run build` из Wintime-Control-Frontend — PASS.
+- [ ] `npm test -- src/api/__tests__/shifts.spec.js src/components/shifts/__tests__/ShiftDefaultLeadsDialog.spec.js src/views/dictionary/__tests__/ShiftsDictionary.spec.js` и `npm run build` из Control-Frontend — PASS.
 - [ ] Commit `feat(shifts-ui): добавить панель старших по умолчанию`.
 
 ### Task 9: Default/fallback в плане UI и materialize перед переходом
@@ -193,7 +193,7 @@ public interface IShiftLeadFallbackProvider
 
 - [ ] ADR: default по Position, resolver, ManagerFallback CreatedAt/Id, backfill, lazy materialize, no worker, Closed freeze, personnel lock, отвергнутые альтернативы.
 - [ ] CLAUDE/user guides/spec status обновить по фактической реализации.
-- [ ] `dotnet restore`; `dotnet build Wintime.Control.sln --configuration Release --no-restore`; unit/integration Release — 0 failed.
+- [ ] `dotnet restore`; `dotnet build Control.sln --configuration Release --no-restore`; unit/integration Release — 0 failed.
 - [ ] `npm test`; `npm run build`; `git diff --check` — PASS.
 - [ ] Commit `docs: оформить ADR и выпуск 1.37.0`.
 

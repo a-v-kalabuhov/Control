@@ -26,23 +26,23 @@
 
 | Файл | Действие | Ответственность |
 |---|---|---|
-| `Wintime.Control.Core/Policies/MoldImmCompatibility.cs` | Create | Правило совместимости |
-| `Wintime.Control.Tests.Unit/Policies/MoldImmCompatibilityTests.cs` | Create | Unit-тесты правила |
-| `Wintime.Control.Core/Entities/Mold.cs` | Modify | Навигация `CompatibleImms` |
-| `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` | Modify | Конфигурация связи |
-| `Wintime.Control.Infrastructure/Migrations/*_AddMoldCompatibleImms.cs` | Create (генерируется) | Таблица связи |
-| `Wintime.Control.Core/DTOs/Mold/MoldCompatibleImmDto.cs` | Create | Элемент списка в DTO |
-| `Wintime.Control.Core/DTOs/Mold/MoldDto.cs`, `CreateMoldRequestDto.cs`, `UpdateMoldRequestDto.cs` | Modify | Новые поля |
-| `Wintime.Control.API/Controllers/MoldsController.cs` | Modify | Чтение/запись/валидация списка, общий `ToDto` |
-| `Wintime.Control.Tests.Integration/Molds/MoldCompatibleImmsTests.cs` | Create | API ПФ |
-| `Wintime.Control.API/Controllers/TasksController.cs` | Modify | Проверка в `CreateTask` |
-| `Wintime.Control.Tests.Integration/Tasks/TaskMoldCompatibilityGuardTests.cs` | Create | API задания |
-| `Wintime-Control-Frontend/src/utils/moldCompatibility.js` | Create | `isMoldCompatibleWithImm`, `formatCompatibleImms`, `immOptionLabel` |
-| `Wintime-Control-Frontend/src/utils/__tests__/moldCompatibility.spec.js` | Create | Тесты утилиты |
-| `Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue` | Modify | Поле и колонка |
-| `Wintime-Control-Frontend/src/views/dictionary/__tests__/MoldDictionary.spec.js` | Create | Тесты справочника |
-| `Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue` | Modify | Фильтры ПФ/ТПА |
-| `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js` | Modify | Тесты фильтров |
+| `Control.Core/Policies/MoldImmCompatibility.cs` | Create | Правило совместимости |
+| `Control.Tests.Unit/Policies/MoldImmCompatibilityTests.cs` | Create | Unit-тесты правила |
+| `Control.Core/Entities/Mold.cs` | Modify | Навигация `CompatibleImms` |
+| `Control.Infrastructure/Data/ControlDbContext.cs` | Modify | Конфигурация связи |
+| `Control.Infrastructure/Migrations/*_AddMoldCompatibleImms.cs` | Create (генерируется) | Таблица связи |
+| `Control.Core/DTOs/Mold/MoldCompatibleImmDto.cs` | Create | Элемент списка в DTO |
+| `Control.Core/DTOs/Mold/MoldDto.cs`, `CreateMoldRequestDto.cs`, `UpdateMoldRequestDto.cs` | Modify | Новые поля |
+| `Control.API/Controllers/MoldsController.cs` | Modify | Чтение/запись/валидация списка, общий `ToDto` |
+| `Control.Tests.Integration/Molds/MoldCompatibleImmsTests.cs` | Create | API ПФ |
+| `Control.API/Controllers/TasksController.cs` | Modify | Проверка в `CreateTask` |
+| `Control.Tests.Integration/Tasks/TaskMoldCompatibilityGuardTests.cs` | Create | API задания |
+| `Control-Frontend/src/utils/moldCompatibility.js` | Create | `isMoldCompatibleWithImm`, `formatCompatibleImms`, `immOptionLabel` |
+| `Control-Frontend/src/utils/__tests__/moldCompatibility.spec.js` | Create | Тесты утилиты |
+| `Control-Frontend/src/views/dictionary/MoldDictionary.vue` | Modify | Поле и колонка |
+| `Control-Frontend/src/views/dictionary/__tests__/MoldDictionary.spec.js` | Create | Тесты справочника |
+| `Control-Frontend/src/views/tasks/TaskFormModal.vue` | Modify | Фильтры ПФ/ТПА |
+| `Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js` | Modify | Тесты фильтров |
 | `docs/adr/0018-mold-imm-compatibility-manual-list.md`, `docs/adr/README.md`, `CLAUDE.md`, `docs/domain/mold.md`, `docs/domain/README.md`, `docs/user-guide/manager.md` | Create/Modify | Документация |
 
 ---
@@ -50,20 +50,20 @@
 ### Task 1: Доменное правило `MoldImmCompatibility`
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/MoldImmCompatibility.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/MoldImmCompatibilityTests.cs`
+- Create: `Control.Core/Policies/MoldImmCompatibility.cs`
+- Test: `Control.Tests.Unit/Policies/MoldImmCompatibilityTests.cs`
 
 **Interfaces:**
-- Produces: `public static bool MoldImmCompatibility.IsCompatible(IReadOnlyCollection<Guid> compatibleImmIds, Guid immId)` (namespace `Wintime.Control.Core.Policies`).
+- Produces: `public static bool MoldImmCompatibility.IsCompatible(IReadOnlyCollection<Guid> compatibleImmIds, Guid immId)` (namespace `Control.Core.Policies`).
 
 - [ ] **Step 1: Написать падающий тест**
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class MoldImmCompatibilityTests
 {
@@ -90,13 +90,13 @@ public class MoldImmCompatibilityTests
 
 - [ ] **Step 2: Убедиться, что тест падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~MoldImmCompatibilityTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~MoldImmCompatibilityTests"`
 Expected: ошибка компиляции — `MoldImmCompatibility` не существует.
 
 - [ ] **Step 3: Реализация**
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Совместимость пресс-формы с ТПА (PZP-16, ADR-0018): ручной список совместимых ТПА в карточке ПФ.
@@ -112,13 +112,13 @@ public static class MoldImmCompatibility
 
 - [ ] **Step 4: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~MoldImmCompatibilityTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~MoldImmCompatibilityTests"`
 Expected: PASS, 3 теста.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/MoldImmCompatibility.cs Wintime.Control.Tests.Unit/Policies/MoldImmCompatibilityTests.cs
+git add Control.Core/Policies/MoldImmCompatibility.cs Control.Tests.Unit/Policies/MoldImmCompatibilityTests.cs
 git commit -m "feat(core): add MoldImmCompatibility policy (PZP-16)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -129,13 +129,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: Схема и API пресс-формы — список совместимых ТПА
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/Mold.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` (блок `// Конфигурация Mold`)
-- Create (генерируется): `Wintime.Control.Infrastructure/Migrations/<timestamp>_AddMoldCompatibleImms.cs` + `.Designer.cs`, правка `ControlDbContextModelSnapshot.cs`
-- Create: `Wintime.Control.Core/DTOs/Mold/MoldCompatibleImmDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Mold/MoldDto.cs`, `CreateMoldRequestDto.cs`, `UpdateMoldRequestDto.cs`
-- Modify: `Wintime.Control.API/Controllers/MoldsController.cs`
-- Test: `Wintime.Control.Tests.Integration/Molds/MoldCompatibleImmsTests.cs`
+- Modify: `Control.Core/Entities/Mold.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs` (блок `// Конфигурация Mold`)
+- Create (генерируется): `Control.Infrastructure/Migrations/<timestamp>_AddMoldCompatibleImms.cs` + `.Designer.cs`, правка `ControlDbContextModelSnapshot.cs`
+- Create: `Control.Core/DTOs/Mold/MoldCompatibleImmDto.cs`
+- Modify: `Control.Core/DTOs/Mold/MoldDto.cs`, `CreateMoldRequestDto.cs`, `UpdateMoldRequestDto.cs`
+- Modify: `Control.API/Controllers/MoldsController.cs`
+- Test: `Control.Tests.Integration/Molds/MoldCompatibleImmsTests.cs`
 
 **Interfaces:**
 - Produces: `Mold.CompatibleImms : ICollection<Imm>`; таблица `MoldCompatibleImms (MoldId, ImmId)`.
@@ -151,13 +151,13 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Mold;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Mold;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Molds;
+namespace Control.Tests.Integration.Molds;
 
 [Collection("Integration")]
 public class MoldCompatibleImmsTests : IClassFixture<IntegrationTestFactory>
@@ -345,12 +345,12 @@ public class MoldCompatibleImmsTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Убедиться, что тест падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~MoldCompatibleImmsTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~MoldCompatibleImmsTests"`
 Expected: ошибка компиляции — нет `Mold.CompatibleImms`, `MoldDto.CompatibleImms`, `CompatibleImmIds`.
 
 - [ ] **Step 3: Сущность и конфигурация EF**
 
-В `Wintime.Control.Core/Entities/Mold.cs` перед блоком `// Calculated (not mapped directly, calculated via Usage)` добавить:
+В `Control.Core/Entities/Mold.cs` перед блоком `// Calculated (not mapped directly, calculated via Usage)` добавить:
 
 ```csharp
     // Совместимые ТПА (PZP-16, ADR-0018). Пусто — совместимость не указана, ПФ подходит к любому ТПА.
@@ -379,16 +379,16 @@ Expected: ошибка компиляции — нет `Mold.CompatibleImms`, `M
 
 Run (из корня репо):
 ```powershell
-dotnet ef migrations add AddMoldCompatibleImms --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add AddMoldCompatibleImms --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: созданы `*_AddMoldCompatibleImms.cs`/`.Designer.cs`. Открыть `.cs` и проверить: `Up` создаёт только таблицу `MoldCompatibleImms` с PK `(MoldId, ImmId)`, FK на `Molds` (Cascade) и `Imms` (Restrict), индекс `IX_MoldCompatibleImms_ImmId`; никаких других изменений схемы. Если появились лишние операции — остановиться и разобраться (снапшот рассинхронизирован).
 
 - [ ] **Step 5: DTO**
 
-`Wintime.Control.Core/DTOs/Mold/MoldCompatibleImmDto.cs`:
+`Control.Core/DTOs/Mold/MoldCompatibleImmDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Mold;
+namespace Control.Core.DTOs.Mold;
 
 /// <summary>ТПА из списка совместимых с пресс-формой (PZP-16).</summary>
 public class MoldCompatibleImmDto
@@ -523,13 +523,13 @@ public class MoldCompatibleImmDto
 
 - [ ] **Step 7: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Molds"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Molds"`
 Expected: PASS — новые 10 тестов и прежние `MoldProductTypeTests`/`MoldQrTests`.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime.Control.Core Wintime.Control.Infrastructure Wintime.Control.API/Controllers/MoldsController.cs Wintime.Control.Tests.Integration/Molds/MoldCompatibleImmsTests.cs
+git add Control.Core Control.Infrastructure Control.API/Controllers/MoldsController.cs Control.Tests.Integration/Molds/MoldCompatibleImmsTests.cs
 git commit -m "feat(molds): compatible IMMs list on mold (PZP-16)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -540,8 +540,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: Запрет несовместимой пары в `CreateTask`
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs` (метод `CreateTask`, сразу после проверки `mold.ProductTypeId == null`)
-- Test: `Wintime.Control.Tests.Integration/Tasks/TaskMoldCompatibilityGuardTests.cs`
+- Modify: `Control.API/Controllers/TasksController.cs` (метод `CreateTask`, сразу после проверки `mold.ProductTypeId == null`)
+- Test: `Control.Tests.Integration/Tasks/TaskMoldCompatibilityGuardTests.cs`
 
 **Interfaces:**
 - Consumes: `MoldImmCompatibility.IsCompatible` (Task 1), `Mold.CompatibleImms` (Task 2).
@@ -554,12 +554,12 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 [Collection("Integration")]
 public class TaskMoldCompatibilityGuardTests : IClassFixture<IntegrationTestFactory>
@@ -641,7 +641,7 @@ public class TaskMoldCompatibilityGuardTests : IClassFixture<IntegrationTestFact
 
 - [ ] **Step 2: Убедиться, что падает только запрет**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TaskMoldCompatibilityGuardTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TaskMoldCompatibilityGuardTests"`
 Expected: `CreateTask_ImmNotInMoldList_Returns400` FAIL (приходит 201), два других PASS.
 
 - [ ] **Step 3: Реализация**
@@ -661,21 +661,21 @@ Expected: `CreateTask_ImmNotInMoldList_Returns400` FAIL (приходит 201), 
             .Where(m => m.Id == request.MoldId)
             .SelectMany(m => m.CompatibleImms.Select(i => i.Id))
             .ToListAsync();
-        if (!Wintime.Control.Core.Policies.MoldImmCompatibility.IsCompatible(compatibleImmIds, request.ImmId))
+        if (!Control.Core.Policies.MoldImmCompatibility.IsCompatible(compatibleImmIds, request.ImmId))
             return BadRequest("Пресс-форма не совместима с выбранным ТПА.");
 ```
 
-(Полное имя — как у соседнего `Wintime.Control.Core.Policies.OrderTaskBinding` в этом же файле.)
+(Полное имя — как у соседнего `Control.Core.Policies.OrderTaskBinding` в этом же файле.)
 
 - [ ] **Step 4: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Tasks"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Tasks"`
 Expected: PASS — новые 3 и все прежние тесты заданий.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/Tasks/TaskMoldCompatibilityGuardTests.cs
+git add Control.API/Controllers/TasksController.cs Control.Tests.Integration/Tasks/TaskMoldCompatibilityGuardTests.cs
 git commit -m "feat(tasks): reject task for mold incompatible with IMM (PZP-16)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -686,16 +686,16 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: Фронт — утилита и поле «Совместимые ТПА» в справочнике ПФ
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/moldCompatibility.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/moldCompatibility.spec.js`
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue`
-- Test: `Wintime-Control-Frontend/src/views/dictionary/__tests__/MoldDictionary.spec.js`
+- Create: `Control-Frontend/src/utils/moldCompatibility.js`
+- Test: `Control-Frontend/src/utils/__tests__/moldCompatibility.spec.js`
+- Modify: `Control-Frontend/src/views/dictionary/MoldDictionary.vue`
+- Test: `Control-Frontend/src/views/dictionary/__tests__/MoldDictionary.spec.js`
 
 **Interfaces:**
 - Consumes (JSON из Task 2): `mold.compatibleImms: [{ id, name, isActive }]`; запросы `compatibleImmIds: string[]`.
 - Produces: `isMoldCompatibleWithImm(mold, immId) → boolean`, `immOptionLabel(imm) → string`, `formatCompatibleImms(list) → string` (`''` для пустого списка).
 
-Все команды фронта — из каталога `Wintime-Control-Frontend`.
+Все команды фронта — из каталога `Control-Frontend`.
 
 - [ ] **Step 1: Падающие тесты утилиты**
 
@@ -971,8 +971,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: Фронт — фильтр совместимости в форме задания
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue`
-- Test: `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
+- Modify: `Control-Frontend/src/views/tasks/TaskFormModal.vue`
+- Test: `Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
 
 **Interfaces:**
 - Consumes: `isMoldCompatibleWithImm` (Task 4).
@@ -1236,7 +1236,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ## Код
 
-- Сущность: `Wintime.Control.Core.Entities.Mold`
+- Сущность: `Control.Core.Entities.Mold`
 - Связанные: `ProductType` (тип изделия), `Imm` (совместимые ТПА), `ShiftTask`, `ImmCycle`
 
 ## Ключевые поля
@@ -1306,13 +1306,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Сборка и все .NET-тесты**
 
-Run (из корня): `dotnet build Wintime.Control.sln` → `0 Error(s)`;
-`dotnet test Wintime.Control.Tests.Unit` и `dotnet test Wintime.Control.Tests.Integration` → PASS.
+Run (из корня): `dotnet build Control.sln` → `0 Error(s)`;
+`dotnet test Control.Tests.Unit` и `dotnet test Control.Tests.Integration` → PASS.
 
 - [ ] **Step 2: Фронт**
 
-Run (из `Wintime-Control-Frontend`): `npm test` → PASS; `npm run build` → успешная сборка.
+Run (из `Control-Frontend`): `npm test` → PASS; `npm run build` → успешная сборка.
 
 - [ ] **Step 3: Ручная проверка (по возможности)**
 
-`dotnet run --project Wintime.Control.API` + `npm run dev`: в справочнике ПФ задать ТПА-1 у формы → колонка «ТПА» показывает ТПА-1; в «Новом задании» выбрать другой ТПА → формы нет в списке; очистить список → форма снова видна.
+`dotnet run --project Control.API` + `npm run dev`: в справочнике ПФ задать ТПА-1 у формы → колонка «ТПА» показывает ТПА-1; в «Новом задании» выбрать другой ТПА → формы нет в списке; очистить список → форма снова видна.

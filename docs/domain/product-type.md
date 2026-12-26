@@ -13,7 +13,7 @@
 
 ## Код
 
-- Сущности: `Wintime.Control.Core.Entities.ProductType`, `Wintime.Control.Core.Entities.Product`
+- Сущности: `Control.Core.Entities.ProductType`, `Control.Core.Entities.Product`
 - Правила: `Core/Policies/ProductArticle`, `ProductSelection`, `OrderTaskBinding`; `ShiftTask.SetProduct`
 - API: `ProductTypesController` (`/api/producttypes`, `/api/producttypes/{id}/products`)
 - Связанные: `Mold` ([`mold.md`](mold.md)), `ShiftTask` ([`shift-task.md`](shift-task.md)), `Order`

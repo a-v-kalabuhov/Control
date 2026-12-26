@@ -1,11 +1,11 @@
-Wintime-Control-Frontend/node_modules/
-Wintime-Control-Frontend/.vite/
-Wintime.Control.Emulator/Web/node_modules/
-Wintime.Control.Emulator/Web/.vite/
+Control-Frontend/node_modules/
+Control-Frontend/.vite/
+Control.Emulator/Web/node_modules/
+Control.Emulator/Web/.vite/
 */bin/
 */obj/
-Wintime.Control.Tests.Unit/
-Wintime.Control.Tests.Integration/
+Control.Tests.Unit/
+Control.Tests.Integration/
 .git/
 .github/
 .vs/

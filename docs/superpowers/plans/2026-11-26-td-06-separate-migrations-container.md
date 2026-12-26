@@ -4,19 +4,19 @@
 
 **Goal:** Вынести применение EF Core-миграций из API в одно console application и one-shot container, который гарантированно завершается успешно до запуска API во всех поддерживаемых средах.
 
-**Architecture:** Новый проект `Wintime.Control.Migrations` использует существующий `ControlDbContext` и предоставляет тестируемый `MigrationRunner.RunAsync`. API сохраняет только прикладные сиды; Compose связывает PostgreSQL → migrations → API через healthcheck и `service_completed_successfully`, а deploy-скрипты останавливают старый API и явно пересоздают one-shot service.
+**Architecture:** Новый проект `Control.Migrations` использует существующий `ControlDbContext` и предоставляет тестируемый `MigrationRunner.RunAsync`. API сохраняет только прикладные сиды; Compose связывает PostgreSQL → migrations → API через healthcheck и `service_completed_successfully`, а deploy-скрипты останавливают старый API и явно пересоздают one-shot service.
 
 **Tech Stack:** .NET 9, EF Core 9, Npgsql, PostgreSQL 16, xUnit, Testcontainers, Docker Compose v2, PowerShell 7, Bash, Windows batch.
 
 ## Global Constraints
 
-- Единственный компонент штатного применения схемы — `Wintime.Control.Migrations`; в `Wintime.Control.API` не добавлять fallback на `Migrate()`/`MigrateAsync()` ни в одной среде.
+- Единственный компонент штатного применения схемы — `Control.Migrations`; в `Control.API` не добавлять fallback на `Migrate()`/`MigrateAsync()` ни в одной среде.
 - Из API удалить только `db.Database.Migrate()`; демо-пользователи, production bootstrap administrator и смена по умолчанию остаются в API без изменения смысла.
 - Не создавать EF-миграции, не менять схему, HTTP API, доменные инварианты и существующие migration-specific тесты, использующие `IMigrator`.
 - Migrator не регистрирует Identity, MQTT, hosted services, controllers, Serilog API и доменные сиды; EF CLI в runtime-образ не входит.
 - Не добавлять retry, rollback БД, backup, zero-downtime deployment, Kubernetes/Swarm job или deployment supervisor.
 - Не выводить connection string и пароль в логи. Ошибка migrator возвращает ненулевой код; уже применённые миграции не откатываются.
-- Общие теги образов: demo `ghcr.io/a-v-kalabuhov/control/api:<VERSION>` и `.../migrations:<VERSION>`; PZP `wintime/api:pilot` и `wintime/migrations:pilot`; smoke `wintime/api:smoke-test` и `wintime/migrations:smoke-test`.
+- Общие теги образов: demo `ghcr.io/a-v-kalabuhov/control/api:<VERSION>` и `.../migrations:<VERSION>`; PZP `control/api:pilot` и `control/migrations:pilot`; smoke `control/api:smoke-test` и `control/migrations:smoke-test`.
 - В demo `API_TAG` полностью заменяется на `APP_VERSION`; при публикации `latest` обновляется у обоих образов.
 - Compose-охват строго: `docker-compose.dev.yml`, `deploy/demo/package/docker-compose.yml`, `deploy/pzp/package/docker-compose.prod.yml`, `deploy/smoke-test/package/docker-compose.test.yml`, `deploy/smoke-test/package/docker-compose.pzp.yml`, `deploy/smoke-test/package/docker-compose.test-report.yml`.
 - `migrations` всегда имеет `restart: "no"`; API зависит от `migrations: service_completed_successfully` и не имеет прямой зависимости от PostgreSQL. Прямая зависимость API от Mosquitto сохраняется.
@@ -31,22 +31,22 @@
 
 **Files:**
 
-- Create: `Wintime.Control.Migrations/Wintime.Control.Migrations.csproj`
-- Create: `Wintime.Control.Migrations/MigrationRunner.cs`
-- Create: `Wintime.Control.Migrations/Program.cs`
-- Create: `Wintime.Control.Migrations/appsettings.json`
-- Modify: `Wintime.Control.sln`
-- Modify: `Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj`
-- Test: `Wintime.Control.Tests.Integration/Migrations/MigrationRunnerTests.cs`
+- Create: `Control.Migrations/Control.Migrations.csproj`
+- Create: `Control.Migrations/MigrationRunner.cs`
+- Create: `Control.Migrations/Program.cs`
+- Create: `Control.Migrations/appsettings.json`
+- Modify: `Control.sln`
+- Modify: `Control.Tests.Integration/Control.Tests.Integration.csproj`
+- Test: `Control.Tests.Integration/Migrations/MigrationRunnerTests.cs`
 
 **Interfaces:**
 
-- Consumes: `ControlDbContext` из `Wintime.Control.Infrastructure.Data`; строка `ConnectionStrings:DefaultConnection`.
+- Consumes: `ControlDbContext` из `Control.Infrastructure.Data`; строка `ConnectionStrings:DefaultConnection`.
 - Produces: `public static Task<int> MigrationRunner.RunAsync(IConfiguration configuration, ILogger logger, CancellationToken cancellationToken = default)`; `0` — успех/no-op, `1` — конфигурация, подключение или миграция завершились ошибкой.
 
 - [ ] **Step 1: Создать проект и тестовую ссылку**
 
-`Wintime.Control.Migrations/Wintime.Control.Migrations.csproj`:
+`Control.Migrations/Control.Migrations.csproj`:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -58,7 +58,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Wintime.Control.Infrastructure\Wintime.Control.Infrastructure.csproj" />
+    <ProjectReference Include="..\Control.Infrastructure\Control.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -77,31 +77,31 @@
 </Project>
 ```
 
-`Wintime.Control.Migrations/appsettings.json`:
+`Control.Migrations/appsettings.json`:
 
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Host=localhost;Database=WintimeControlDb;Username=postgres;Password=password;"
+    "DefaultConnection": "Host=localhost;Database=ControlDb;Username=postgres;Password=password;"
   }
 }
 ```
 
-Добавить в `Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj` вторую `ProjectReference` рядом со ссылкой на API:
+Добавить в `Control.Tests.Integration/Control.Tests.Integration.csproj` вторую `ProjectReference` рядом со ссылкой на API:
 
 ```xml
-<ProjectReference Include="..\Wintime.Control.Migrations\Wintime.Control.Migrations.csproj" />
+<ProjectReference Include="..\Control.Migrations\Control.Migrations.csproj" />
 ```
 
 Зарегистрировать проект:
 
 ```powershell
-dotnet sln Wintime.Control.sln add Wintime.Control.Migrations/Wintime.Control.Migrations.csproj
+dotnet sln Control.sln add Control.Migrations/Control.Migrations.csproj
 ```
 
 - [ ] **Step 2: Написать failing integration-тесты runner**
 
-Создать `Wintime.Control.Tests.Integration/Migrations/MigrationRunnerTests.cs`:
+Создать `Control.Tests.Integration/Migrations/MigrationRunnerTests.cs`:
 
 ```csharp
 using FluentAssertions;
@@ -110,11 +110,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Migrations;
+using Control.Infrastructure.Data;
+using Control.Migrations;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Migrations;
+namespace Control.Tests.Integration.Migrations;
 
 public class MigrationRunnerTests : IAsyncLifetime
 {
@@ -213,23 +213,23 @@ public class MigrationRunnerTests : IAsyncLifetime
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --filter FullyQualifiedName~MigrationRunnerTests
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --filter FullyQualifiedName~MigrationRunnerTests
 ```
 
-Expected: BUILD FAIL; в выводе есть `CS0234`/`CS0103` для отсутствующего `Wintime.Control.Migrations`/`MigrationRunner` (также допустим сопутствующий `CS5001`, потому что `Program.cs` ещё не создан).
+Expected: BUILD FAIL; в выводе есть `CS0234`/`CS0103` для отсутствующего `Control.Migrations`/`MigrationRunner` (также допустим сопутствующий `CS5001`, потому что `Program.cs` ещё не создан).
 
 - [ ] **Step 4: Реализовать runner и минимальную точку входа**
 
-`Wintime.Control.Migrations/MigrationRunner.cs`:
+`Control.Migrations/MigrationRunner.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Wintime.Control.Infrastructure.Data;
+using Control.Infrastructure.Data;
 
-namespace Wintime.Control.Migrations;
+namespace Control.Migrations;
 
 public static class MigrationRunner
 {
@@ -268,12 +268,12 @@ public static class MigrationRunner
 }
 ```
 
-`Wintime.Control.Migrations/Program.cs`:
+`Control.Migrations/Program.cs`:
 
 ```csharp
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using Wintime.Control.Migrations;
+using Control.Migrations;
 
 var configuration = new ConfigurationBuilder()
     .SetBasePath(AppContext.BaseDirectory)
@@ -284,7 +284,7 @@ var configuration = new ConfigurationBuilder()
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 return await MigrationRunner.RunAsync(
     configuration,
-    loggerFactory.CreateLogger("Wintime.Control.Migrations"));
+    loggerFactory.CreateLogger("Control.Migrations"));
 ```
 
 - [ ] **Step 5: Прогнать новые тесты и сборку solution**
@@ -292,16 +292,16 @@ return await MigrationRunner.RunAsync(
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --filter FullyQualifiedName~MigrationRunnerTests
-dotnet build Wintime.Control.sln --configuration Release /p:SkipFrontendBuild=true
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --filter FullyQualifiedName~MigrationRunnerTests
+dotnet build Control.sln --configuration Release /p:SkipFrontendBuild=true
 ```
 
-Expected: 4/4 runner-тестов PASS; solution BUILD SUCCEEDED, включая `Wintime.Control.Migrations`.
+Expected: 4/4 runner-тестов PASS; solution BUILD SUCCEEDED, включая `Control.Migrations`.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Migrations Wintime.Control.sln Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj Wintime.Control.Tests.Integration/Migrations/MigrationRunnerTests.cs
+git add Control.Migrations Control.sln Control.Tests.Integration/Control.Tests.Integration.csproj Control.Tests.Integration/Migrations/MigrationRunnerTests.cs
 git commit -m "feat: добавить console runner EF Core-миграций (TD-06)"
 ```
 
@@ -311,8 +311,8 @@ git commit -m "feat: добавить console runner EF Core-миграций (T
 
 **Files:**
 
-- Modify: `Wintime.Control.API/Program.cs:260-265`
-- Modify: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs:1-72`
+- Modify: `Control.API/Program.cs:260-265`
+- Modify: `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs:1-72`
 - Modify: `Start-DevEnv.ps1:124-134`
 
 **Interfaces:**
@@ -327,7 +327,7 @@ git commit -m "feat: добавить console runner EF Core-миграций (T
 ```csharp
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
-using Wintime.Control.Migrations;
+using Control.Migrations;
 ```
 
 Заменить начало `InitializeAsync()` до сидов на:
@@ -357,10 +357,10 @@ public async Task InitializeAsync()
 
 - [ ] **Step 2: Удалить только автомиграцию из API**
 
-В `Wintime.Control.API/Program.cs` заменить комментарий блока и удалить строку `db.Database.Migrate();`:
+В `Control.API/Program.cs` заменить комментарий блока и удалить строку `db.Database.Migrate();`:
 
 ```csharp
-// Прикладная инициализация БД. Схему заранее применяет Wintime.Control.Migrations.
+// Прикладная инициализация БД. Схему заранее применяет Control.Migrations.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
@@ -378,7 +378,7 @@ using (var scope = app.Services.CreateScope())
 # ── 4. Применение миграций ────────────────────────────────────────────────────
 
 Write-Step "Применение миграций БД..."
-dotnet run --project "$root\Wintime.Control.Migrations" --no-build
+dotnet run --project "$root\Control.Migrations" --no-build
 if ($LASTEXITCODE -ne 0) {
     Write-Fail "Применение миграций завершилось с ошибкой"
     exit 1
@@ -391,9 +391,9 @@ Write-Ok "Миграции применены"
 Run:
 
 ```powershell
-$apiSource = Get-Content Wintime.Control.API/Program.cs -Raw
+$apiSource = Get-Content Control.API/Program.cs -Raw
 if ($apiSource.Contains("Database.Migrate(") -or $apiSource.Contains("Database.MigrateAsync(")) { throw "API still migrates the database" }
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --configuration Release /p:SkipFrontendBuild=true
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --configuration Release /p:SkipFrontendBuild=true
 ```
 
 Expected: source check не выбрасывает исключение; все integration-тесты PASS на схеме от runner, без возврата `Migrate()` в API.
@@ -401,7 +401,7 @@ Expected: source check не выбрасывает исключение; все 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.API/Program.cs Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs Start-DevEnv.ps1
+git add Control.API/Program.cs Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs Start-DevEnv.ps1
 git commit -m "refactor: убрать применение миграций из API (TD-06)"
 ```
 
@@ -411,49 +411,49 @@ git commit -m "refactor: убрать применение миграций из
 
 **Files:**
 
-- Create: `Wintime.Control.Migrations/Dockerfile.prod`
-- Create: `Wintime.Control.Migrations/Dockerfile.dev`
+- Create: `Control.Migrations/Dockerfile.prod`
+- Create: `Control.Migrations/Dockerfile.dev`
 
 **Interfaces:**
 
 - Consumes: publish output `publish/migrations` и project references из Task 1.
-- Produces: image entrypoint `["dotnet", "Wintime.Control.Migrations.dll"]`, runtime user `app`; dev build не обращается к frontend.
+- Produces: image entrypoint `["dotnet", "Control.Migrations.dll"]`, runtime user `app`; dev build не обращается к frontend.
 
 - [ ] **Step 1: Добавить production Dockerfile**
 
-`Wintime.Control.Migrations/Dockerfile.prod`:
+`Control.Migrations/Dockerfile.prod`:
 
 ```dockerfile
 FROM mcr.microsoft.com/dotnet/runtime:9.0
 WORKDIR /app
 COPY --chown=app:app publish/migrations .
 USER app
-ENTRYPOINT ["dotnet", "Wintime.Control.Migrations.dll"]
+ENTRYPOINT ["dotnet", "Control.Migrations.dll"]
 ```
 
 - [ ] **Step 2: Добавить self-contained dev build без Node**
 
-`Wintime.Control.Migrations/Dockerfile.dev`:
+`Control.Migrations/Dockerfile.dev`:
 
 ```dockerfile
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 
-COPY ["Wintime.Control.Migrations/Wintime.Control.Migrations.csproj", "Wintime.Control.Migrations/"]
-COPY ["Wintime.Control.Core/Wintime.Control.Core.csproj", "Wintime.Control.Core/"]
-COPY ["Wintime.Control.Infrastructure/Wintime.Control.Infrastructure.csproj", "Wintime.Control.Infrastructure/"]
-COPY ["Wintime.Control.Shared/Wintime.Control.Shared.csproj", "Wintime.Control.Shared/"]
-RUN dotnet restore "Wintime.Control.Migrations/Wintime.Control.Migrations.csproj"
+COPY ["Control.Migrations/Control.Migrations.csproj", "Control.Migrations/"]
+COPY ["Control.Core/Control.Core.csproj", "Control.Core/"]
+COPY ["Control.Infrastructure/Control.Infrastructure.csproj", "Control.Infrastructure/"]
+COPY ["Control.Shared/Control.Shared.csproj", "Control.Shared/"]
+RUN dotnet restore "Control.Migrations/Control.Migrations.csproj"
 
 COPY . .
-WORKDIR "/src/Wintime.Control.Migrations"
-RUN dotnet publish "Wintime.Control.Migrations.csproj" -c Release -o /app/publish /p:UseAppHost=false
+WORKDIR "/src/Control.Migrations"
+RUN dotnet publish "Control.Migrations.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/runtime:9.0 AS runtime
 WORKDIR /app
 COPY --from=build --chown=app:app /app/publish .
 USER app
-ENTRYPOINT ["dotnet", "Wintime.Control.Migrations.dll"]
+ENTRYPOINT ["dotnet", "Control.Migrations.dll"]
 ```
 
 - [ ] **Step 3: Собрать и проверить оба образа**
@@ -461,18 +461,18 @@ ENTRYPOINT ["dotnet", "Wintime.Control.Migrations.dll"]
 Run:
 
 ```powershell
-dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
-docker build -f Wintime.Control.Migrations/Dockerfile.prod -t wintime/migrations:smoke-test .
-docker build -f Wintime.Control.Migrations/Dockerfile.dev -t wintime/migrations:dev .
-docker image inspect wintime/migrations:smoke-test --format '{{json .Config.Entrypoint}} user={{.Config.User}}'
+dotnet publish Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
+docker build -f Control.Migrations/Dockerfile.prod -t control/migrations:smoke-test .
+docker build -f Control.Migrations/Dockerfile.dev -t control/migrations:dev .
+docker image inspect control/migrations:smoke-test --format '{{json .Config.Entrypoint}} user={{.Config.User}}'
 ```
 
-Expected: publish и оба build завершаются `0`; в migrator build нет шагов Node/npm; inspect печатает `["dotnet","Wintime.Control.Migrations.dll"] user=app`.
+Expected: publish и оба build завершаются `0`; в migrator build нет шагов Node/npm; inspect печатает `["dotnet","Control.Migrations.dll"] user=app`.
 
 - [ ] **Step 4: Commit**
 
 ```powershell
-git add Wintime.Control.Migrations/Dockerfile.prod Wintime.Control.Migrations/Dockerfile.dev
+git add Control.Migrations/Dockerfile.prod Control.Migrations/Dockerfile.dev
 git commit -m "build: добавить Docker-образы migrator (TD-06)"
 ```
 
@@ -500,7 +500,7 @@ git commit -m "build: добавить Docker-образы migrator (TD-06)"
 
 ```yaml
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d WintimeControlDb"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ControlDb"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -512,16 +512,16 @@ git commit -m "build: добавить Docker-образы migrator (TD-06)"
   migrations:
     build:
       context: .
-      dockerfile: Wintime.Control.Migrations/Dockerfile.dev
+      dockerfile: Control.Migrations/Dockerfile.dev
     container_name: wtctrl-dev-migrations
     environment:
-      - ConnectionStrings__DefaultConnection=Host=postgres;Database=WintimeControlDb;Username=postgres;Password=password;
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=ControlDb;Username=postgres;Password=password;
     depends_on:
       postgres:
         condition: service_healthy
     restart: "no"
     networks:
-      - wintime-control-network
+      - control-network
 ```
 
 Заменить `api.depends_on`:
@@ -546,7 +546,7 @@ git commit -m "build: добавить Docker-образы migrator (TD-06)"
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
     restart: "no"
     mem_limit: 256m
     logging: *logging
@@ -571,13 +571,13 @@ git commit -m "build: добавить Docker-образы migrator (TD-06)"
 
 ```yaml
   migrations:
-    image: wintime/migrations:pilot
+    image: control/migrations:pilot
     container_name: wtctrl-pzp-migrations
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]
@@ -593,19 +593,19 @@ git commit -m "build: добавить Docker-образы migrator (TD-06)"
         condition: service_started
 ```
 
-- [ ] **Step 4: Обновить smoke Compose для WintimeControlDb**
+- [ ] **Step 4: Обновить smoke Compose для ControlDb**
 
 В `deploy/smoke-test/package/docker-compose.test.yml` добавить:
 
 ```yaml
   migrations:
-    image: wintime/migrations:smoke-test
+    image: control/migrations:smoke-test
     container_name: wtctrl-smoke-migrations
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]
@@ -621,19 +621,19 @@ git commit -m "build: добавить Docker-образы migrator (TD-06)"
         condition: service_started
 ```
 
-- [ ] **Step 5: Обновить smoke Compose для WintimeControl_Pzp**
+- [ ] **Step 5: Обновить smoke Compose для Control_Pzp**
 
 В `deploy/smoke-test/package/docker-compose.pzp.yml` добавить:
 
 ```yaml
   migrations:
-    image: wintime/migrations:smoke-test
+    image: control/migrations:smoke-test
     container_name: wtctrl-smoke-migrations
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControl_Pzp;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=Control_Pzp;Username=postgres;Password=${DB_PASSWORD};"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]
@@ -662,13 +662,13 @@ git commit -m "build: добавить Docker-образы migrator (TD-06)"
 
 ```yaml
   migrations:
-    image: wintime/migrations:smoke-test
+    image: control/migrations:smoke-test
     container_name: wtctrl-smoke-migrations
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControl_ReportTest;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=Control_ReportTest;Username=postgres;Password=${DB_PASSWORD};"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]
@@ -752,15 +752,15 @@ git commit -m "feat: запускать API только после успешн
 ```powershell
 function Build-And-Push([string]$Version) {
     Write-Host "==> Сборка фронта..."
-    Push-Location (Join-Path $ControlRoot "Wintime-Control-Frontend")
+    Push-Location (Join-Path $ControlRoot "Control-Frontend")
     try { npm ci; npm run build } finally { Pop-Location }
     Write-Host "==> Publish и образы API/migrations $Version..."
     Push-Location $ControlRoot
     try {
-        dotnet publish Wintime.Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
-        dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
-        docker build -f Wintime.Control.API\Dockerfile.prod -t "$Registry/api:$Version" -t "$Registry/api:latest" .
-        docker build -f Wintime.Control.Migrations\Dockerfile.prod -t "$Registry/migrations:$Version" -t "$Registry/migrations:latest" .
+        dotnet publish Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
+        dotnet publish Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
+        docker build -f Control.API\Dockerfile.prod -t "$Registry/api:$Version" -t "$Registry/api:latest" .
+        docker build -f Control.Migrations\Dockerfile.prod -t "$Registry/migrations:$Version" -t "$Registry/migrations:latest" .
     } finally { Pop-Location }
     Write-Host "==> Push в GHCR (нужен docker login ghcr.io)..."
     docker push "$Registry/api:$Version"
@@ -911,15 +911,15 @@ git commit -m "deploy: упорядочить обновление демо че
 ```powershell
 Write-Host "==> 3/6 Publish + образ migrations..."
 Push-Location $ControlRoot
-dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
-docker build -f Wintime.Control.Migrations\Dockerfile.prod -t wintime/migrations:pilot .
+dotnet publish Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
+docker build -f Control.Migrations\Dockerfile.prod -t control/migrations:pilot .
 Pop-Location
 ```
 
 Перенумеровать connector/base/save как `4/6`, `5/6`, `6/6`; в save добавить сразу после `api.tar`:
 
 ```powershell
-docker save wintime/migrations:pilot   -o (Join-Path $imgDir "migrations.tar")
+docker save control/migrations:pilot   -o (Join-Path $imgDir "migrations.tar")
 ```
 
 - [ ] **Step 2: Добавить publish/build/save в smoke build script**
@@ -929,15 +929,15 @@ docker save wintime/migrations:pilot   -o (Join-Path $imgDir "migrations.tar")
 ```powershell
 Write-Host "==> 3/7 Publish + образ migrations..."
 Push-Location $ControlRoot
-dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
-docker build -f Wintime.Control.Migrations\Dockerfile.prod -t wintime/migrations:smoke-test .
+dotnet publish Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
+docker build -f Control.Migrations\Dockerfile.prod -t control/migrations:smoke-test .
 Pop-Location
 ```
 
 Перенумеровать последующие шаги как `4/7` connector, `5/7` emulator, `6/7` base images, `7/7` save. В save добавить:
 
 ```powershell
-docker save wintime/migrations:smoke-test  -o (Join-Path $imgDir "migrations.tar")
+docker save control/migrations:smoke-test  -o (Join-Path $imgDir "migrations.tar")
 ```
 
 - [ ] **Step 3: Обновить PZP start script**
@@ -1021,8 +1021,8 @@ Run:
 [void][scriptblock]::Create((Get-Content deploy/smoke-test/build-and-save.ps1 -Raw))
 $pzpText = Get-Content deploy/pzp/build-and-save.ps1 -Raw
 $smokeText = Get-Content deploy/smoke-test/build-and-save.ps1 -Raw
-if (-not $pzpText.Contains("wintime/migrations:pilot") -or -not $pzpText.Contains('"migrations.tar"')) { throw "PZP migrations image/save missing" }
-if (-not $smokeText.Contains("wintime/migrations:smoke-test") -or -not $smokeText.Contains('"migrations.tar"')) { throw "Smoke migrations image/save missing" }
+if (-not $pzpText.Contains("control/migrations:pilot") -or -not $pzpText.Contains('"migrations.tar"')) { throw "PZP migrations image/save missing" }
+if (-not $smokeText.Contains("control/migrations:smoke-test") -or -not $smokeText.Contains('"migrations.tar"')) { throw "Smoke migrations image/save missing" }
 ```
 
 Expected: оба PowerShell syntax checks и обе content checks PASS. Полные build/save выполняются в Task 8, не здесь.
@@ -1064,7 +1064,7 @@ git commit -m "deploy: включить migrator в offline-пакеты (TD-06)
 
 ## Контекст
 
-`Wintime.Control.API` при старте синхронно вызывал `Database.Migrate()` вместе с прикладными
+`Control.API` при старте синхронно вызывал `Database.Migrate()` вместе с прикладными
 сидами. Изменение схемы было побочным эффектом запуска web-приложения, а при нескольких
 экземплярах API возникала бы гонка за DDL. Для текущих одиночных Compose-установок нужен
 явный порядок: PostgreSQL готов → миграции успешны → API запущен. При штатном обновлении
@@ -1073,7 +1073,7 @@ git commit -m "deploy: включить migrator в offline-пакеты (TD-06)
 
 ## Решение
 
-1. `Wintime.Control.Migrations` — console application .NET 9, ссылающееся на Infrastructure
+1. `Control.Migrations` — console application .NET 9, ссылающееся на Infrastructure
    и использующее существующий `ControlDbContext`. Тестируемый runner принимает `IConfiguration`,
    вызывает `Database.MigrateAsync()` и возвращает `0` при успехе/no-op, `1` при ошибке.
 2. Тот же runner используется локально, в integration test factory и в production/dev Docker-
@@ -1117,14 +1117,14 @@ git commit -m "deploy: включить migrator в offline-пакеты (TD-06)
 В командах заменить `dotnet ef database update` на:
 
 ```powershell
-dotnet run --project Wintime.Control.Migrations  # применить миграции перед запуском API
-dotnet run --project Wintime.Control.API        # API на https://localhost:7001 (схема не меняется)
+dotnet run --project Control.Migrations  # применить миграции перед запуском API
+dotnet run --project Control.API        # API на https://localhost:7001 (схема не меняется)
 ```
 
 Оставить обязательные два флага только у `dotnet ef migrations add`. Добавить отдельное правило рядом с командами:
 
 ```markdown
-Схему во всех средах применяет только `Wintime.Control.Migrations` (тот же runner локально,
+Схему во всех средах применяет только `Control.Migrations` (тот же runner локально,
 в integration-тестах и one-shot Docker-контейнере). API при старте не вызывает
 `Migrate`/`MigrateAsync`; его демо-/bootstrap-сиды остаются. В Compose API запускается только
 после `migrations: service_completed_successfully`; штатный update сначала останавливает API.
@@ -1137,7 +1137,7 @@ dotnet run --project Wintime.Control.API        # API на https://localhost:700
 
 ```powershell
 # Apply database migrations (required before starting API)
-dotnet run --project Wintime.Control.Migrations
+dotnet run --project Control.Migrations
 ```
 
 После команд добавить:
@@ -1191,10 +1191,10 @@ Expected: active docs не содержат `dotnet ef database update`; `VERSIO
 Run:
 
 ```powershell
-dotnet restore Wintime.Control.sln
-dotnet build Wintime.Control.sln --configuration Release --no-restore
-dotnet test Wintime.Control.Tests.Unit/Wintime.Control.Tests.Unit.csproj --configuration Release --no-build
-dotnet test Wintime.Control.Tests.Integration/Wintime.Control.Tests.Integration.csproj --configuration Release --no-build
+dotnet restore Control.sln
+dotnet build Control.sln --configuration Release --no-restore
+dotnet test Control.Tests.Unit/Control.Tests.Unit.csproj --configuration Release --no-build
+dotnet test Control.Tests.Integration/Control.Tests.Integration.csproj --configuration Release --no-build
 ```
 
 Expected: restore/build PASS; все существующие unit и integration tests, включая 4 новых runner tests, PASS. Любой FAIL блокирует завершение; не маскировать его фильтрами.
@@ -1204,18 +1204,18 @@ Expected: restore/build PASS; все существующие unit и integratio
 Run:
 
 ```powershell
-Push-Location Wintime-Control-Frontend
+Push-Location Control-Frontend
 try { npm ci; npm run build } finally { Pop-Location }
-dotnet publish Wintime.Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
-dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
+dotnet publish Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
+dotnet publish Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
 $version = (Get-Content VERSION -Raw).Trim()
-docker build -f Wintime.Control.API/Dockerfile.prod -t "wintime/api:$version" .
-docker build -f Wintime.Control.Migrations/Dockerfile.prod -t "wintime/migrations:$version" .
+docker build -f Control.API/Dockerfile.prod -t "control/api:$version" .
+docker build -f Control.Migrations/Dockerfile.prod -t "control/migrations:$version" .
 pwsh -File deploy/pzp/build-and-save.ps1
 pwsh -File deploy/smoke-test/build-and-save.ps1
 if (-not (Test-Path deploy/pzp/dist/images/migrations.tar)) { throw "PZP migrations.tar missing" }
 if (-not (Test-Path deploy/smoke-test/dist/images/migrations.tar)) { throw "Smoke migrations.tar missing" }
-docker image inspect "wintime/api:$version" "wintime/migrations:$version" --format '{{.RepoTags}}'
+docker image inspect "control/api:$version" "control/migrations:$version" --format '{{.RepoTags}}'
 ```
 
 Expected: оба production images собраны с тегом `1.38.0`; оба build-and-save завершились `0`; оба `migrations.tar` существуют. Generated tar не добавлять в git (каталоги ignored). Demo push не выполнять.
@@ -1249,19 +1249,19 @@ try {
     if (-not $healthy) { throw "API did not become healthy" }
 
     $sql = 'SELECT (SELECT count(*) FROM "Users" WHERE "UserName" = ''admin''), (SELECT count(*) FROM "Shifts");'
-    $seed = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d WintimeControlDb -Atc $sql | Out-String).Trim()
+    $seed = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d ControlDb -Atc $sql | Out-String).Trim()
     if ($seed -ne "1|1") { throw "Application seeds missing: $seed" }
 
     $historySql = 'SELECT count(*) FROM "__EFMigrationsHistory";'
-    $before = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d WintimeControlDb -Atc $historySql | Out-String).Trim()
+    $before = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d ControlDb -Atc $historySql | Out-String).Trim()
     docker compose --project-directory . -p $project -f $tempCompose stop api
     docker compose --project-directory . -p $project -f $tempCompose up -d --force-recreate migrations api
     if ($LASTEXITCODE -ne 0) { throw "Repeated migration/start failed" }
-    $after = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d WintimeControlDb -Atc $historySql | Out-String).Trim()
+    $after = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d ControlDb -Atc $historySql | Out-String).Trim()
     if ($after -ne $before) { throw "No-op changed history: $before -> $after" }
 
     docker compose --project-directory . -p $project -f $tempCompose stop api
-    $config.services.migrations.environment.ConnectionStrings__DefaultConnection = "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=wrong;"
+    $config.services.migrations.environment.ConnectionStrings__DefaultConnection = "Host=postgres;Database=ControlDb;Username=postgres;Password=wrong;"
     $config | ConvertTo-Json -Depth 100 | Set-Content $tempCompose
     docker compose --project-directory . -p $project -f $tempCompose up -d --force-recreate migrations api
     if ($LASTEXITCODE -eq 0) { throw "Broken migrator unexpectedly allowed startup" }
@@ -1312,10 +1312,10 @@ try {
     if (-not $healthy) { throw "Report PostgreSQL did not finish restore" }
 
     $historySql = 'SELECT count(*) FROM "__EFMigrationsHistory";'
-    $before = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d WintimeControl_ReportTest -Atc $historySql | Out-String).Trim()
+    $before = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d Control_ReportTest -Atc $historySql | Out-String).Trim()
     docker compose --project-directory . -p $project -f $tempCompose up -d --force-recreate migrations api
     if ($LASTEXITCODE -ne 0) { throw "Migrator/API failed after report restore" }
-    $after = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d WintimeControl_ReportTest -Atc $historySql | Out-String).Trim()
+    $after = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d Control_ReportTest -Atc $historySql | Out-String).Trim()
     if ([int]$after -lt [int]$before) { throw "Migration history was lost: $before -> $after" }
 
     $apiHealthy = $false
@@ -1330,7 +1330,7 @@ try {
     docker compose --project-directory . -p $project -f $tempCompose stop api
     docker compose --project-directory . -p $project -f $tempCompose up -d --force-recreate migrations api
     if ($LASTEXITCODE -ne 0) { throw "Second migrator/API failed on report DB" }
-    $repeat = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d WintimeControl_ReportTest -Atc $historySql | Out-String).Trim()
+    $repeat = (docker compose --project-directory . -p $project -f $tempCompose exec -T postgres psql -U postgres -d Control_ReportTest -Atc $historySql | Out-String).Trim()
     if ($repeat -ne $after) { throw "Report no-op changed history: $after -> $repeat" }
 }
 finally {
@@ -1368,12 +1368,12 @@ Expected: migrator не стартует до healthy PostgreSQL после во
   }
   trap cleanup EXIT
 
-  npm ci --prefix Wintime-Control-Frontend
-  npm run build --prefix Wintime-Control-Frontend
-  dotnet publish Wintime.Control.API -c Release -o ./publish/api /p:UseAppHost=false /p:SkipFrontendBuild=true
-  dotnet publish Wintime.Control.Migrations -c Release -o ./publish/migrations /p:UseAppHost=false
-  docker build -f Wintime.Control.API/Dockerfile.prod -t ghcr.io/a-v-kalabuhov/control/api:local .
-  docker build -f Wintime.Control.Migrations/Dockerfile.prod -t ghcr.io/a-v-kalabuhov/control/migrations:local .
+  npm ci --prefix Control-Frontend
+  npm run build --prefix Control-Frontend
+  dotnet publish Control.API -c Release -o ./publish/api /p:UseAppHost=false /p:SkipFrontendBuild=true
+  dotnet publish Control.Migrations -c Release -o ./publish/migrations /p:UseAppHost=false
+  docker build -f Control.API/Dockerfile.prod -t ghcr.io/a-v-kalabuhov/control/api:local .
+  docker build -f Control.Migrations/Dockerfile.prod -t ghcr.io/a-v-kalabuhov/control/migrations:local .
 
   cp deploy/demo/package/docker-compose.yml deploy/demo/package/mosquitto.conf deploy/demo/package/reset-db.sh "$work/"
   mkdir -p "$work/certs"
@@ -1399,7 +1399,7 @@ Expected: migrator не стартует до healthy PostgreSQL после во
   [ "$(docker inspect -f '{{.State.ExitCode}}' wtctrl-demo-migrations)" = "0" ]
   [ "$(docker inspect -f '{{.Config.Image}}' wtctrl-demo-migrations)" = "ghcr.io/a-v-kalabuhov/control/migrations:local" ]
   [ "$(docker inspect -f '{{.Config.Image}}' wtctrl-demo-api)" = "ghcr.io/a-v-kalabuhov/control/api:local" ]
-  seed=$(docker exec wtctrl-demo-postgres psql -U postgres -d WintimeControlDb -Atc \
+  seed=$(docker exec wtctrl-demo-postgres psql -U postgres -d ControlDb -Atc \
     "SELECT (SELECT count(*) FROM \"Users\" WHERE \"UserName\"='adjuster'), (SELECT count(*) FROM \"Shifts\");")
   [ "$seed" = "1|1" ]
   cd "$root"
@@ -1413,7 +1413,7 @@ Expected: в выводе есть `Сброс БД завершён.`; перв
 Run:
 
 ```powershell
-$apiSource = Get-Content Wintime.Control.API/Program.cs -Raw
+$apiSource = Get-Content Control.API/Program.cs -Raw
 if ($apiSource.Contains("Database.Migrate(") -or $apiSource.Contains("Database.MigrateAsync(")) { throw "API migration call returned" }
 $composeFiles = @(
   "docker-compose.dev.yml",

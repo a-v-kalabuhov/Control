@@ -5,14 +5,14 @@ services:
     image: postgres:16-alpine
     container_name: wtctrl-pzp-postgres
     environment:
-      POSTGRES_DB: WintimeControlDb
+      POSTGRES_DB: ControlDb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     command: postgres -c shared_buffers=128MB -c max_connections=20
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d WintimeControlDb"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ControlDb"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -31,20 +31,20 @@ services:
     networks: [wtctrl]
 
   migrations:
-    image: wintime/migrations:pilot
+    image: control/migrations:pilot
     container_name: wtctrl-pzp-migrations
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
       Installation__Id: "${INSTALLATION_ID:?INSTALLATION_ID обязателен — сгенерируйте один раз и храните в .env}"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]
 
   api:
-    image: wintime/api:pilot
+    image: control/api:pilot
     container_name: wtctrl-pzp-api
     depends_on:
       migrations:
@@ -59,7 +59,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${CERT_PASSWORD}
       DOTNET_gcServer: "0"
       Https__Redirect: "${HTTPS_REDIRECT}"
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
       MqttSettings__BrokerUrl: mosquitto
       Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD}
     ports:
@@ -72,7 +72,7 @@ services:
     networks: [wtctrl]
 
   connector:
-    image: wintime/connector:pilot
+    image: control/connector:pilot
     container_name: wtctrl-pzp-connector
     depends_on:
       mosquitto:

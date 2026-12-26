@@ -27,16 +27,16 @@
 
 | File | Change |
 |---|---|
-| `Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs` | Replace `injectionDuration`/`cyclePause` cases with `cycleStart`/`cycleEnd` (as `long`-parsed) in `TryValidateSensorValue` and `HasChangedBeyondThreshold`. |
-| `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` | Replace `injectionDuration`/`cyclePause` cases with `cycleStart`/`cycleEnd` in the numeric-storage `switch`. |
-| `Wintime.Control.Infrastructure/Cache/TemplateCache.cs` | Replace `injectionDuration`/`cyclePause` with `cycleStart`/`cycleEnd` in the threshold-zeroing rule. |
-| `Wintime.Control.Core/Interfaces/ICycleTracker.cs` | Add `LastCycleEndMs` field to the `CycleState` record. |
-| `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs` | Replace message-timestamp-based boundary computation with sensor-derived computation, guarded by staleness/inversion checks and a fallback path; replace `ReadIntSensor` with `ReadLongSensor`. |
-| `Wintime.Control.Core/Entities/ImmCycle.cs` | Update XML doc comments on `InjectionDurationMs`/`PauseDurationMs` to describe the new origin. |
-| `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` | Swap `injectionDuration`/`cyclePause` `InlineData` rows for `cycleStart`/`cycleEnd`; add an overflow-proving case. |
-| `Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs` | Rename/rewrite the two duration-sensor tests for `cycleStart`/`cycleEnd`. |
-| `Wintime.Control.Tests.Unit/Cache/TemplateCacheTests.cs` | Swap `injectionDuration`/`cyclePause` theory cases for `cycleStart`/`cycleEnd`. |
-| `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` | Replace `MakeCycleContextWithDurations` with `MakeCycleContextWithBoundaries`; rewrite/add tests for derived boundaries, fallback, stale latch, inverted latch, first-cycle-after-restart. |
+| `Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs` | Replace `injectionDuration`/`cyclePause` cases with `cycleStart`/`cycleEnd` (as `long`-parsed) in `TryValidateSensorValue` and `HasChangedBeyondThreshold`. |
+| `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` | Replace `injectionDuration`/`cyclePause` cases with `cycleStart`/`cycleEnd` in the numeric-storage `switch`. |
+| `Control.Infrastructure/Cache/TemplateCache.cs` | Replace `injectionDuration`/`cyclePause` with `cycleStart`/`cycleEnd` in the threshold-zeroing rule. |
+| `Control.Core/Interfaces/ICycleTracker.cs` | Add `LastCycleEndMs` field to the `CycleState` record. |
+| `Control.Infrastructure/Handlers/CycleProcessingHandler.cs` | Replace message-timestamp-based boundary computation with sensor-derived computation, guarded by staleness/inversion checks and a fallback path; replace `ReadIntSensor` with `ReadLongSensor`. |
+| `Control.Core/Entities/ImmCycle.cs` | Update XML doc comments on `InjectionDurationMs`/`PauseDurationMs` to describe the new origin. |
+| `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` | Swap `injectionDuration`/`cyclePause` `InlineData` rows for `cycleStart`/`cycleEnd`; add an overflow-proving case. |
+| `Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs` | Rename/rewrite the two duration-sensor tests for `cycleStart`/`cycleEnd`. |
+| `Control.Tests.Unit/Cache/TemplateCacheTests.cs` | Swap `injectionDuration`/`cyclePause` theory cases for `cycleStart`/`cycleEnd`. |
+| `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` | Replace `MakeCycleContextWithDurations` with `MakeCycleContextWithBoundaries`; rewrite/add tests for derived boundaries, fallback, stale latch, inverted latch, first-cycle-after-restart. |
 | `CLAUDE.md` | Rewrite the "Цикл литья и пауза" invariant paragraph's origin sentence. |
 | `docs/adr/0010-single-high-downtime-threshold.md` | Fix the forward-reference footnote (still names `injectionDuration`/`cyclePause`) to point at `cycleStart`/`cycleEnd`. |
 | `docs/adr/0011-cycle-boundaries-from-connector.md` | New ADR recording this decision, the revoked spec sections, the rejected alternative, and the accepted connector-clock dependency. |
@@ -47,8 +47,8 @@
 ### Task 1: `cycleStart`/`cycleEnd` type validation (replaces `injectionDuration`/`cyclePause`)
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:144-154, 274`
-- Test: `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs:26-58`
+- Modify: `Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:144-154, 274`
+- Test: `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs:26-58`
 
 **Interfaces:**
 - Consumes: `SensorTemplate.ParameterType` (string), `SensorTemplate.Threshold` (decimal) — existing.
@@ -111,7 +111,7 @@ public async Task ValidateAsync_InvalidSensorValue_SensorRemovedFromResult(strin
 
 - [ ] **Step 2: Run tests to verify the overflow case fails**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests"`
 Expected: FAIL — `cycleStart`/`cycleEnd` aren't recognized types yet (`typeValid` falls to `_ => false`), so the `1700000012345` row and the plain `cycleStart`/`cycleEnd` rows fail (`success` still `true` but sensor missing from result).
 
 - [ ] **Step 3: Implement — replace the old duration types with the new boundary types**
@@ -149,13 +149,13 @@ else if (sensor.ParameterType is "cycleStart" or "cycleEnd")
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests"`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs
+git add Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs
 git commit -m "feat(telemetry): validate cycleStart/cycleEnd as long instead of injectionDuration/cyclePause"
 ```
 
@@ -164,8 +164,8 @@ git commit -m "feat(telemetry): validate cycleStart/cycleEnd as long instead of 
 ### Task 2: `cycleStart`/`cycleEnd` numeric storage (replaces `injectionDuration`/`cyclePause`)
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs:49-57`
-- Test: `Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs:87-122`
+- Modify: `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs:49-57`
+- Test: `Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs:87-122`
 
 **Interfaces:**
 - Consumes: `Telemetry.ValueNumeric` is `decimal` — already wide enough for 13-digit ms values, no change needed to the parse target, only to which type strings route into this branch.
@@ -214,7 +214,7 @@ public async Task SaveAsync_CycleEndSensor_StoresValueNumeric()
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests"`
 Expected: FAIL — `cycleStart`/`cycleEnd` fall into the `default` branch and get stored as `ValueText`, so `ValueNumeric` is `null`.
 
 - [ ] **Step 3: Implement**
@@ -235,13 +235,13 @@ case "cycleEnd":
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests"`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs
+git add Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs
 git commit -m "feat(telemetry): store cycleStart/cycleEnd as numeric instead of injectionDuration/cyclePause"
 ```
 
@@ -250,8 +250,8 @@ git commit -m "feat(telemetry): store cycleStart/cycleEnd as numeric instead of 
 ### Task 3: Force `Threshold = 0` for `cycleStart`/`cycleEnd` in `TemplateCache`
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Cache/TemplateCache.cs:53-58`
-- Test: `Wintime.Control.Tests.Unit/Cache/TemplateCacheTests.cs:267-332`
+- Modify: `Control.Infrastructure/Cache/TemplateCache.cs:53-58`
+- Test: `Control.Tests.Unit/Cache/TemplateCacheTests.cs:267-332`
 
 **Interfaces:**
 - Consumes: `SensorTemplate(string Name, string ParameterName, string ParameterType, decimal Threshold, ...)` — unchanged.
@@ -314,7 +314,7 @@ public void Upsert_CycleBoundarySensorWithThreshold_ForcesThresholdToZero(string
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~TemplateCacheTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~TemplateCacheTests"`
 Expected: FAIL — `Upsert_CycleBoundarySensorWithThreshold_ForcesThresholdToZero` fails because `threshold` stays `50m` (the `if` condition doesn't match `"cycleStart"`/`"cycleEnd"` yet).
 
 - [ ] **Step 3: Implement**
@@ -332,13 +332,13 @@ if (type is "cycleStart" or "cycleEnd" && threshold != 0m)
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~TemplateCacheTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~TemplateCacheTests"`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Cache/TemplateCache.cs Wintime.Control.Tests.Unit/Cache/TemplateCacheTests.cs
+git add Control.Infrastructure/Cache/TemplateCache.cs Control.Tests.Unit/Cache/TemplateCacheTests.cs
 git commit -m "feat(templates): force threshold=0 for cycleStart/cycleEnd sensors"
 ```
 
@@ -347,7 +347,7 @@ git commit -m "feat(templates): force threshold=0 for cycleStart/cycleEnd sensor
 ### Task 4: `CycleState.LastCycleEndMs`
 
 **Files:**
-- Modify: `Wintime.Control.Core/Interfaces/ICycleTracker.cs`
+- Modify: `Control.Core/Interfaces/ICycleTracker.cs`
 
 **Interfaces:**
 - Produces: `CycleState(DateTime? CycleStartTime, int? LastCounterValue, string? LastMode, long? LastCycleEndMs = null)` — the 4th parameter defaults to `null` so every existing positional call site (`new CycleState(x, y, z)`) in production and test code keeps compiling unchanged.
@@ -357,7 +357,7 @@ No new test file — this is a data-shape change consumed and exercised entirely
 - [ ] **Step 1: Implement**
 
 ```csharp
-namespace Wintime.Control.Core.Interfaces;
+namespace Control.Core.Interfaces;
 
 public record CycleState(DateTime? CycleStartTime, int? LastCounterValue, string? LastMode, long? LastCycleEndMs = null);
 
@@ -373,13 +373,13 @@ public interface ICycleTracker
 
 - [ ] **Step 2: Build to verify no call sites broke**
 
-Run: `dotnet build Wintime.Control.sln`
+Run: `dotnet build Control.sln`
 Expected: Build succeeds — all existing 3-argument `new CycleState(...)` call sites in `CycleProcessingHandler.cs` and `CycleProcessingHandlerTests.cs` still compile because of the default parameter value.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Wintime.Control.Core/Interfaces/ICycleTracker.cs
+git add Control.Core/Interfaces/ICycleTracker.cs
 git commit -m "feat(cycles): add LastCycleEndMs to CycleState for pause-boundary tracking"
 ```
 
@@ -388,8 +388,8 @@ git commit -m "feat(cycles): add LastCycleEndMs to CycleState for pause-boundary
 ### Task 5: Derive `ImmCycle` boundaries from `cycleStart`/`cycleEnd`
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs`
-- Test: `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
+- Modify: `Control.Infrastructure/Handlers/CycleProcessingHandler.cs`
+- Test: `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
 
 **Interfaces:**
 - Consumes: `CycleState.LastCycleEndMs` (Task 4), `SensorTemplate.ParameterType == "cycleStart"/"cycleEnd"` (Task 1-3).
@@ -448,7 +448,7 @@ public async SystemTask Two_consecutive_cycles_derive_boundaries_from_latched_se
     db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
     await db.SaveChangesAsync();
 
-    var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+    var tracker = new Control.Infrastructure.Services.CycleTracker();
     var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
     const long t0 = 1_700_000_000_000L; // cycleStart(1)
@@ -494,7 +494,7 @@ public async SystemTask Stale_cycle_end_latch_falls_back_to_message_timestamps()
     db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
     await db.SaveChangesAsync();
 
-    var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+    var tracker = new Control.Infrastructure.Services.CycleTracker();
     var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
     const long t0 = 1_700_000_000_000L;
@@ -523,7 +523,7 @@ public async SystemTask Inverted_cycle_boundaries_fall_back_to_message_timestamp
     db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
     await db.SaveChangesAsync();
 
-    var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+    var tracker = new Control.Infrastructure.Services.CycleTracker();
     var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
     const long t0 = 1_700_000_000_000L;
@@ -554,7 +554,7 @@ stays valid as-is (no code change needed in this test — it already only wires 
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
 Expected: FAIL — `Two_consecutive_cycles_derive_boundaries_from_latched_sensors` fails because `cycleStart`/`cycleEnd` sensors aren't read at all yet (boundaries still come from message timestamps); the two fallback tests currently "pass" only by accident since fallback is the only path — they'll be exercised meaningfully once Step 3 lands, so confirm at minimum the two-cycle test fails now.
 
 - [ ] **Step 3: Implement**
@@ -704,18 +704,18 @@ Note: `state` used inside the early-return branches (`state?.LastCycleEndMs` and
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
 Expected: PASS — all tests including `SemiAuto_counter_then_idle_counts_output_exactly_once` and `Fractional_cycle_duration_rounds_to_nearest_second` (which don't configure `cycleStart`/`cycleEnd` sensors and must keep exercising the fallback path unchanged).
 
 - [ ] **Step 5: Run the full unit test suite**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Unit`
 Expected: PASS — no regressions elsewhere (e.g. `TaskOutputHandler`, other cycle-handler tests that construct `CycleState` positionally).
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
+git add Control.Infrastructure/Handlers/CycleProcessingHandler.cs Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
 git commit -m "feat(cycles): derive ImmCycle boundaries from cycleStart/cycleEnd sensors with stale-latch fallback"
 ```
 
@@ -724,7 +724,7 @@ git commit -m "feat(cycles): derive ImmCycle boundaries from cycleStart/cycleEnd
 ### Task 6: Documentation — `ImmCycle` doc comments, CLAUDE.md, ADR-0010 footnote, new ADR-0011, pilot-deploy note
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/ImmCycle.cs`
+- Modify: `Control.Core/Entities/ImmCycle.cs`
 - Modify: `CLAUDE.md`
 - Modify: `docs/adr/0010-single-high-downtime-threshold.md`
 - Create: `docs/adr/0011-cycle-boundaries-from-connector.md`
@@ -871,7 +871,7 @@ In `docs/superpowers/specs/2026-07-20-pzp-pilot-deploy-methodology-design.md`, u
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/Entities/ImmCycle.cs CLAUDE.md docs/adr/0010-single-high-downtime-threshold.md docs/adr/0011-cycle-boundaries-from-connector.md docs/superpowers/specs/2026-07-20-pzp-pilot-deploy-methodology-design.md
+git add Control.Core/Entities/ImmCycle.cs CLAUDE.md docs/adr/0010-single-high-downtime-threshold.md docs/adr/0011-cycle-boundaries-from-connector.md docs/superpowers/specs/2026-07-20-pzp-pilot-deploy-methodology-design.md
 git commit -m "docs: ADR-0011 for connector-measured cycle boundaries, update CLAUDE.md invariant and ADR-0010 footnote"
 ```
 
@@ -879,9 +879,9 @@ git commit -m "docs: ADR-0011 for connector-measured cycle boundaries, update CL
 
 ## Final Verification
 
-- [ ] Run the full solution build: `dotnet build Wintime.Control.sln`
-- [ ] Run the full unit test suite: `dotnet test Wintime.Control.Tests.Unit`
-- [ ] Run the integration test suite if present: `dotnet test` (whole solution) — confirm no project outside `Wintime.Control.Tests.Unit` references `injectionDuration`/`cyclePause`/`ReadIntSensor`/the old 3-field `CycleState` construction pattern in a way that would break.
+- [ ] Run the full solution build: `dotnet build Control.sln`
+- [ ] Run the full unit test suite: `dotnet test Control.Tests.Unit`
+- [ ] Run the integration test suite if present: `dotnet test` (whole solution) — confirm no project outside `Control.Tests.Unit` references `injectionDuration`/`cyclePause`/`ReadIntSensor`/the old 3-field `CycleState` construction pattern in a way that would break.
 - [ ] Grep the solution for any remaining `injectionDuration`/`cyclePause` string literals (`grep -rn "injectionDuration\|cyclePause" --include=*.cs`) — should return nothing outside historical spec/ADR prose.
 
 Connector-side implementation (`Sources/Connectors/Wintime.Connector.UsrModbus`) is a separate, out-of-scope follow-up — this plan only prepares Control to consume the new contract and to keep working via the fallback path until the connector ships it.

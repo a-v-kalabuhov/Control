@@ -22,10 +22,10 @@
 - Legacy-данных нет: никаких fallback и nullable ради совместимости.
 - Тесты: xUnit (.NET), Vitest (фронт). Интеграционные тесты требуют Docker (Testcontainers).
 - Команды:
-  - unit: `dotnet test Wintime.Control.Tests.Unit`
-  - integration: `dotnet test Wintime.Control.Tests.Integration`
+  - unit: `dotnet test Control.Tests.Unit`
+  - integration: `dotnet test Control.Tests.Integration`
   - фильтр: `dotnet test <проект> --filter "FullyQualifiedName~<Имя>"`
-  - фронт: `cd Wintime-Control-Frontend && npx vitest run <путь>`
+  - фронт: `cd Control-Frontend && npx vitest run <путь>`
 - Коммиты заканчиваются строкой `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Стиль кода — как в окружающих файлах (комментарии на русском, плотность комментариев как рядом).
 
@@ -34,11 +34,11 @@
 ### Task 1: Политики артикула и выбора изделия (Core)
 
 **Files:**
-- Create: `Wintime.Control.Core/Entities/Product.cs`
-- Create: `Wintime.Control.Core/Policies/ProductArticle.cs`
-- Create: `Wintime.Control.Core/Policies/ProductSelection.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ProductArticleTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ProductSelectionTests.cs`
+- Create: `Control.Core/Entities/Product.cs`
+- Create: `Control.Core/Policies/ProductArticle.cs`
+- Create: `Control.Core/Policies/ProductSelection.cs`
+- Test: `Control.Tests.Unit/Policies/ProductArticleTests.cs`
+- Test: `Control.Tests.Unit/Policies/ProductSelectionTests.cs`
 
 **Interfaces:**
 - Produces:
@@ -51,7 +51,7 @@
 - [ ] **Step 1: Написать сущность `Product`**
 
 ```csharp
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 /// <summary>
 /// Изделие — товарная позиция внутри типа изделия (PZP-19, ADR-0020), например цвет.
@@ -72,10 +72,10 @@ public class Product : BaseEntity
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class ProductArticleTests
 {
@@ -106,13 +106,13 @@ public class ProductArticleTests
 
 - [ ] **Step 3: Запустить — FAIL (нет `ProductArticle`)**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ProductArticleTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ProductArticleTests"`
 Expected: ошибка компиляции `ProductArticle` не найден.
 
 - [ ] **Step 4: Реализовать `ProductArticle`**
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Нормализация и склейка артикулов (PZP-19). Полный артикул изделия =
@@ -137,12 +137,12 @@ public static class ProductArticle
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Exceptions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Entities;
+using Control.Core.Exceptions;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class ProductSelectionTests
 {
@@ -197,10 +197,10 @@ public class ProductSelectionTests
 - [ ] **Step 6: Реализовать `ProductSelection`**
 
 ```csharp
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Exceptions;
+using Control.Core.Entities;
+using Control.Core.Exceptions;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Можно ли выбрать изделие в новом заказе/задании (PZP-19): изделие и его тип активны;
@@ -230,13 +230,13 @@ public static class ProductSelection
 
 - [ ] **Step 7: Запустить unit-тесты — PASS**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ProductArticleTests|FullyQualifiedName~ProductSelectionTests"`
-Expected: все PASS. Затем весь `dotnet test Wintime.Control.Tests.Unit` — зелёный.
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ProductArticleTests|FullyQualifiedName~ProductSelectionTests"`
+Expected: все PASS. Затем весь `dotnet test Control.Tests.Unit` — зелёный.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime.Control.Core/Entities/Product.cs Wintime.Control.Core/Policies/ProductArticle.cs Wintime.Control.Core/Policies/ProductSelection.cs Wintime.Control.Tests.Unit/Policies/ProductArticleTests.cs Wintime.Control.Tests.Unit/Policies/ProductSelectionTests.cs
+git add Control.Core/Entities/Product.cs Control.Core/Policies/ProductArticle.cs Control.Core/Policies/ProductSelection.cs Control.Tests.Unit/Policies/ProductArticleTests.cs Control.Tests.Unit/Policies/ProductSelectionTests.cs
 git commit -m "feat(core): Product entity and article/selection policies (PZP-19)"
 ```
 
@@ -247,23 +247,23 @@ git commit -m "feat(core): Product entity and article/selection policies (PZP-19
 Самая большая задача: после неё весь бэкенд компилируется и **все** существующие тесты зелёные на новой схеме.
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/ProductType.cs` (+ `Products`)
-- Modify: `Wintime.Control.Core/Entities/Order.cs` (`ProductTypeId`/`ProductType` → `ProductId`/`Product`)
-- Modify: `Wintime.Control.Core/Entities/ShiftTask.cs` (+ `ProductId`, `Product`, `SetProduct`)
-- Modify: `Wintime.Control.Core/Policies/OrderTaskBinding.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
-- Create: миграция `Wintime.Control.Infrastructure/Migrations/<timestamp>_AddProducts.cs` (+ Designer, snapshot)
-- Modify: `Wintime.Control.Core/DTOs/Order/OrderDto.cs`, `CreateOrderRequestDto.cs`, `UpdateOrderRequestDto.cs`, `OrderTaskSummaryDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Tasks/CreateTaskRequestDto.cs`
-- Modify: `Wintime.Control.API/Controllers/OrdersController.cs`
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs` (только `CreateTask`, `SetOrder`, `ResolveOrderForBindingAsync`)
-- Modify: `Wintime.Control.API/Controllers/UnplannedRunController.cs:167`
-- Modify: `Wintime.Control.API/Controllers/ProductTypesController.cs` (только `Create`: изделие по умолчанию + нормализация)
-- Modify: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`
+- Modify: `Control.Core/Entities/ProductType.cs` (+ `Products`)
+- Modify: `Control.Core/Entities/Order.cs` (`ProductTypeId`/`ProductType` → `ProductId`/`Product`)
+- Modify: `Control.Core/Entities/ShiftTask.cs` (+ `ProductId`, `Product`, `SetProduct`)
+- Modify: `Control.Core/Policies/OrderTaskBinding.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs`
+- Create: миграция `Control.Infrastructure/Migrations/<timestamp>_AddProducts.cs` (+ Designer, snapshot)
+- Modify: `Control.Core/DTOs/Order/OrderDto.cs`, `CreateOrderRequestDto.cs`, `UpdateOrderRequestDto.cs`, `OrderTaskSummaryDto.cs`
+- Modify: `Control.Core/DTOs/Tasks/CreateTaskRequestDto.cs`
+- Modify: `Control.API/Controllers/OrdersController.cs`
+- Modify: `Control.API/Controllers/TasksController.cs` (только `CreateTask`, `SetOrder`, `ResolveOrderForBindingAsync`)
+- Modify: `Control.API/Controllers/UnplannedRunController.cs:167`
+- Modify: `Control.API/Controllers/ProductTypesController.cs` (только `Create`: изделие по умолчанию + нормализация)
+- Modify: `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`
 - Modify: все интеграционные тесты, создающие `ShiftTask`/`Order`/`CreateTaskRequestDto`/`CreateOrderRequestDto` (≈21 файл, см. Step 9)
-- Modify: `Wintime.Control.Tests.Unit/Policies/OrderTaskBindingTests.cs`
-- Create: `Wintime.Control.Tests.Unit/Entities/ShiftTaskSetProductTests.cs` (если папки `Entities` нет — положить рядом с существующими тестами `ShiftTask`, найти `grep -rl "class .*ShiftTask.*Tests" Wintime.Control.Tests.Unit`)
-- Create: `Wintime.Control.Tests.Integration/Migrations/AddProductsMigrationTests.cs`
+- Modify: `Control.Tests.Unit/Policies/OrderTaskBindingTests.cs`
+- Create: `Control.Tests.Unit/Entities/ShiftTaskSetProductTests.cs` (если папки `Entities` нет — положить рядом с существующими тестами `ShiftTask`, найти `grep -rl "class .*ShiftTask.*Tests" Control.Tests.Unit`)
+- Create: `Control.Tests.Integration/Migrations/AddProductsMigrationTests.cs`
 
 **Interfaces:**
 - Consumes: Task 1 — `Product`, `ProductArticle`.
@@ -282,7 +282,7 @@ git commit -m "feat(core): Product entity and article/selection policies (PZP-19
 
 - [ ] **Step 1: Unit-тесты `OrderTaskBinding` и `SetProduct` (падающие)**
 
-Переписать `Wintime.Control.Tests.Unit/Policies/OrderTaskBindingTests.cs`:
+Переписать `Control.Tests.Unit/Policies/OrderTaskBindingTests.cs`:
 
 ```csharp
 private static Order ActiveOrder(Guid productId) =>
@@ -309,12 +309,12 @@ public void EnsureCanBind_ProductMismatch_Throws()
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Exceptions;
+using Control.Core.Entities;
+using Control.Core.Exceptions;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Unit.Entities;
+namespace Control.Tests.Unit.Entities;
 
 public class ShiftTaskSetProductTests
 {
@@ -352,7 +352,7 @@ public class ShiftTaskSetProductTests
 }
 ```
 
-Run: `dotnet test Wintime.Control.Tests.Unit` → Expected: ошибки компиляции (нет `Order.ProductId`, `ShiftTask.SetProduct`).
+Run: `dotnet test Control.Tests.Unit` → Expected: ошибки компиляции (нет `Order.ProductId`, `ShiftTask.SetProduct`).
 
 - [ ] **Step 2: Изменить сущности**
 
@@ -444,7 +444,7 @@ public static class OrderTaskBinding
 
 - [ ] **Step 4: Сгенерировать миграцию и переписать `Up`**
 
-Run: `dotnet ef migrations add AddProducts --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet ef migrations add AddProducts --project Control.Infrastructure --startup-project Control.API`
 
 Сгенерированный `Up` добавит NOT NULL-колонки с `defaultValue: Guid.Empty` — с данными это упадёт на FK. Заменить **тело `Up` целиком** на (порядок важен; имена индексов/FK сверить с тем, что сгенерировал EF, и оставить сгенерированные):
 
@@ -522,7 +522,7 @@ FROM ""Products"" p WHERE p.""ProductTypeId"" = o.""ProductTypeId"" AND p.""Arti
 
 `Down` — оставить сгенерированный EF (обратная миграция данных не нужна: legacy-данных нет), но проверить, что он компилируется.
 
-Проверка: `dotnet ef migrations has-pending-model-changes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API` → «No changes have been made to the model since the last migration.» Если не так — расхождение конфигурации и `Up`: исправить `Up`, не перегенерируя снапшот вручную.
+Проверка: `dotnet ef migrations has-pending-model-changes --project Control.Infrastructure --startup-project Control.API` → «No changes have been made to the model since the last migration.» Если не так — расхождение конфигурации и `Up`: исправить `Up`, не перегенерируя снапшот вручную.
 
 - [ ] **Step 5: `ProductTypesController.Create` — изделие по умолчанию**
 
@@ -537,7 +537,7 @@ FROM ""Products"" p WHERE p.""ProductTypeId"" = o.""ProductTypeId"" AND p.""Arti
             IsActive = true
         });
 ```
-(Полная проверка уникальности против полных артикулов и CRUD изделий — Task 3.) Добавить `using Wintime.Control.Core.Policies;`.
+(Полная проверка уникальности против полных артикулов и CRUD изделий — Task 3.) Добавить `using Control.Core.Policies;`.
 
 - [ ] **Step 6: `OrdersController` на `ProductId`**
 
@@ -606,7 +606,7 @@ FROM ""Products"" p WHERE p.""ProductTypeId"" = o.""ProductTypeId"" AND p.""Arti
 `SetOrder`: `.Include(t => t.Mold)` убрать, `ResolveOrderForBindingAsync(request.OrderId, task.ProductId)`.
 `UnplannedRunController.Assign`: удалить проверку `if (task.Mold.ProductTypeId == null) ...` (строки ~167-168) — у задания изделие есть всегда.
 
-Run: `dotnet build` → Expected: 0 ошибок. Затем `dotnet test Wintime.Control.Tests.Unit` → PASS.
+Run: `dotnet build` → Expected: 0 ошибок. Затем `dotnet test Control.Tests.Unit` → PASS.
 
 - [ ] **Step 8: `IntegrationTestFactory` — тестовое изделие**
 
@@ -649,7 +649,7 @@ Run: `dotnet build` → Expected: 0 ошибок. Затем `dotnet test Wintim
 
 Найти все места:
 ```bash
-grep -rln "new ShiftTask\|Entities.ShiftTask\|CreateTaskRequestDto\|CreateOrderRequestDto\|UpdateOrderRequestDto\|ProductTypeId\|productTypeArticle\|ProductTypeArticle" Wintime.Control.Tests.Integration
+grep -rln "new ShiftTask\|Entities.ShiftTask\|CreateTaskRequestDto\|CreateOrderRequestDto\|UpdateOrderRequestDto\|ProductTypeId\|productTypeArticle\|ProductTypeArticle" Control.Tests.Integration
 ```
 Правила правки:
 - Каждое `new ShiftTask { ... }` в тестах получает `ProductId = <изделие типа ПФ задания>`. Для `TestMoldId` — `_factory.TestProductId`. Если тест создаёт свою ПФ со своим типом — создать тип через `_factory.CreateProductTypeAsync()` и использовать оба id.
@@ -660,7 +660,7 @@ grep -rln "new ShiftTask\|Entities.ShiftTask\|CreateTaskRequestDto\|CreateOrderR
 - `OrdersCrudTests` строка ~108 (`body.ProductTypeId = Guid.NewGuid()` → 400) → `body.ProductId = Guid.NewGuid()` → 400.
 - `ProductTypesControllerTests` и `ProductTypeEntityTests`: где тип создаётся напрямую через `db.ProductTypes.Add` и затем используется в заказе/задании — добавить изделие; артикулы в ассертах — с учётом нормализации к заглавным (`$"ART-{Guid.NewGuid():N}"` даёт строчные hex — ассерт сравнивать с `.ToUpperInvariant()`).
 
-Run: `dotnet test Wintime.Control.Tests.Integration` → Expected: всё PASS. Не переходить дальше, пока не зелёно.
+Run: `dotnet test Control.Tests.Integration` → Expected: всё PASS. Не переходить дальше, пока не зелёно.
 
 - [ ] **Step 10: Тест миграции `AddProductsMigrationTests` (падает до правильного `Up`, проходит после)**
 
@@ -673,10 +673,10 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Testcontainers.PostgreSql;
-using Wintime.Control.Infrastructure.Data;
+using Control.Infrastructure.Data;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Migrations;
+namespace Control.Tests.Integration.Migrations;
 
 /// <summary>
 /// Перенос данных миграции AddProducts на непустой БД: обычные тесты гоняют миграции на пустой.
@@ -758,14 +758,14 @@ VALUES (gen_random_uuid(),0,0,now(),0,'{ImmId}','{MoldId}',100,current_date,0,0,
 ```
 Enum-колонки (`Status`, `WorkMode`) хранятся числами (`HasConversion` в `ControlDbContext` нет): `0` = `Planned`/`Auto`/`Active`.
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~AddProductsMigrationTests"` → PASS.
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~AddProductsMigrationTests"` → PASS.
 
 - [ ] **Step 11: Полный прогон и commit**
 
-Run: `dotnet build && dotnet test Wintime.Control.Tests.Unit && dotnet test Wintime.Control.Tests.Integration` → всё PASS.
+Run: `dotnet build && dotnet test Control.Tests.Unit && dotnet test Control.Tests.Integration` → всё PASS.
 
 ```bash
-git add -A Wintime.Control.Core Wintime.Control.Infrastructure Wintime.Control.API Wintime.Control.Tests.Unit Wintime.Control.Tests.Integration
+git add -A Control.Core Control.Infrastructure Control.API Control.Tests.Unit Control.Tests.Integration
 git commit -m "feat(products): Products table, Order/ShiftTask.ProductId, migration AddProducts (PZP-19)"
 ```
 
@@ -774,11 +774,11 @@ git commit -m "feat(products): Products table, Order/ShiftTask.ProductId, migrat
 ### Task 3: API справочника — изделия и уникальность артикулов
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/ProductTypesController.cs`
-- Create: `Wintime.Control.Core/DTOs/ProductType/ProductDto.cs`, `CreateProductRequestDto.cs`, `UpdateProductRequestDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/ProductType/ProductTypeDto.cs` (+ `Products`)
-- Test: `Wintime.Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs` (дополнить)
-- Test: `Wintime.Control.Tests.Integration/ProductTypes/ProductsApiTests.cs` (новый)
+- Modify: `Control.API/Controllers/ProductTypesController.cs`
+- Create: `Control.Core/DTOs/ProductType/ProductDto.cs`, `CreateProductRequestDto.cs`, `UpdateProductRequestDto.cs`
+- Modify: `Control.Core/DTOs/ProductType/ProductTypeDto.cs` (+ `Products`)
+- Test: `Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs` (дополнить)
+- Test: `Control.Tests.Integration/ProductTypes/ProductsApiTests.cs` (новый)
 
 **Interfaces:**
 - Consumes: Task 1 (`ProductArticle`), Task 2 (`DbSet<Product>`, `ProductType.Products`, `Order.ProductId`, `ShiftTask.ProductId`).
@@ -795,7 +795,7 @@ git commit -m "feat(products): Products table, Order/ShiftTask.ProductId, migrat
 - [ ] **Step 1: DTO**
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.ProductType;
+namespace Control.Core.DTOs.ProductType;
 
 public class ProductDto
 {
@@ -857,7 +857,7 @@ public class UpdateProductRequestDto
 19. `Search_FindsByFullArticleOfProduct` — `GET /api/producttypes?search={a}.BLK` (после добавления BLK) → содержит тип.
 20. `Adjuster_CannotAddProduct` — клиент `test_adjuster` / `Adjuster123!` → 403.
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ProductsApiTests"` → FAIL (404/нет эндпоинтов).
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ProductsApiTests"` → FAIL (404/нет эндпоинтов).
 
 - [ ] **Step 3: Реализовать контроллер**
 
@@ -941,12 +941,12 @@ Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName
 
 - [ ] **Step 4: PASS**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ProductTypes"` → PASS. Затем полный `dotnet test Wintime.Control.Tests.Integration` → PASS.
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ProductTypes"` → PASS. Затем полный `dotnet test Control.Tests.Integration` → PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.API/Controllers/ProductTypesController.cs Wintime.Control.Core/DTOs/ProductType Wintime.Control.Tests.Integration/ProductTypes
+git add Control.API/Controllers/ProductTypesController.cs Control.Core/DTOs/ProductType Control.Tests.Integration/ProductTypes
 git commit -m "feat(products): products CRUD in product type catalog, article uniqueness (PZP-19)"
 ```
 
@@ -955,11 +955,11 @@ git commit -m "feat(products): products CRUD in product type catalog, article un
 ### Task 4: Правила изделия в заданиях + показ изделия в DTO
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs` (`CreateTask`, `UpdateTask`, все `Include(t => t.Mold)` для чтения, поиск `:138` и `GetList`)
-- Modify: `Wintime.Control.Core/DTOs/Tasks/UpdateTaskRequestDto.cs`, `TaskDto.cs`, `TaskMappingExtensions.cs`
-- Modify: `Wintime.Control.API/Controllers/UnplannedRunController.cs` (метки `:71`, `:145`; `Include` изделия)
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs` (`CurrentProductArticle`), `Wintime.Control.Core/DTOs/Imm/ImmDto.cs`
-- Test: `Wintime.Control.Tests.Integration/Tasks/TaskProductGuardTests.cs` (переименовать `TaskProductTypeGuardTests.cs` через `git mv` и дополнить)
+- Modify: `Control.API/Controllers/TasksController.cs` (`CreateTask`, `UpdateTask`, все `Include(t => t.Mold)` для чтения, поиск `:138` и `GetList`)
+- Modify: `Control.Core/DTOs/Tasks/UpdateTaskRequestDto.cs`, `TaskDto.cs`, `TaskMappingExtensions.cs`
+- Modify: `Control.API/Controllers/UnplannedRunController.cs` (метки `:71`, `:145`; `Include` изделия)
+- Modify: `Control.API/Controllers/ImmController.cs` (`CurrentProductArticle`), `Control.Core/DTOs/Imm/ImmDto.cs`
+- Test: `Control.Tests.Integration/Tasks/TaskProductGuardTests.cs` (переименовать `TaskProductTypeGuardTests.cs` через `git mv` и дополнить)
 
 **Interfaces:**
 - Consumes: Task 1 `ProductSelection`; Task 2 `ShiftTask.SetProduct`, `CreateTaskRequestDto.ProductId`.
@@ -971,7 +971,7 @@ git commit -m "feat(products): products CRUD in product type catalog, article un
 
 - [ ] **Step 1: Падающие тесты `TaskProductGuardTests`**
 
-`git mv Wintime.Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs Wintime.Control.Tests.Integration/Tasks/TaskProductGuardTests.cs`, класс переименовать. Добавить тесты (тело запроса — как у существующих тестов файла, с `ProductId`):
+`git mv Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs Control.Tests.Integration/Tasks/TaskProductGuardTests.cs`, класс переименовать. Добавить тесты (тело запроса — как у существующих тестов файла, с `ProductId`):
 1. `Create_WithoutProduct_BadRequest` — `ProductId = null` → 400.
 2. `Create_ProductOfOtherType_BadRequest` — `_factory.CreateProductTypeAsync()` → его `ProductId` с `TestMoldId` → 400, текст «Изделие не относится к типу изделия пресс-формы».
 3. `Create_ArchivedProduct_BadRequest` — добавить в тестовый тип второе изделие через API (`POST /api/producttypes/{TestProductTypeId}/products`), архивировать его (`PUT … {isActive:false}`), создать задание с ним → 400 «Изделие в архиве».
@@ -983,7 +983,7 @@ git commit -m "feat(products): products CRUD in product type catalog, article un
 9. `Update_SameProduct_InIssued_Ok` — PUT с тем же `productId` в «Выдано» → 204 (форма шлёт поле всегда).
 10. `Search_ByProductFullArticle` — `GET /api/tasks?search=TYPE-TEST.0` возвращает созданное задание.
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TaskProductGuardTests"` → FAIL.
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TaskProductGuardTests"` → FAIL.
 
 - [ ] **Step 2: Реализация**
 
@@ -1055,12 +1055,12 @@ Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName
 
 - [ ] **Step 3: PASS + полный прогон**
 
-Run: `dotnet test Wintime.Control.Tests.Integration` → PASS; `dotnet test Wintime.Control.Tests.Unit` → PASS.
+Run: `dotnet test Control.Tests.Integration` → PASS; `dotnet test Control.Tests.Unit` → PASS.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add -A Wintime.Control.API Wintime.Control.Core Wintime.Control.Tests.Integration
+git add -A Control.API Control.Core Control.Tests.Integration
 git commit -m "feat(tasks): product selection rules and product in task DTOs (PZP-19)"
 ```
 
@@ -1069,12 +1069,12 @@ git commit -m "feat(tasks): product selection rules and product in task DTOs (PZ
 ### Task 5: Фронт — API и справочник «Типы изделий»
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/api/productTypes.js`
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue`
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue:81`
-- Create: `Wintime-Control-Frontend/src/utils/productLabel.js`
-- Test: `Wintime-Control-Frontend/src/views/dictionary/__tests__/ProductTypeDictionary.spec.js` (создать)
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/productLabel.spec.js`
+- Modify: `Control-Frontend/src/api/productTypes.js`
+- Modify: `Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue`
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue:81`
+- Create: `Control-Frontend/src/utils/productLabel.js`
+- Test: `Control-Frontend/src/views/dictionary/__tests__/ProductTypeDictionary.spec.js` (создать)
+- Test: `Control-Frontend/src/utils/__tests__/productLabel.spec.js`
 
 **Interfaces:**
 - Consumes: HTTP из Task 3.
@@ -1120,7 +1120,7 @@ export function activeProducts(productType) {
 5. Кнопка «Удалить» есть только у изделия с `isUsed: false`.
 6. Ошибка сервера (`addProduct` reject с `response.data = 'Полный артикул … уже есть …'`) показывается через `ElMessage.error` текстом сервера.
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/views/dictionary/__tests__/ProductTypeDictionary.spec.js` → FAIL.
+Run: `cd Control-Frontend && npx vitest run src/views/dictionary/__tests__/ProductTypeDictionary.spec.js` → FAIL.
 
 - [ ] **Step 4: Реализация `ProductTypeDictionary.vue`**
 
@@ -1136,12 +1136,12 @@ Run: `cd Wintime-Control-Frontend && npx vitest run src/views/dictionary/__tests
 
 - [ ] **Step 5: PASS + полный фронт-прогон**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run` → PASS.
+Run: `cd Control-Frontend && npx vitest run` → PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(ui): product type catalog with products (PZP-19)"
 ```
 
@@ -1150,9 +1150,9 @@ git commit -m "feat(ui): product type catalog with products (PZP-19)"
 ### Task 6: Фронт — заказы (форма, список, карточка)
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/OrdersView.vue`
-- Modify: `Wintime-Control-Frontend/src/components/orders/OrderDetailModal.vue`
-- Test: `Wintime-Control-Frontend/src/views/__tests__/OrdersView.spec.js`, `src/components/orders/__tests__/OrderDetailModal.spec.js`
+- Modify: `Control-Frontend/src/views/OrdersView.vue`
+- Modify: `Control-Frontend/src/components/orders/OrderDetailModal.vue`
+- Test: `Control-Frontend/src/views/__tests__/OrdersView.spec.js`, `src/components/orders/__tests__/OrderDetailModal.spec.js`
 
 **Interfaces:**
 - Consumes: `OrderDto` (`productId`, `productFullArticle`, `productName`, `productTypeId`, `productTypeName`), `GET /producttypes?isActive=true` с `products`, `activeProducts` из Task 5; `TaskDto.productId` (Task 4).
@@ -1194,7 +1194,7 @@ Run: `npx vitest run src/views/__tests__/OrdersView.spec.js src/components/order
 
 Run: `npx vitest run` → PASS.
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(ui): product selection in orders (PZP-19)"
 ```
 
@@ -1203,8 +1203,8 @@ git commit -m "feat(ui): product selection in orders (PZP-19)"
 ### Task 7: Фронт — форма задания
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue`
-- Test: `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
+- Modify: `Control-Frontend/src/views/tasks/TaskFormModal.vue`
+- Test: `Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
 
 **Interfaces:**
 - Consumes: `productTypesApi.getList({ isActive: true })` (с `products`), `activeProducts`; `lockedOrder` из Task 6; `TaskDto.productId`; `ordersApi.getList({ status: 'Active', productId })`.
@@ -1270,7 +1270,7 @@ Run: `npx vitest run src/views/tasks/__tests__/TaskFormModal.spec.js` → FAIL.
 
 Run: `npx vitest run` → PASS.
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(ui): product field in task form (PZP-19)"
 ```
 
@@ -1287,7 +1287,7 @@ git commit -m "feat(ui): product field in task form (PZP-19)"
 - Modify: `src/components/dashboard/ImmCard.vue:22-26`, `src/stores/dashboard.js:102` (поиск + `currentProductArticle`)
 - Test: `src/components/mobile/__tests__/MobileTaskCard.spec.js` (создать, если нет), существующие спеки этих компонентов (`grep -rl "MobileTaskCard\|ShiftTimeline\|ImmCard\|TasksView\|IssueTaskDialog\|TaskDetailModal" src --include=*.spec.js`)
 
-Все пути — от `Wintime-Control-Frontend/`.
+Все пути — от `Control-Frontend/`.
 
 **Interfaces:**
 - Consumes: `TaskDto.productFullArticle`, `productName`, `productTypeName` (Task 4); `ImmDto.currentProductArticle` (Task 4); `productSecondary` (Task 5).
@@ -1316,7 +1316,7 @@ Run: `npx vitest run <соответствующие спеки>` → FAIL.
 
 Run: `npx vitest run && npm run build` → PASS / сборка без ошибок.
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(ui): show product in tasks, mobile, timeline and IMM tile (PZP-19)"
 ```
 
@@ -1359,6 +1359,6 @@ git commit -m "docs: ADR-0020 product types and products, guides, seeds; bump 0.
 
 ## Финальная проверка (после всех задач)
 
-- `dotnet build` — 0 ошибок; `dotnet test Wintime.Control.Tests.Unit`; `dotnet test Wintime.Control.Tests.Integration`; `cd Wintime-Control-Frontend && npx vitest run && npm run build`.
-- `grep -rn "ProductTypeArticle\|productTypeArticle" Wintime.Control.* Wintime-Control-Frontend/src` — пусто (кроме `MoldDto`/справочника ПФ, где поле осталось законно: `MoldDto.ProductTypeArticle`).
+- `dotnet build` — 0 ошибок; `dotnet test Control.Tests.Unit`; `dotnet test Control.Tests.Integration`; `cd Control-Frontend && npx vitest run && npm run build`.
+- `grep -rn "ProductTypeArticle\|productTypeArticle" Control.* Control-Frontend/src` — пусто (кроме `MoldDto`/справочника ПФ, где поле осталось законно: `MoldDto.ProductTypeArticle`).
 - `dotnet ef migrations has-pending-model-changes …` — нет изменений.

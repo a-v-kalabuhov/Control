@@ -20,9 +20,9 @@ PostgreSQL 16 (PL/pgSQL), Docker Compose v2, PowerShell 7, bash, OpenSSH.
 
 - VPS: `deploy@195.208.2.44`, домен `controldemo.ru`, папка на VPS `~/wtctrl-demo`; VPS 1 ГБ ОЗУ / 1 ядро / 8,6 ГБ диска.
 - `DemoMode=true` на демо — намеренно; демо-аккаунты создаёт API, сид их не создаёт и не меняет.
-- Эмулятора (`Wintime.Control.Emulator`) в деплое нет; образ эмулятора больше не публикуется.
+- Эмулятора (`Control.Emulator`) в деплое нет; образ эмулятора больше не публикуется.
 - Образ: `ghcr.io/a-v-kalabuhov/control/api:<VERSION>` и `:latest`.
-- Compose-проект `wtctrl-demo`, контейнеры `wtctrl-demo-postgres`, `wtctrl-demo-mosquitto`, `wtctrl-demo-api`, volume `wtctrl-demo_postgres_data`, БД `WintimeControlDb`.
+- Compose-проект `wtctrl-demo`, контейнеры `wtctrl-demo-postgres`, `wtctrl-demo-mosquitto`, `wtctrl-demo-api`, volume `wtctrl-demo_postgres_data`, БД `ControlDb`.
 - HTTPS — Kestrel: `443→8443`, `80→8080` с редиректом; сертификат `certs/fullchain.pem` (= `.crt` домена + `.crt` УЦ) и `certs/privkey.pem`.
 - Наружу открыты только 80/443; mosquitto и postgres — только во внутренней сети compose.
 - Логи всех сервисов: `json-file`, `max-size 10m`, `max-file 3`.
@@ -38,15 +38,15 @@ PostgreSQL 16 (PL/pgSQL), Docker Compose v2, PowerShell 7, bash, OpenSSH.
 
 | Файл | Ответственность |
 | --- | --- |
-| `Wintime.Control.Core/DTOs/AppInfo/AppInfoDto.cs` | DTO публичных сведений о стенде |
-| `Wintime.Control.API/Controllers/AppInfoController.cs` | `GET /api/app-info` (анонимный) |
-| `Wintime.Control.Tests.Integration/AppInfo/AppInfoTests.cs` | интеграционный тест endpoint |
-| `Wintime-Control-Frontend/src/utils/appVersion.js` | формат подписи версии (+ `demo`) |
-| `Wintime-Control-Frontend/src/utils/buildInfo.js` | `appVersionFor(demo)` из констант сборки |
-| `Wintime-Control-Frontend/src/api/appInfo.js` | клиент `GET /app-info` |
-| `Wintime-Control-Frontend/src/stores/appInfo.js` | стор `demoMode` (грузится один раз) |
-| `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue` | подпись версии в меню |
-| `Wintime-Control-Frontend/src/views/auth/LoginView.vue` | подпись версии + демо-учётки только в демо |
+| `Control.Core/DTOs/AppInfo/AppInfoDto.cs` | DTO публичных сведений о стенде |
+| `Control.API/Controllers/AppInfoController.cs` | `GET /api/app-info` (анонимный) |
+| `Control.Tests.Integration/AppInfo/AppInfoTests.cs` | интеграционный тест endpoint |
+| `Control-Frontend/src/utils/appVersion.js` | формат подписи версии (+ `demo`) |
+| `Control-Frontend/src/utils/buildInfo.js` | `appVersionFor(demo)` из констант сборки |
+| `Control-Frontend/src/api/appInfo.js` | клиент `GET /app-info` |
+| `Control-Frontend/src/stores/appInfo.js` | стор `demoMode` (грузится один раз) |
+| `Control-Frontend/src/layouts/DefaultLayout.vue` | подпись версии в меню |
+| `Control-Frontend/src/views/auth/LoginView.vue` | подпись версии + демо-учётки только в демо |
 | `deploy/demo/seed/check_seed.sql` | SQL-проверки инвариантов сида |
 | `deploy/demo/test-seed.ps1` | локальный прогон сида и проверок |
 | `deploy/demo/seed/seed_demo.sql` | новый сид |
@@ -61,16 +61,16 @@ PostgreSQL 16 (PL/pgSQL), Docker Compose v2, PowerShell 7, bash, OpenSSH.
 ### Task 1: `GET /api/app-info` — признак демо-режима
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/AppInfo/AppInfoDto.cs`
-- Create: `Wintime.Control.API/Controllers/AppInfoController.cs`
-- Test: `Wintime.Control.Tests.Integration/AppInfo/AppInfoTests.cs`
+- Create: `Control.Core/DTOs/AppInfo/AppInfoDto.cs`
+- Create: `Control.API/Controllers/AppInfoController.cs`
+- Test: `Control.Tests.Integration/AppInfo/AppInfoTests.cs`
 
 **Interfaces:**
 - Produces: `GET /api/app-info` → `200 { "demoMode": bool }` без авторизации (используется в Task 2).
 
 - [ ] **Step 1: Написать падающий тест**
 
-`Wintime.Control.Tests.Integration/AppInfo/AppInfoTests.cs`:
+`Control.Tests.Integration/AppInfo/AppInfoTests.cs`:
 
 ```csharp
 using System.Net;
@@ -78,11 +78,11 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.AppInfo;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.AppInfo;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.AppInfo;
+namespace Control.Tests.Integration.AppInfo;
 
 [Collection("Integration")]
 public class AppInfoTests : IClassFixture<IntegrationTestFactory>
@@ -107,15 +107,15 @@ public class AppInfoTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Убедиться, что тест не компилируется**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~AppInfoTests"`
-Expected: ошибка сборки `The type or namespace name 'AppInfo' does not exist in the namespace 'Wintime.Control.Core.DTOs'`.
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~AppInfoTests"`
+Expected: ошибка сборки `The type or namespace name 'AppInfo' does not exist in the namespace 'Control.Core.DTOs'`.
 
 - [ ] **Step 3: DTO и контроллер**
 
-`Wintime.Control.Core/DTOs/AppInfo/AppInfoDto.cs`:
+`Control.Core/DTOs/AppInfo/AppInfoDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.AppInfo;
+namespace Control.Core.DTOs.AppInfo;
 
 /// <summary>Публичные сведения о стенде для фронта (без авторизации).</summary>
 public class AppInfoDto
@@ -125,14 +125,14 @@ public class AppInfoDto
 }
 ```
 
-`Wintime.Control.API/Controllers/AppInfoController.cs`:
+`Control.API/Controllers/AppInfoController.cs`:
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Wintime.Control.Core.DTOs.AppInfo;
+using Control.Core.DTOs.AppInfo;
 
-namespace Wintime.Control.API.Controllers;
+namespace Control.API.Controllers;
 
 /// <summary>
 /// Публичные сведения о стенде: по ним фронт показывает подпись «демо-версия» и демо-учётки
@@ -157,13 +157,13 @@ public class AppInfoController : ControllerBase
 
 - [ ] **Step 4: Тест проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~AppInfoTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~AppInfoTests"`
 Expected: `Passed: 1, Failed: 0` (нужен запущенный Docker — Testcontainers).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/AppInfo Wintime.Control.API/Controllers/AppInfoController.cs Wintime.Control.Tests.Integration/AppInfo
+git add Control.Core/DTOs/AppInfo Control.API/Controllers/AppInfoController.cs Control.Tests.Integration/AppInfo
 git commit -m "feat(api): anonymous GET /api/app-info with demo mode flag"
 ```
 
@@ -172,14 +172,14 @@ git commit -m "feat(api): anonymous GET /api/app-info with demo mode flag"
 ### Task 2: Подпись «демо-версия» и демо-учётки только на демо
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/utils/appVersion.js`
-- Modify: `Wintime-Control-Frontend/src/utils/buildInfo.js`
-- Create: `Wintime-Control-Frontend/src/api/appInfo.js`
-- Create: `Wintime-Control-Frontend/src/stores/appInfo.js`
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue:11,171`
-- Modify: `Wintime-Control-Frontend/src/views/auth/LoginView.vue:5-8,62-70,74-79`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/appVersion.spec.js`
-- Test: `Wintime-Control-Frontend/src/stores/__tests__/appInfo.spec.js`
+- Modify: `Control-Frontend/src/utils/appVersion.js`
+- Modify: `Control-Frontend/src/utils/buildInfo.js`
+- Create: `Control-Frontend/src/api/appInfo.js`
+- Create: `Control-Frontend/src/stores/appInfo.js`
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue:11,171`
+- Modify: `Control-Frontend/src/views/auth/LoginView.vue:5-8,62-70,74-79`
+- Test: `Control-Frontend/src/utils/__tests__/appVersion.spec.js`
+- Test: `Control-Frontend/src/stores/__tests__/appInfo.spec.js`
 
 **Interfaces:**
 - Consumes: `GET /api/app-info` → `{ demoMode }` (Task 1).
@@ -244,7 +244,7 @@ describe('appInfo store', () => {
 
 - [ ] **Step 2: Тесты падают**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/appVersion.spec.js src/stores/__tests__/appInfo.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/appVersion.spec.js src/stores/__tests__/appInfo.spec.js`
 Expected: FAIL — подпись без « · демо-версия»; `Failed to resolve import "@/stores/appInfo"`.
 
 - [ ] **Step 3: Реализация**
@@ -374,13 +374,13 @@ onMounted(() => appInfo.load())
 
 - [ ] **Step 4: Тесты и сборка проходят**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run && npm run build`
+Run: `cd Control-Frontend && npx vitest run && npm run build`
 Expected: все тесты PASS; сборка без ошибок (`grep -rn "appVersion }" src` — пусто: старый экспорт больше нигде не импортируется).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(ui): demo-version label and demo accounts only in demo mode"
 ```
 
@@ -469,14 +469,14 @@ $ScriptDir   = $PSScriptRoot
 $ControlRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 $SeedDir     = Join-Path $ScriptDir "seed"
 $Container   = "wtctrl-demo-seed-test"
-$Db          = "WintimeControlDb"
+$Db          = "ControlDb"
 $Tmp         = Join-Path ([IO.Path]::GetTempPath()) "wtctrl-demo-seed-test"
 
 New-Item -ItemType Directory -Force $Tmp | Out-Null
 
 Write-Host "==> 1/5 SQL-скрипт миграций..."
 Push-Location $ControlRoot
-dotnet ef migrations script --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API `
+dotnet ef migrations script --project Control.Infrastructure --startup-project Control.API `
     -o (Join-Path $Tmp "schema.sql")
 Pop-Location
 
@@ -582,14 +582,14 @@ git commit -m "test(demo): seed invariant checks and local seed test harness"
 
 ```sql
 -- ============================================================
--- Wintime Control — данные публичного демо (controldemo.ru)
+-- Control — данные публичного демо (controldemo.ru)
 -- Период   : последние _cfg.days суток до t0 = момента загрузки. Ничего позже t0.
 -- Состав   : 2 шаблона, 12 ТПА (ТПА-12 в архиве), 15 ПФ, 10 типов изделий (тип 10 в архиве),
 --            6 сотрудников сида (без пароля — войти нельзя), заказы, задания, циклы, простои, телеметрия.
 -- Логины   : только демо-аккаунты API (admin / manager / adjuster / emulator). Сид их не создаёт;
 --            демо-adjuster получает задания (ищется по UserName).
 -- Запуск   : свежая БД после первого старта API (миграции + демо-аккаунты), API остановлен — reset-db.sh:
---   docker exec -i wtctrl-demo-postgres psql -U postgres -d WintimeControlDb -v ON_ERROR_STOP=1 -q < seed_demo.sql
+--   docker exec -i wtctrl-demo-postgres psql -U postgres -d ControlDb -v ON_ERROR_STOP=1 -q < seed_demo.sql
 -- Параметры: _cfg ниже — days (история, сутки), ppc (точек телеметрии на датчик на цикл, 1..6).
 --            Объём при 30/6: ~0,45 млн циклов, ~13 млн строк телеметрии, БД ~3 ГБ.
 -- ============================================================
@@ -615,7 +615,7 @@ END $$;
 -- Справочники
 -- ============================================================
 INSERT INTO "Templates" ("Id","Name","Manufacturer","Model","Version","Author","JsonConfig","IsActive","CreatedAt","UpdatedAt")
-SELECT v.id::uuid, v.name, v.maker, v.model, '1.0', 'Wintime',
+SELECT v.id::uuid, v.name, v.maker, v.model, '1.0', 'Control',
        '{"device_timeout_seconds":30,"sensors":['
        || '{"name":"Температура расплава, °C","field":"MeltTemp","type":"float","threshold":0.5},'
        || '{"name":"Давление впрыска, бар","field":"InjectionPressure","type":"float","threshold":5},'
@@ -1190,14 +1190,14 @@ services:
     image: postgres:16-alpine
     container_name: wtctrl-demo-postgres
     environment:
-      POSTGRES_DB: WintimeControlDb
+      POSTGRES_DB: ControlDb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD:?задайте DB_PASSWORD в .env}
     command: postgres -c shared_buffers=128MB -c max_connections=20
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d WintimeControlDb"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ControlDb"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -1236,7 +1236,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/fullchain.pem
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/privkey.pem
       DOTNET_gcServer: "0"
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
       MqttSettings__BrokerUrl: mosquitto
     ports:
       - "${HTTP_PORT:-80}:8080"
@@ -1289,7 +1289,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 NEED_GB=5
-DB=WintimeControlDb
+DB=ControlDb
 PG=wtctrl-demo-postgres
 
 [ -f seed_demo.sql ] || { echo "Нет seed_demo.sql рядом со скриптом" >&2; exit 1; }
@@ -1362,9 +1362,9 @@ deploy/demo/package/.env
 (Git Bash, из корня репо):
 
 ```bash
-cd Wintime-Control-Frontend && npm ci && npm run build && cd ..
-dotnet publish Wintime.Control.API -c Release -o ./publish/api /p:UseAppHost=false /p:SkipFrontendBuild=true
-docker build -f Wintime.Control.API/Dockerfile.prod -t ghcr.io/a-v-kalabuhov/control/api:local .
+cd Control-Frontend && npm ci && npm run build && cd ..
+dotnet publish Control.API -c Release -o ./publish/api /p:UseAppHost=false /p:SkipFrontendBuild=true
+docker build -f Control.API/Dockerfile.prod -t ghcr.io/a-v-kalabuhov/control/api:local .
 cp deploy/demo/seed/seed_demo.sql deploy/demo/package/
 mkdir -p deploy/demo/package/certs
 MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=localhost" \
@@ -1504,13 +1504,13 @@ function Publish-Certs {
 
 function Build-And-Push([string]$Version) {
     Write-Host "==> Сборка фронта..."
-    Push-Location (Join-Path $ControlRoot "Wintime-Control-Frontend")
+    Push-Location (Join-Path $ControlRoot "Control-Frontend")
     try { npm ci; npm run build } finally { Pop-Location }
     Write-Host "==> Publish и образ API $Version..."
     Push-Location $ControlRoot
     try {
-        dotnet publish Wintime.Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
-        docker build -f Wintime.Control.API\Dockerfile.prod -t "$Registry/api:$Version" -t "$Registry/api:latest" .
+        dotnet publish Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
+        docker build -f Control.API\Dockerfile.prod -t "$Registry/api:$Version" -t "$Registry/api:latest" .
     } finally { Pop-Location }
     Write-Host "==> Push в GHCR (нужен docker login ghcr.io)..."
     docker push "$Registry/api:$Version"
@@ -1699,9 +1699,9 @@ Expected: только `deploy/demo/...` (свои пути) и `CLAUDE.md` с �
 
 Run:
 ```bash
-dotnet test Wintime.Control.Tests.Unit
-dotnet test Wintime.Control.Tests.Integration
-cd Wintime-Control-Frontend && npx vitest run && cd ..
+dotnet test Control.Tests.Unit
+dotnet test Control.Tests.Integration
+cd Control-Frontend && npx vitest run && cd ..
 pwsh deploy/demo/test-seed.ps1
 ```
 Expected: все тесты PASS, `Сид в порядке.`

@@ -168,7 +168,7 @@ function Publish-Certs {
 
 function Build-Images([string]$Version) {
     Write-Host "==> Сборка фронта..."
-    Push-Location (Join-Path $ControlRoot "Wintime-Control-Frontend")
+    Push-Location (Join-Path $ControlRoot "Control-Frontend")
     try { npm ci; npm run build } finally { Pop-Location }
     Write-Host "==> Publish и образы $($Images -join ', ') $Version..."
     Push-Location $ControlRoot
@@ -178,12 +178,12 @@ function Build-Images([string]$Version) {
             $dir = Join-Path $ControlRoot "publish\$name"
             if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
         }
-        dotnet publish Wintime.Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
-        dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
-        dotnet publish Wintime.Control.DemoTools -c Release -o .\publish\demo-tools /p:UseAppHost=false
-        docker build -f Wintime.Control.API\Dockerfile.prod -t "$Registry/api:$Version" -t "$Registry/api:latest" .
-        docker build -f Wintime.Control.Migrations\Dockerfile.prod -t "$Registry/migrations:$Version" -t "$Registry/migrations:latest" .
-        docker build -f Wintime.Control.DemoTools\Dockerfile.prod -t "$Registry/demo-tools:$Version" -t "$Registry/demo-tools:latest" .
+        dotnet publish Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
+        dotnet publish Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
+        dotnet publish Control.DemoTools -c Release -o .\publish\demo-tools /p:UseAppHost=false
+        docker build -f Control.API\Dockerfile.prod -t "$Registry/api:$Version" -t "$Registry/api:latest" .
+        docker build -f Control.Migrations\Dockerfile.prod -t "$Registry/migrations:$Version" -t "$Registry/migrations:latest" .
+        docker build -f Control.DemoTools\Dockerfile.prod -t "$Registry/demo-tools:$Version" -t "$Registry/demo-tools:latest" .
     } finally { Pop-Location }
 }
 

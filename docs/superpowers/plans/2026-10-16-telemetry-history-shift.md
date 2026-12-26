@@ -25,8 +25,8 @@
 ### Task 1: `shiftWindow` — чистая функция сдвига окна
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/telemetryWindow.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/telemetryWindow.spec.js`
+- Create: `Control-Frontend/src/utils/telemetryWindow.js`
+- Test: `Control-Frontend/src/utils/__tests__/telemetryWindow.spec.js`
 
 **Interfaces:**
 - Produces: `shiftWindow(fromMs: number, toMs: number, direction: -1 | 1, nowMs: number) → { fromMs: number, toMs: number } | null`.
@@ -78,7 +78,7 @@ describe('shiftWindow', () => {
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run (из `Wintime-Control-Frontend`): `npx vitest run src/utils/__tests__/telemetryWindow.spec.js`
+Run (из `Control-Frontend`): `npx vitest run src/utils/__tests__/telemetryWindow.spec.js`
 Expected: FAIL — `Failed to resolve import "../telemetryWindow"`.
 
 - [ ] **Step 3: Implement**
@@ -108,7 +108,7 @@ Expected: PASS, 7 tests.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/utils/telemetryWindow.js Wintime-Control-Frontend/src/utils/__tests__/telemetryWindow.spec.js
+git add Control-Frontend/src/utils/telemetryWindow.js Control-Frontend/src/utils/__tests__/telemetryWindow.spec.js
 git commit -m "feat(monitoring): shiftWindow — shift telemetry history window by a third"
 ```
 
@@ -117,8 +117,8 @@ git commit -m "feat(monitoring): shiftWindow — shift telemetry history window 
 ### Task 2: Кнопки ◀ ▶ на странице, защита от устаревших ответов, руководство, версия
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue` (шаблон строки 32–42; `fetchWindow` ~строка 183; новые функции рядом с `loadHistory` ~строка 223)
-- Create: `Wintime-Control-Frontend/src/views/telemetry/__tests__/TelemetryDashboardView.spec.js`
+- Modify: `Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue` (шаблон строки 32–42; `fetchWindow` ~строка 183; новые функции рядом с `loadHistory` ~строка 223)
+- Create: `Control-Frontend/src/views/telemetry/__tests__/TelemetryDashboardView.spec.js`
 - Modify: `docs/user-guide/manager.md` (§3.3 «Режим „История"», ~строка 228)
 - Modify: `VERSION`
 
@@ -128,7 +128,7 @@ git commit -m "feat(monitoring): shiftWindow — shift telemetry history window 
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `Wintime-Control-Frontend/src/views/telemetry/__tests__/TelemetryDashboardView.spec.js`:
+Create `Control-Frontend/src/views/telemetry/__tests__/TelemetryDashboardView.spec.js`:
 
 ```js
 // @vitest-environment jsdom
@@ -357,13 +357,13 @@ Write `0.14.0` with a trailing newline (LF) into `VERSION`.
 
 - [ ] **Step 8: Run all frontend tests and build**
 
-Run (из `Wintime-Control-Frontend`): `npx vitest run` and `npm run build`.
+Run (из `Control-Frontend`): `npx vitest run` and `npm run build`.
 Expected: all PASS; build OK.
 
 - [ ] **Step 9: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue Wintime-Control-Frontend/src/views/telemetry/__tests__/TelemetryDashboardView.spec.js docs/user-guide/manager.md
+git add Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue Control-Frontend/src/views/telemetry/__tests__/TelemetryDashboardView.spec.js docs/user-guide/manager.md
 git commit -m "feat(monitoring): shift history window with ◀ ▶, drop stale window responses"
 git add VERSION
 git commit -m "build: bump version to 0.14.0"

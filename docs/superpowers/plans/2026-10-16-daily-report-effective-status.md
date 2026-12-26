@@ -29,11 +29,11 @@
 ### Task 1: Бэкенд — дневной отчёт на эффективном состоянии + Excel
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Report/DailyReportImmItemDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Report/TimelineItemDto.cs`
-- Modify: `Wintime.Control.Infrastructure/Reports/ReportService.cs` (`GetDailyReportAsync` ~стр. 31–79; `GenerateDailyImmItemAsync` ~стр. 84–235; `MapStatusToType` ~стр. 273; Excel-ветка `DailyReportDto` ~стр. 683–730)
-- Create: `Wintime.Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs`
-- Modify: `Wintime.Control.Tests.Integration/Reports/DailyReportTimelineTests.cs` (стр. ~96)
+- Modify: `Control.Core/DTOs/Report/DailyReportImmItemDto.cs`
+- Modify: `Control.Core/DTOs/Report/TimelineItemDto.cs`
+- Modify: `Control.Infrastructure/Reports/ReportService.cs` (`GetDailyReportAsync` ~стр. 31–79; `GenerateDailyImmItemAsync` ~стр. 84–235; `MapStatusToType` ~стр. 273; Excel-ветка `DailyReportDto` ~стр. 683–730)
+- Create: `Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs`
+- Modify: `Control.Tests.Integration/Reports/DailyReportTimelineTests.cs` (стр. ~96)
 
 **Interfaces:**
 - Consumes: `IEffectiveStatusHistoryService.GatherAsync(ids, fromUtc, toUtc, effectiveTo, ct) → IReadOnlyDictionary<Guid, EffectiveStatusInputs>` (`Raw`, `Tasks`, `Downtimes`); `EffectiveStatusTimeline.Build(raw, tasks, downtimes, from, to, gapAsNoData)`; `DailyStatusBreakdown.Keys/Labels/Empty()/Split(segments, days)/Efficiency(dict)` (Infrastructure/Reports, internal); `FactoryDay(Date, StartUtc, EndUtc)` (internal record struct); `DailyReportPeriod(PeriodStart, PeriodEnd, TimelineStart, TimelineEnd)`.
@@ -41,22 +41,22 @@
 
 - [ ] **Step 1: Write the failing test**
 
-Create `Wintime.Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs`:
+Create `Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs`:
 
 ```csharp
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.DTOs.Report;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Constants;
+using Control.Core.DTOs.Report;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Reports;
+namespace Control.Tests.Integration.Reports;
 
 /// <summary>
 /// «Картина рабочего дня» показывает эффективное состояние ТПА — как карточка ТПА и
@@ -175,11 +175,11 @@ In `DailyReportTimelineTests.cs` replace the last assertion line (`item.WorkTime
         item.Seconds[EffectiveStatus.Production].Should().BeLessThanOrEqualTo(maxExpectedWork);
 ```
 
-(`using Wintime.Control.Core.Constants;` is already there.)
+(`using Control.Core.Constants;` is already there.)
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~DailyReport"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~DailyReport"`
 Expected: build FAIL — `'DailyReportImmItemDto' does not contain a definition for 'Seconds'`.
 
 - [ ] **Step 3: DTOs**
@@ -291,19 +291,19 @@ In the `DailyReportDto` branch of the Excel export replace the headers array and
 
 - [ ] **Step 6: Run to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~DailyReport|FullyQualifiedName~EquipmentReport"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~DailyReport|FullyQualifiedName~EquipmentReport"`
 Expected: PASS (new 2 + existing daily/equipment tests).
 
 If `PastDay_…` fails on exact hours: check the window is `[periodStart, aggregateEnd)` and `gapAsNoData: true`; do not change the expected numbers (they follow the matrix: InProgress+Offline without event → Offline, ADR-0019; Idle with downtime event → Downtime; Manual during Setup → Setup; Idle without task → NoTask).
 
 - [ ] **Step 7: Full .NET suites**
 
-Run: `dotnet test Wintime.Control.Tests.Unit` and `dotnet test Wintime.Control.Tests.Integration` → all PASS.
+Run: `dotnet test Control.Tests.Unit` and `dotnet test Control.Tests.Integration` → all PASS.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Report/DailyReportImmItemDto.cs Wintime.Control.Core/DTOs/Report/TimelineItemDto.cs Wintime.Control.Infrastructure/Reports/ReportService.cs Wintime.Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs Wintime.Control.Tests.Integration/Reports/DailyReportTimelineTests.cs
+git add Control.Core/DTOs/Report/DailyReportImmItemDto.cs Control.Core/DTOs/Report/TimelineItemDto.cs Control.Infrastructure/Reports/ReportService.cs Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs Control.Tests.Integration/Reports/DailyReportTimelineTests.cs
 git commit -m "fix(reports): daily report on effective IMM status — same states, hours and efficiency as equipment report"
 ```
 
@@ -312,10 +312,10 @@ git commit -m "fix(reports): daily report on effective IMM status — same state
 ### Task 2: Фронт — палитра Gantt, колонки таблицы; руководство, CLAUDE.md, версия
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/components/reports/GanttChart.vue` (`colorMap`/`typeLabels`/`legend` ~стр. 40–60; tooltip ~стр. 172; `fill` ~стр. 234)
-- Create: `Wintime-Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js`
-- Modify: `Wintime-Control-Frontend/src/views/reports/DailyReportView.vue` (колонки ~стр. 78–99; `getEfficiencyType`)
-- Create: `Wintime-Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js`
+- Modify: `Control-Frontend/src/components/reports/GanttChart.vue` (`colorMap`/`typeLabels`/`legend` ~стр. 40–60; tooltip ~стр. 172; `fill` ~стр. 234)
+- Create: `Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js`
+- Modify: `Control-Frontend/src/views/reports/DailyReportView.vue` (колонки ~стр. 78–99; `getEfficiencyType`)
+- Create: `Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js`
 - Modify: `docs/user-guide/manager.md` (§8.1 «Картина рабочего дня», ~стр. 555–580)
 - Modify: `CLAUDE.md` (раздел «Статусы ТПА»)
 - Modify: `VERSION`
@@ -325,7 +325,7 @@ git commit -m "fix(reports): daily report on effective IMM status — same state
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `Wintime-Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js`:
+Create `Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js`:
 
 ```js
 // @vitest-environment jsdom
@@ -359,7 +359,7 @@ describe('GanttChart — палитра эффективных состояни�
 })
 ```
 
-Create `Wintime-Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js`:
+Create `Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js`:
 
 ```js
 // @vitest-environment jsdom
@@ -421,7 +421,7 @@ describe('DailyReportView — эффективные состояния', () => 
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run (из `Wintime-Control-Frontend`): `npx vitest run src/components/reports/__tests__/GanttChart.spec.js src/views/reports/__tests__/DailyReportView.spec.js`
+Run (из `Control-Frontend`): `npx vitest run src/components/reports/__tests__/GanttChart.spec.js src/views/reports/__tests__/DailyReportView.spec.js`
 Expected: FAIL — no `[data-test="legend-item"]`; missing column labels; no `[data-test="efficiency"]`.
 
 If mounting fails for reasons unrelated to this change (stores, router), fix only the test setup (mocks/stubs), not the components, and note it in the report.
@@ -498,12 +498,12 @@ Expected: PASS, 3 tests.
 
 - [ ] **Step 7: Full frontend suite and build**
 
-Run (из `Wintime-Control-Frontend`): `npx vitest run` and `npm run build` → all PASS.
+Run (из `Control-Frontend`): `npx vitest run` and `npm run build` → all PASS.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/components/reports/GanttChart.vue Wintime-Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js Wintime-Control-Frontend/src/views/reports/DailyReportView.vue Wintime-Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js docs/user-guide/manager.md CLAUDE.md
+git add Control-Frontend/src/components/reports/GanttChart.vue Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js Control-Frontend/src/views/reports/DailyReportView.vue Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js docs/user-guide/manager.md CLAUDE.md
 git commit -m "fix(reports-ui): daily report Gantt and table use effective status palette and columns"
 git add VERSION
 git commit -m "build: bump version to 0.14.1"

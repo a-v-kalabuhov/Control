@@ -63,7 +63,7 @@
 
 ## Модель
 
-`Wintime.Control.Core.Entities.Material : BaseEntity`
+`Control.Core.Entities.Material : BaseEntity`
 
 | Поле | Тип | Правило |
 |---|---|---|

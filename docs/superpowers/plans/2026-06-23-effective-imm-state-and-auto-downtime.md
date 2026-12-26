@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - **DateTime → PostgreSQL:** все `DateTime` в EF-запросах обязаны иметь `Kind=Utc`. Параметры из query/body конвертировать через `DateTime.SpecifyKind(x, DateTimeKind.Utc)` сразу при получении (см. CLAUDE.md).
-- **Роль = только `User.Role`:** авторизация через `[Authorize(Roles=…)]` по константам `Wintime.Control.Shared.Constants.Roles`. Никаких Identity-ролей.
+- **Роль = только `User.Role`:** авторизация через `[Authorize(Roles=…)]` по константам `Control.Shared.Constants.Roles`. Никаких Identity-ролей.
 - **Сравнение режима:** только через `ImmMode.Normalize(mode)`, не со строковым литералом напрямую.
 - **Мягкое удаление:** сущности не удаляются физически. FK `Event.TaskId` использует `OnDelete(DeleteBehavior.SetNull)` — по образцу существующего `ImmCycle.TaskId`.
 - **Каноны статусов/режимов:** режим — `ImmMode` (`auto/manual/idle/alarm`, нижний регистр); статус — `ImmStatus` (`Auto/Manual/Idle/Alarm/Offline`).
@@ -22,47 +22,47 @@
 ## File Structure
 
 **Создаются:**
-- `Wintime.Control.Core/Enums/ActiveTaskStatus.cs` — enum активности задания + маппинг из `TaskStatus`.
-- `Wintime.Control.Core/Policies/CycleProcessingPolicy.cs` — pure: обрабатывать ли цикл / учитывать ли выпуск.
-- `Wintime.Control.Core/Policies/ImmEffectiveStatus.cs` — pure: эффективное состояние для дашборда.
-- `Wintime.Control.Core/Policies/DowntimeDecision.cs` — pure: открыть/закрыть/ничего по авто-простою.
-- `Wintime.Control.Shared/Settings/DowntimeSettings.cs` — порог и период опроса.
-- `Wintime.Control.Infrastructure/Workers/DowntimeDetectionWorker.cs` — фоновый воркер простоев.
-- `Wintime.Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs`
-- `Wintime.Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`
-- `Wintime.Control.Tests.Unit/Policies/DowntimeDecisionTests.cs`
-- `Wintime.Control.Tests.Unit/Workers/DowntimeDetectionWorkerTests.cs`
-- `Wintime.Control.Tests.Integration/Downtime/UpdateDowntimeEventTests.cs`
+- `Control.Core/Enums/ActiveTaskStatus.cs` — enum активности задания + маппинг из `TaskStatus`.
+- `Control.Core/Policies/CycleProcessingPolicy.cs` — pure: обрабатывать ли цикл / учитывать ли выпуск.
+- `Control.Core/Policies/ImmEffectiveStatus.cs` — pure: эффективное состояние для дашборда.
+- `Control.Core/Policies/DowntimeDecision.cs` — pure: открыть/закрыть/ничего по авто-простою.
+- `Control.Shared/Settings/DowntimeSettings.cs` — порог и период опроса.
+- `Control.Infrastructure/Workers/DowntimeDetectionWorker.cs` — фоновый воркер простоев.
+- `Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs`
+- `Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`
+- `Control.Tests.Unit/Policies/DowntimeDecisionTests.cs`
+- `Control.Tests.Unit/Workers/DowntimeDetectionWorkerTests.cs`
+- `Control.Tests.Integration/Downtime/UpdateDowntimeEventTests.cs`
 
 **Модифицируются:**
-- `Wintime.Control.Core/Entities/Event.cs` — поля `TaskId`, `Comment`, `IsAuto`, nav `Task`.
-- `Wintime.Control.Core/DTOs/Downtime/EventDto.cs` — `TaskId`, `Comment`, `IsAuto`.
-- `Wintime.Control.Core/DTOs/Downtime/UpdateDowntimeEventRequestDto.cs` — `ReasonId?`, `EndTime?`, `Comment?`.
-- `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` — FK `Event.TaskId`.
-- `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs` — гейтинг по политике.
-- `Wintime.Control.Infrastructure/Services/InfrastructureServiceExtensions.cs` — регистрация воркера.
-- `Wintime.Control.API/Program.cs` — `Configure<DowntimeSettings>`.
-- `Wintime.Control.API/Controllers/DowntimeController.cs` — PATCH-переработка, `IsAuto`, поля DTO.
-- `Wintime.Control.API/appsettings.json` — секция `Downtime`.
-- `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` — кейсы `Setup` и открытого простоя.
+- `Control.Core/Entities/Event.cs` — поля `TaskId`, `Comment`, `IsAuto`, nav `Task`.
+- `Control.Core/DTOs/Downtime/EventDto.cs` — `TaskId`, `Comment`, `IsAuto`.
+- `Control.Core/DTOs/Downtime/UpdateDowntimeEventRequestDto.cs` — `ReasonId?`, `EndTime?`, `Comment?`.
+- `Control.Infrastructure/Data/ControlDbContext.cs` — FK `Event.TaskId`.
+- `Control.Infrastructure/Handlers/CycleProcessingHandler.cs` — гейтинг по политике.
+- `Control.Infrastructure/Services/InfrastructureServiceExtensions.cs` — регистрация воркера.
+- `Control.API/Program.cs` — `Configure<DowntimeSettings>`.
+- `Control.API/Controllers/DowntimeController.cs` — PATCH-переработка, `IsAuto`, поля DTO.
+- `Control.API/appsettings.json` — секция `Downtime`.
+- `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` — кейсы `Setup` и открытого простоя.
 
 ---
 
 ### Task 1: Enum активности задания `ActiveTaskStatus`
 
 **Files:**
-- Create: `Wintime.Control.Core/Enums/ActiveTaskStatus.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs` (создаётся в Task 2; маппинг проверяется там же)
+- Create: `Control.Core/Enums/ActiveTaskStatus.cs`
+- Test: `Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs` (создаётся в Task 2; маппинг проверяется там же)
 
 **Interfaces:**
 - Produces: `enum ActiveTaskStatus { None, Setup, InProgress }`; `ActiveTaskStatusMap.From(TaskStatus? status) -> ActiveTaskStatus`.
 
 - [ ] **Step 1: Создать enum и маппер**
 
-`Wintime.Control.Core/Enums/ActiveTaskStatus.cs`:
+`Control.Core/Enums/ActiveTaskStatus.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Enums;
+namespace Control.Core.Enums;
 
 /// <summary>
 /// Проекция <see cref="TaskStatus"/> на «активность» задания для конвейера телеметрии.
@@ -93,13 +93,13 @@ public static class ActiveTaskStatusMap
 
 - [ ] **Step 2: Собрать проект Core**
 
-Run: `dotnet build Wintime.Control.Core`
+Run: `dotnet build Control.Core`
 Expected: Build succeeded.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Wintime.Control.Core/Enums/ActiveTaskStatus.cs
+git add Control.Core/Enums/ActiveTaskStatus.cs
 git commit -m "feat: ActiveTaskStatus enum + маппинг из TaskStatus"
 ```
 
@@ -110,8 +110,8 @@ git commit -m "feat: ActiveTaskStatus enum + маппинг из TaskStatus"
 Кодирует колонки «Обработка: цикл/смыкания» и «Обработка: выпуск» из `Состояния_ТПА.xlsx`.
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/CycleProcessingPolicy.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs`
+- Create: `Control.Core/Policies/CycleProcessingPolicy.cs`
+- Test: `Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs`
 
 **Interfaces:**
 - Consumes: `ActiveTaskStatus` (Task 1), `ImmMode.Normalize`.
@@ -121,15 +121,15 @@ git commit -m "feat: ActiveTaskStatus enum + маппинг из TaskStatus"
 
 - [ ] **Step 1: Написать падающий тест (16 сценариев документа)**
 
-`Wintime.Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs`:
+`Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
+using Control.Core.Enums;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class CycleProcessingPolicyTests
 {
@@ -175,18 +175,18 @@ public class CycleProcessingPolicyTests
 
 - [ ] **Step 2: Запустить тест — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter CycleProcessingPolicyTests`
+Run: `dotnet test Control.Tests.Unit --filter CycleProcessingPolicyTests`
 Expected: FAIL — `CycleProcessingPolicy` не существует (ошибка компиляции).
 
 - [ ] **Step 3: Реализовать политику**
 
-`Wintime.Control.Core/Policies/CycleProcessingPolicy.cs`:
+`Control.Core/Policies/CycleProcessingPolicy.cs`:
 
 ```csharp
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
+using Control.Core.Constants;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Правила обработки циклов и учёта выпуска по матрице docs/details/Состояния_ТПА.xlsx.
@@ -218,13 +218,13 @@ public static class CycleProcessingPolicy
 
 - [ ] **Step 4: Запустить тест — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter CycleProcessingPolicyTests`
+Run: `dotnet test Control.Tests.Unit --filter CycleProcessingPolicyTests`
 Expected: PASS (17 тестов).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/CycleProcessingPolicy.cs Wintime.Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs
+git add Control.Core/Policies/CycleProcessingPolicy.cs Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs
 git commit -m "feat: CycleProcessingPolicy — матрица обработки циклов/выпуска"
 ```
 
@@ -237,8 +237,8 @@ git commit -m "feat: CycleProcessingPolicy — матрица обработки
 > Будет реализована вместе с фронтендом. Ни одна другая задача от неё не зависит.
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/ImmEffectiveStatus.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`
+- Create: `Control.Core/Policies/ImmEffectiveStatus.cs`
+- Test: `Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`
 
 **Interfaces:**
 - Consumes: `ActiveTaskStatus` (Task 1), `ImmStatus` константы.
@@ -249,17 +249,17 @@ git commit -m "feat: CycleProcessingPolicy — матрица обработки
 
 - [ ] **Step 1: Написать падающий тест**
 
-`Wintime.Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`:
+`Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
+using Control.Core.Constants;
+using Control.Core.Enums;
+using Control.Core.Policies;
 using Xunit;
-using Effective = Wintime.Control.Core.Policies.ImmEffectiveStatus;
+using Effective = Control.Core.Policies.ImmEffectiveStatus;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class ImmEffectiveStatusTests
 {
@@ -291,18 +291,18 @@ public class ImmEffectiveStatusTests
 
 - [ ] **Step 2: Запустить тест — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter ImmEffectiveStatusTests`
+Run: `dotnet test Control.Tests.Unit --filter ImmEffectiveStatusTests`
 Expected: FAIL — `ImmEffectiveStatus` не существует.
 
 - [ ] **Step 3: Реализовать**
 
-`Wintime.Control.Core/Policies/ImmEffectiveStatus.cs`:
+`Control.Core/Policies/ImmEffectiveStatus.cs`:
 
 ```csharp
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
+using Control.Core.Constants;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Эффективное состояние ТПА = f(сырой статус + активность задания + открытый простой + порог).
@@ -345,13 +345,13 @@ public static class ImmEffectiveStatus
 
 - [ ] **Step 4: Запустить тест — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter ImmEffectiveStatusTests`
+Run: `dotnet test Control.Tests.Unit --filter ImmEffectiveStatusTests`
 Expected: PASS (9 тестов).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/ImmEffectiveStatus.cs Wintime.Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs
+git add Control.Core/Policies/ImmEffectiveStatus.cs Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs
 git commit -m "feat: ImmEffectiveStatus.Resolve — эффективное состояние ТПА"
 ```
 
@@ -360,8 +360,8 @@ git commit -m "feat: ImmEffectiveStatus.Resolve — эффективное со�
 ### Task 4: Решение об авто-простое `DowntimeDecision` (pure)
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/DowntimeDecision.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/DowntimeDecisionTests.cs`
+- Create: `Control.Core/Policies/DowntimeDecision.cs`
+- Test: `Control.Tests.Unit/Policies/DowntimeDecisionTests.cs`
 
 **Interfaces:**
 - Consumes: `ActiveTaskStatus` (Task 1), `ImmStatus`, `ImmMode`.
@@ -374,16 +374,16 @@ git commit -m "feat: ImmEffectiveStatus.Resolve — эффективное со�
 
 - [ ] **Step 1: Написать падающий тест**
 
-`Wintime.Control.Tests.Unit/Policies/DowntimeDecisionTests.cs`:
+`Control.Tests.Unit/Policies/DowntimeDecisionTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
+using Control.Core.Constants;
+using Control.Core.Enums;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class DowntimeDecisionTests
 {
@@ -486,18 +486,18 @@ public class DowntimeDecisionTests
 
 - [ ] **Step 2: Запустить тест — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter DowntimeDecisionTests`
+Run: `dotnet test Control.Tests.Unit --filter DowntimeDecisionTests`
 Expected: FAIL — `DowntimeDecision` не существует.
 
 - [ ] **Step 3: Реализовать**
 
-`Wintime.Control.Core/Policies/DowntimeDecision.cs`:
+`Control.Core/Policies/DowntimeDecision.cs`:
 
 ```csharp
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
+using Control.Core.Constants;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 public enum DowntimeAction { None, Open, Close }
 
@@ -544,13 +544,13 @@ public static class DowntimeDecision
 
 - [ ] **Step 4: Запустить тест — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter DowntimeDecisionTests`
+Run: `dotnet test Control.Tests.Unit --filter DowntimeDecisionTests`
 Expected: PASS (8 тестов).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/DowntimeDecision.cs Wintime.Control.Tests.Unit/Policies/DowntimeDecisionTests.cs
+git add Control.Core/Policies/DowntimeDecision.cs Control.Tests.Unit/Policies/DowntimeDecisionTests.cs
 git commit -m "feat: DowntimeDecision — решение об авто-простое"
 ```
 
@@ -559,16 +559,16 @@ git commit -m "feat: DowntimeDecision — решение об авто-прос�
 ### Task 5: Схема `Event` (TaskId, Comment, IsAuto) + миграция
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/Event.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs:77-82` (блок `Event`)
-- Create (генерируется EF): `Wintime.Control.Infrastructure/Migrations/<timestamp>_AddEventTaskIdCommentIsAuto.cs`
+- Modify: `Control.Core/Entities/Event.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs:77-82` (блок `Event`)
+- Create (генерируется EF): `Control.Infrastructure/Migrations/<timestamp>_AddEventTaskIdCommentIsAuto.cs`
 
 **Interfaces:**
 - Produces: `Event.TaskId (Guid?)`, `Event.Comment (string?)`, `Event.IsAuto (bool)`, nav `Event.Task (ShiftTask?)`.
 
 - [ ] **Step 1: Добавить поля в сущность**
 
-`Wintime.Control.Core/Entities/Event.cs` — добавить после `PersonnelId` и в навигацию:
+`Control.Core/Entities/Event.cs` — добавить после `PersonnelId` и в навигацию:
 
 ```csharp
     public string? PersonnelId { get; set; }
@@ -585,7 +585,7 @@ git commit -m "feat: DowntimeDecision — решение об авто-прос�
 
 - [ ] **Step 2: Настроить FK в DbContext**
 
-`Wintime.Control.Infrastructure/Data/ControlDbContext.cs` — заменить блок `Event` (строки 77-82):
+`Control.Infrastructure/Data/ControlDbContext.cs` — заменить блок `Event` (строки 77-82):
 
 ```csharp
         // Конфигурация Event
@@ -601,7 +601,7 @@ git commit -m "feat: DowntimeDecision — решение об авто-прос�
 
 Run:
 ```bash
-dotnet ef migrations add AddEventTaskIdCommentIsAuto --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add AddEventTaskIdCommentIsAuto --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: создан файл миграции, в `Up()` — `AddColumn` для `TaskId`, `Comment`, `IsAuto` и FK на `ShiftTasks`.
 
@@ -613,7 +613,7 @@ Expected: Build succeeded.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Entities/Event.cs Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations/
+git add Control.Core/Entities/Event.cs Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations/
 git commit -m "feat: Event.TaskId/Comment/IsAuto + миграция"
 ```
 
@@ -624,15 +624,15 @@ git commit -m "feat: Event.TaskId/Comment/IsAuto + миграция"
 Применяет `CycleProcessingPolicy`: пропуск при `Setup`/«нет задания+не-auto»; учёт выпуска только при `ShouldCountOutput`. Активное задание теперь `Setup ∨ InProgress`.
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs`
-- Test: `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
+- Modify: `Control.Infrastructure/Handlers/CycleProcessingHandler.cs`
+- Test: `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
 
 **Interfaces:**
 - Consumes: `CycleProcessingPolicy` (Task 2), `ActiveTaskStatusMap` (Task 1), `Event` поля (Task 5).
 
 - [ ] **Step 1: Написать падающие тесты (Setup и открытый простой)**
 
-Добавить в `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`. Сначала вспомогательный метод для статуса задания и открытого простоя — расширить `SeedTask` перегрузкой:
+Добавить в `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`. Сначала вспомогательный метод для статуса задания и открытого простоя — расширить `SeedTask` перегрузкой:
 
 ```csharp
     private static EntityTask SeedTaskWithStatus(
@@ -678,10 +678,10 @@ git commit -m "feat: Event.TaskId/Comment/IsAuto + миграция"
         var immId = Guid.NewGuid();
         var db = CreateDb();
         var task = SeedTaskWithStatus(db, immId, EntityTaskStatus.InProgress, cavities: 2);
-        db.Events.Add(new Wintime.Control.Core.Entities.Event
+        db.Events.Add(new Control.Core.Entities.Event
         {
             ImmId = immId,
-            EventType = Wintime.Control.Core.Enums.EventType.Downtime,
+            EventType = Control.Core.Enums.EventType.Downtime,
             StartTime = DateTime.UtcNow.AddMinutes(-5),
             EndTime = null,
             IsAuto = false
@@ -699,12 +699,12 @@ git commit -m "feat: Event.TaskId/Comment/IsAuto + миграция"
 
 - [ ] **Step 2: Запустить тесты — убедиться, что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter CycleProcessingHandlerTests`
+Run: `dotnet test Control.Tests.Unit --filter CycleProcessingHandlerTests`
 Expected: FAIL — `SetupTask_DoesNotWriteCycle` (цикл пишется) и `InProgress_WithOpenDowntime...` (выпуск учитывается).
 
 - [ ] **Step 3: Переработать обработчик**
 
-`Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs` — заменить тело `ProcessAsync` начиная со строки определения `state` (после получения `currentCounter`, `currentMode`, `immId`, `currentTime`). Полная версия метода:
+`Control.Infrastructure/Handlers/CycleProcessingHandler.cs` — заменить тело `ProcessAsync` начиная со строки определения `state` (после получения `currentCounter`, `currentMode`, `immId`, `currentTime`). Полная версия метода:
 
 ```csharp
     public async SystemTask ProcessAsync(MqttProcessingContext context, CancellationToken ct = default)
@@ -825,21 +825,21 @@ Expected: FAIL — `SetupTask_DoesNotWriteCycle` (цикл пишется) и `I
 Добавить `using` в начало файла:
 
 ```csharp
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
+using Control.Core.Enums;
+using Control.Core.Policies;
 ```
 
 (`EntityTaskStatus` alias и `ImmMode` уже импортированы; `ActiveTaskStatusMap` и `ActiveTaskStatus` — в `Core.Enums`.)
 
 - [ ] **Step 4: Запустить тесты обработчика — все зелёные**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter CycleProcessingHandlerTests`
+Run: `dotnet test Control.Tests.Unit --filter CycleProcessingHandlerTests`
 Expected: PASS — существующие тесты (выпуск при InProgress+auto без простоя считается) + два новых.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
+git add Control.Infrastructure/Handlers/CycleProcessingHandler.cs Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
 git commit -m "feat: гейтинг обработки циклов/выпуска по CycleProcessingPolicy"
 ```
 
@@ -848,19 +848,19 @@ git commit -m "feat: гейтинг обработки циклов/выпуск
 ### Task 7: `DowntimeSettings` + конфигурация
 
 **Files:**
-- Create: `Wintime.Control.Shared/Settings/DowntimeSettings.cs`
-- Modify: `Wintime.Control.API/Program.cs:36` (после `Configure<CorsSettings>`)
-- Modify: `Wintime.Control.API/appsettings.json`
+- Create: `Control.Shared/Settings/DowntimeSettings.cs`
+- Modify: `Control.API/Program.cs:36` (после `Configure<CorsSettings>`)
+- Modify: `Control.API/appsettings.json`
 
 **Interfaces:**
 - Produces: `DowntimeSettings { SectionName, IdleThresholdSeconds, PollingIntervalSeconds }` — потребляется воркером в Task 8.
 
 - [ ] **Step 1: Создать класс настроек**
 
-`Wintime.Control.Shared/Settings/DowntimeSettings.cs`:
+`Control.Shared/Settings/DowntimeSettings.cs`:
 
 ```csharp
-namespace Wintime.Control.Shared.Settings;
+namespace Control.Shared.Settings;
 
 public class DowntimeSettings
 {
@@ -876,17 +876,17 @@ public class DowntimeSettings
 
 - [ ] **Step 2: Зарегистрировать в Program.cs**
 
-`Wintime.Control.API/Program.cs` — добавить после строки `Configure<CorsSettings>` (строка 36):
+`Control.API/Program.cs` — добавить после строки `Configure<CorsSettings>` (строка 36):
 
 ```csharp
 builder.Services.Configure<DowntimeSettings>(builder.Configuration.GetSection(DowntimeSettings.SectionName));
 ```
 
-Убедиться, что в начале файла есть `using Wintime.Control.Shared.Settings;` (он уже используется для других Settings).
+Убедиться, что в начале файла есть `using Control.Shared.Settings;` (он уже используется для других Settings).
 
 - [ ] **Step 3: Добавить секцию в appsettings.json**
 
-`Wintime.Control.API/appsettings.json` — добавить секцию верхнего уровня:
+`Control.API/appsettings.json` — добавить секцию верхнего уровня:
 
 ```json
   "Downtime": {
@@ -897,13 +897,13 @@ builder.Services.Configure<DowntimeSettings>(builder.Configuration.GetSection(Do
 
 - [ ] **Step 4: Сборка**
 
-Run: `dotnet build Wintime.Control.API`
+Run: `dotnet build Control.API`
 Expected: Build succeeded.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Shared/Settings/DowntimeSettings.cs Wintime.Control.API/Program.cs Wintime.Control.API/appsettings.json
+git add Control.Shared/Settings/DowntimeSettings.cs Control.API/Program.cs Control.API/appsettings.json
 git commit -m "feat: DowntimeSettings (порог + период опроса)"
 ```
 
@@ -912,9 +912,9 @@ git commit -m "feat: DowntimeSettings (порог + период опроса)"
 ### Task 8: Воркер `DowntimeDetectionWorker`
 
 **Files:**
-- Create: `Wintime.Control.Infrastructure/Workers/DowntimeDetectionWorker.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/InfrastructureServiceExtensions.cs:100` (в `AddImmStatusWorkers`)
-- Test: `Wintime.Control.Tests.Unit/Workers/DowntimeDetectionWorkerTests.cs`
+- Create: `Control.Infrastructure/Workers/DowntimeDetectionWorker.cs`
+- Modify: `Control.Infrastructure/Services/InfrastructureServiceExtensions.cs:100` (в `AddImmStatusWorkers`)
+- Test: `Control.Tests.Unit/Workers/DowntimeDetectionWorkerTests.cs`
 
 **Interfaces:**
 - Consumes: `DowntimeDecision` (Task 4), `ActiveTaskStatusMap` (Task 1), `IImmStatusCache`, `DowntimeSettings` (Task 7), `Event` (Task 5).
@@ -922,7 +922,7 @@ git commit -m "feat: DowntimeSettings (порог + период опроса)"
 
 - [ ] **Step 1: Написать падающий тест прохода воркера**
 
-`Wintime.Control.Tests.Unit/Workers/DowntimeDetectionWorkerTests.cs`:
+`Control.Tests.Unit/Workers/DowntimeDetectionWorkerTests.cs`:
 
 ```csharp
 using FluentAssertions;
@@ -931,17 +931,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Wintime.Control.Core.Cache;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Workers;
-using Wintime.Control.Shared.Settings;
+using Control.Core.Cache;
+using Control.Core.Constants;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Workers;
+using Control.Shared.Settings;
 using Xunit;
-using EntityTask = Wintime.Control.Core.Entities.ShiftTask;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using EntityTask = Control.Core.Entities.ShiftTask;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Unit.Workers;
+namespace Control.Tests.Unit.Workers;
 
 public class DowntimeDetectionWorkerTests
 {
@@ -972,7 +972,7 @@ public class DowntimeDetectionWorkerTests
     {
         var immId = Guid.NewGuid();
         var db = CreateDb();
-        var imm = new Wintime.Control.Core.Entities.Imm { Id = immId, Name = "T", IsActive = true };
+        var imm = new Control.Core.Entities.Imm { Id = immId, Name = "T", IsActive = true };
         db.Imms.Add(imm);
         db.ShiftTasks.Add(new EntityTask
         {
@@ -991,7 +991,7 @@ public class DowntimeDetectionWorkerTests
         await worker.RunOnceAsync(CancellationToken.None);
 
         var evt = db.Events.Single();
-        evt.EventType.Should().Be(Wintime.Control.Core.Enums.EventType.Downtime);
+        evt.EventType.Should().Be(Control.Core.Enums.EventType.Downtime);
         evt.IsAuto.Should().BeTrue();
         evt.EndTime.Should().BeNull();
         evt.TaskId.Should().NotBeNull();
@@ -1002,15 +1002,15 @@ public class DowntimeDetectionWorkerTests
     {
         var immId = Guid.NewGuid();
         var db = CreateDb();
-        db.Imms.Add(new Wintime.Control.Core.Entities.Imm { Id = immId, Name = "T", IsActive = true });
+        db.Imms.Add(new Control.Core.Entities.Imm { Id = immId, Name = "T", IsActive = true });
         db.ShiftTasks.Add(new EntityTask
         {
             ImmId = immId, Status = EntityTaskStatus.InProgress,
             StartedAt = DateTime.UtcNow.AddHours(-1), PlanQuantity = 100
         });
-        db.Events.Add(new Wintime.Control.Core.Entities.Event
+        db.Events.Add(new Control.Core.Entities.Event
         {
-            ImmId = immId, EventType = Wintime.Control.Core.Enums.EventType.Downtime,
+            ImmId = immId, EventType = Control.Core.Enums.EventType.Downtime,
             StartTime = DateTime.UtcNow.AddMinutes(-5), EndTime = null, IsAuto = true
         });
         db.SaveChanges();
@@ -1032,15 +1032,15 @@ public class DowntimeDetectionWorkerTests
     {
         var immId = Guid.NewGuid();
         var db = CreateDb();
-        db.Imms.Add(new Wintime.Control.Core.Entities.Imm { Id = immId, Name = "T", IsActive = true });
+        db.Imms.Add(new Control.Core.Entities.Imm { Id = immId, Name = "T", IsActive = true });
         db.ShiftTasks.Add(new EntityTask
         {
             ImmId = immId, Status = EntityTaskStatus.InProgress,
             StartedAt = DateTime.UtcNow.AddHours(-1), PlanQuantity = 100
         });
-        db.Events.Add(new Wintime.Control.Core.Entities.Event
+        db.Events.Add(new Control.Core.Entities.Event
         {
-            ImmId = immId, EventType = Wintime.Control.Core.Enums.EventType.Downtime,
+            ImmId = immId, EventType = Control.Core.Enums.EventType.Downtime,
             StartTime = DateTime.UtcNow.AddMinutes(-5), EndTime = null, IsAuto = false // ручной
         });
         db.SaveChanges();
@@ -1061,12 +1061,12 @@ public class DowntimeDetectionWorkerTests
 
 - [ ] **Step 2: Запустить тест — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter DowntimeDetectionWorkerTests`
+Run: `dotnet test Control.Tests.Unit --filter DowntimeDetectionWorkerTests`
 Expected: FAIL — `DowntimeDetectionWorker` не существует.
 
 - [ ] **Step 3: Реализовать воркер**
 
-`Wintime.Control.Infrastructure/Workers/DowntimeDetectionWorker.cs`:
+`Control.Infrastructure/Workers/DowntimeDetectionWorker.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -1074,16 +1074,16 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Shared.Settings;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Core.Interfaces;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+using Control.Shared.Settings;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
 using Task = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Infrastructure.Workers;
+namespace Control.Infrastructure.Workers;
 
 /// <summary>
 /// Фоновый сервис, который при активном задании InProgress автоматически создаёт
@@ -1184,7 +1184,7 @@ public class DowntimeDetectionWorker : BackgroundService
 
 - [ ] **Step 4: Зарегистрировать воркер**
 
-`Wintime.Control.Infrastructure/Services/InfrastructureServiceExtensions.cs` — в методе `AddImmStatusWorkers`, после `AddHostedService<ImmOfflineWorker>()` (строка 100):
+`Control.Infrastructure/Services/InfrastructureServiceExtensions.cs` — в методе `AddImmStatusWorkers`, после `AddHostedService<ImmOfflineWorker>()` (строка 100):
 
 ```csharp
         services.AddHostedService<ImmOfflineWorker>();
@@ -1194,13 +1194,13 @@ public class DowntimeDetectionWorker : BackgroundService
 
 - [ ] **Step 5: Запустить тест — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter DowntimeDetectionWorkerTests`
+Run: `dotnet test Control.Tests.Unit --filter DowntimeDetectionWorkerTests`
 Expected: PASS (3 теста).
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Workers/DowntimeDetectionWorker.cs Wintime.Control.Infrastructure/Services/InfrastructureServiceExtensions.cs Wintime.Control.Tests.Unit/Workers/DowntimeDetectionWorkerTests.cs
+git add Control.Infrastructure/Workers/DowntimeDetectionWorker.cs Control.Infrastructure/Services/InfrastructureServiceExtensions.cs Control.Tests.Unit/Workers/DowntimeDetectionWorkerTests.cs
 git commit -m "feat: DowntimeDetectionWorker — авто-создание/закрытие простоев"
 ```
 
@@ -1211,10 +1211,10 @@ git commit -m "feat: DowntimeDetectionWorker — авто-создание/за�
 PATCH меняет причину + время окончания + комментарий и доступен наладчику; `IsAuto`, `TaskId`, `Comment` в DTO; ручной `StartDowntime` явно `IsAuto=false`.
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Downtime/UpdateDowntimeEventRequestDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Downtime/EventDto.cs`
-- Modify: `Wintime.Control.API/Controllers/DowntimeController.cs`
-- Test: `Wintime.Control.Tests.Integration/Downtime/UpdateDowntimeEventTests.cs`
+- Modify: `Control.Core/DTOs/Downtime/UpdateDowntimeEventRequestDto.cs`
+- Modify: `Control.Core/DTOs/Downtime/EventDto.cs`
+- Modify: `Control.API/Controllers/DowntimeController.cs`
+- Test: `Control.Tests.Integration/Downtime/UpdateDowntimeEventTests.cs`
 
 **Interfaces:**
 - Consumes: `Event` поля (Task 5).
@@ -1222,10 +1222,10 @@ PATCH меняет причину + время окончания + коммен
 
 - [ ] **Step 1: Расширить DTO**
 
-`Wintime.Control.Core/DTOs/Downtime/UpdateDowntimeEventRequestDto.cs`:
+`Control.Core/DTOs/Downtime/UpdateDowntimeEventRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Downtime;
+namespace Control.Core.DTOs.Downtime;
 
 public class UpdateDowntimeEventRequestDto
 {
@@ -1235,7 +1235,7 @@ public class UpdateDowntimeEventRequestDto
 }
 ```
 
-`Wintime.Control.Core/DTOs/Downtime/EventDto.cs` — добавить поля:
+`Control.Core/DTOs/Downtime/EventDto.cs` — добавить поля:
 
 ```csharp
     public string? PersonnelId { get; set; }
@@ -1246,20 +1246,20 @@ public class UpdateDowntimeEventRequestDto
 
 - [ ] **Step 2: Написать падающий интеграционный тест**
 
-`Wintime.Control.Tests.Integration/Downtime/UpdateDowntimeEventTests.cs`. Использовать существующую инфраструктуру интеграционных тестов (`IntegrationTestFactory`) и хелперы аутентификации по образцу других тестов в `Wintime.Control.Tests.Integration`. Если в проекте уже есть базовый класс/фикстура с авторизацией под роль — переиспользовать его; ниже — целевое поведение:
+`Control.Tests.Integration/Downtime/UpdateDowntimeEventTests.cs`. Использовать существующую инфраструктуру интеграционных тестов (`IntegrationTestFactory`) и хелперы аутентификации по образцу других тестов в `Control.Tests.Integration`. Если в проекте уже есть базовый класс/фикстура с авторизацией под роль — переиспользовать его; ниже — целевое поведение:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Downtime;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.DTOs.Downtime;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Downtime;
+namespace Control.Tests.Integration.Downtime;
 
 public class UpdateDowntimeEventTests : IClassFixture<IntegrationTestFactory>
 {
@@ -1321,12 +1321,12 @@ public class UpdateDowntimeEventTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 3: Запустить тест — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter UpdateDowntimeEventTests`
+Run: `dotnet test Control.Tests.Integration --filter UpdateDowntimeEventTests`
 Expected: FAIL — PATCH не принимает `EndTime`/`Comment` и/или роль `Adjuster` запрещена.
 
 - [ ] **Step 4: Переработать `UpdateDowntimeEvent` и `StartDowntime`**
 
-`Wintime.Control.API/Controllers/DowntimeController.cs`:
+`Control.API/Controllers/DowntimeController.cs`:
 
 Заменить атрибут и тело `UpdateDowntimeEvent`:
 
@@ -1409,13 +1409,13 @@ Expected: FAIL — PATCH не принимает `EndTime`/`Comment` и/или �
 
 - [ ] **Step 5: Запустить тест — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter UpdateDowntimeEventTests`
+Run: `dotnet test Control.Tests.Integration --filter UpdateDowntimeEventTests`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Downtime/ Wintime.Control.API/Controllers/DowntimeController.cs Wintime.Control.Tests.Integration/Downtime/UpdateDowntimeEventTests.cs
+git add Control.Core/DTOs/Downtime/ Control.API/Controllers/DowntimeController.cs Control.Tests.Integration/Downtime/UpdateDowntimeEventTests.cs
 git commit -m "feat: редактирование простоя наладчиком (причина+время+комментарий)"
 ```
 
@@ -1434,7 +1434,7 @@ Expected: PASS — весь набor (существующие 125 unit + 21 int
 
 Run:
 ```bash
-dotnet ef database update --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef database update --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: миграция `AddEventTaskIdCommentIsAuto` применена.
 

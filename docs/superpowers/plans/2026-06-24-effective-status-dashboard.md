@@ -4,7 +4,7 @@
 
 **Goal:** Показать эффективное состояние ТПА (6 значений) на десктоп-дашборде (плитки, бейджи, фильтр, KPI-панель, метрика загрузки) и в таймлайне смены, считая состояние одной чистой функцией в Core.
 
-**Architecture:** Чистые функции `ImmEffectiveStatus.Resolve` и `EffectiveStatusTimeline.Build` в `Wintime.Control.Core` (тестируются по матрице `Состояния_ТПА.xlsx`). `ImmController` вычисляет состояние на лету: live — по кешу статусов + порогу + открытым простоям; история — реконструкцией наложением трёх историзированных рядов (сырой статус + интервалы заданий + простои). Фронт только отображает: единый модуль палитры → бейдж, карточка, фильтр, KPI, таймлайн.
+**Architecture:** Чистые функции `ImmEffectiveStatus.Resolve` и `EffectiveStatusTimeline.Build` в `Control.Core` (тестируются по матрице `Состояния_ТПА.xlsx`). `ImmController` вычисляет состояние на лету: live — по кешу статусов + порогу + открытым простоям; история — реконструкцией наложением трёх историзированных рядов (сырой статус + интервалы заданий + простои). Фронт только отображает: единый модуль палитры → бейдж, карточка, фильтр, KPI, таймлайн.
 
 **Tech Stack:** .NET 9 / ASP.NET Core, EF Core 9 + Npgsql, xUnit + FluentAssertions; Vue 3 + Pinia + Element Plus + Tailwind, Vitest (вводится впервые).
 
@@ -23,9 +23,9 @@
 ### Task 1: `ImmEffectiveStatus.Resolve` + константы (Core)
 
 **Files:**
-- Create: `Wintime.Control.Core/Constants/EffectiveStatus.cs`
-- Create: `Wintime.Control.Core/Policies/ImmEffectiveStatus.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`
+- Create: `Control.Core/Constants/EffectiveStatus.cs`
+- Create: `Control.Core/Policies/ImmEffectiveStatus.cs`
+- Test: `Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs`
 
 **Interfaces:**
 - Consumes: `ImmMode.Normalize`, `ImmMode.Auto`, `ImmStatus.Offline` (существуют); `ActiveTaskStatus` enum `{ None, Setup, InProgress }` (существует).
@@ -35,12 +35,12 @@
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
+using Control.Core.Constants;
+using Control.Core.Enums;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class ImmEffectiveStatusTests
 {
@@ -80,14 +80,14 @@ public class ImmEffectiveStatusTests
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter ImmEffectiveStatusTests`
+Run: `dotnet test Control.Tests.Unit --filter ImmEffectiveStatusTests`
 Expected: FAIL — `EffectiveStatus`/`ImmEffectiveStatus` не существуют (ошибка компиляции).
 
 - [ ] **Step 3: Create the constants**
 
-`Wintime.Control.Core/Constants/EffectiveStatus.cs`:
+`Control.Core/Constants/EffectiveStatus.cs`:
 ```csharp
-namespace Wintime.Control.Core.Constants;
+namespace Control.Core.Constants;
 
 /// <summary>
 /// Эффективное состояние ТПА — производное от (сырой режим + статус активного задания +
@@ -107,12 +107,12 @@ public static class EffectiveStatus
 
 - [ ] **Step 4: Implement `Resolve`**
 
-`Wintime.Control.Core/Policies/ImmEffectiveStatus.cs`:
+`Control.Core/Policies/ImmEffectiveStatus.cs`:
 ```csharp
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
+using Control.Core.Constants;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Чистая функция вычисления эффективного состояния ТПА по матрице
@@ -150,13 +150,13 @@ public static class ImmEffectiveStatus
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter ImmEffectiveStatusTests`
+Run: `dotnet test Control.Tests.Unit --filter ImmEffectiveStatusTests`
 Expected: PASS (15 кейсов).
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/Constants/EffectiveStatus.cs Wintime.Control.Core/Policies/ImmEffectiveStatus.cs Wintime.Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs
+git add Control.Core/Constants/EffectiveStatus.cs Control.Core/Policies/ImmEffectiveStatus.cs Control.Tests.Unit/Policies/ImmEffectiveStatusTests.cs
 git commit -m "feat: ImmEffectiveStatus.Resolve — чистая функция эффективного состояния ТПА"
 ```
 
@@ -165,12 +165,12 @@ git commit -m "feat: ImmEffectiveStatus.Resolve — чистая функция 
 ### Task 2: `EffectiveStatusTimeline.Build` + входные типы (Core)
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/EffectiveStatusTimeline.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs`
+- Create: `Control.Core/Policies/EffectiveStatusTimeline.cs`
+- Test: `Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs`
 
 **Interfaces:**
 - Consumes: `ImmEffectiveStatus.Resolve` (Task 1), `ActiveTaskStatus`, `ImmStatus`.
-- Produces (все record-типы в файле `EffectiveStatusTimeline.cs`, namespace `Wintime.Control.Core.Policies`):
+- Produces (все record-типы в файле `EffectiveStatusTimeline.cs`, namespace `Control.Core.Policies`):
   - `record RawSegment(string Status, DateTime Start, DateTime End)`
   - `record TaskInterval(ActiveTaskStatus Status, DateTime Start, DateTime End)`
   - `record Interval(DateTime Start, DateTime End)`
@@ -181,12 +181,12 @@ git commit -m "feat: ImmEffectiveStatus.Resolve — чистая функция 
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
+using Control.Core.Constants;
+using Control.Core.Enums;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class EffectiveStatusTimelineTests
 {
@@ -262,17 +262,17 @@ public class EffectiveStatusTimelineTests
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter EffectiveStatusTimelineTests`
+Run: `dotnet test Control.Tests.Unit --filter EffectiveStatusTimelineTests`
 Expected: FAIL — типы/метод не существуют.
 
 - [ ] **Step 3: Implement `Build` + типы**
 
-`Wintime.Control.Core/Policies/EffectiveStatusTimeline.cs`:
+`Control.Core/Policies/EffectiveStatusTimeline.cs`:
 ```csharp
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Enums;
+using Control.Core.Constants;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 public record RawSegment(string Status, DateTime Start, DateTime End);
 public record TaskInterval(ActiveTaskStatus Status, DateTime Start, DateTime End);
@@ -334,13 +334,13 @@ public static class EffectiveStatusTimeline
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter EffectiveStatusTimelineTests`
+Run: `dotnet test Control.Tests.Unit --filter EffectiveStatusTimelineTests`
 Expected: PASS (4 кейса).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/EffectiveStatusTimeline.cs Wintime.Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs
+git add Control.Core/Policies/EffectiveStatusTimeline.cs Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs
 git commit -m "feat: EffectiveStatusTimeline.Build — реконструкция эффективного таймлайна наложением рядов"
 ```
 
@@ -349,10 +349,10 @@ git commit -m "feat: EffectiveStatusTimeline.Build — реконструкци�
 ### Task 3: Live-контракт — `EffectiveStatus` в `GET /imm` и `GET /imm/{id}/status`
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Imm/ImmDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Imm/ImmStatusDto.cs`
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs`
-- Test: `Wintime.Control.Tests.Integration/Imm/EffectiveStatusTests.cs` (create)
+- Modify: `Control.Core/DTOs/Imm/ImmDto.cs`
+- Modify: `Control.Core/DTOs/Imm/ImmStatusDto.cs`
+- Modify: `Control.API/Controllers/ImmController.cs`
+- Test: `Control.Tests.Integration/Imm/EffectiveStatusTests.cs` (create)
 
 **Interfaces:**
 - Consumes: `ImmEffectiveStatus.Resolve` (Task 1), `ActiveTaskStatusMap.From` (существует), `IImmStatusCache.GetEntry` → `ImmStatusEntry(ImmId, Status, SinceUtc)`, `DowntimeSettings.IdleThresholdSeconds`.
@@ -360,21 +360,21 @@ git commit -m "feat: EffectiveStatusTimeline.Build — реконструкци�
 
 - [ ] **Step 1: Write the failing integration test**
 
-`Wintime.Control.Tests.Integration/Imm/EffectiveStatusTests.cs`:
+`Control.Tests.Integration/Imm/EffectiveStatusTests.cs`:
 ```csharp
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Cache;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.DTOs.Imm;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Cache;
+using Control.Core.Constants;
+using Control.Core.DTOs.Imm;
+using Control.Core.Entities;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Imm;
+namespace Control.Tests.Integration.Imm;
 
 [Collection("Integration")]
 public class EffectiveStatusTests : IClassFixture<IntegrationTestFactory>
@@ -417,7 +417,7 @@ public class EffectiveStatusTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter EffectiveStatusTests`
+Run: `dotnet test Control.Tests.Integration --filter EffectiveStatusTests`
 Expected: FAIL — `ImmDto.EffectiveStatus` не существует (компиляция) либо `null`.
 
 - [ ] **Step 3: Add DTO fields**
@@ -436,8 +436,8 @@ Expected: FAIL — `ImmDto.EffectiveStatus` не существует (комп�
 В `ImmController` добавить зависимость `IOptions<DowntimeSettings>`:
 ```csharp
 using Microsoft.Extensions.Options;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Shared.Settings;
+using Control.Core.Policies;
+using Control.Shared.Settings;
 // ...
 private readonly DowntimeSettings _downtime;
 
@@ -500,18 +500,18 @@ var effective = ImmEffectiveStatus.Resolve(rawForEff, taskForEff, hasOpenDt, thr
 
 - [ ] **Step 6: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter EffectiveStatusTests`
+Run: `dotnet test Control.Tests.Integration --filter EffectiveStatusTests`
 Expected: PASS.
 
 - [ ] **Step 7: Build whole solution**
 
-Run: `dotnet build Wintime.Control.sln --configuration Debug`
+Run: `dotnet build Control.sln --configuration Debug`
 Expected: Build succeeded.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Imm/ImmDto.cs Wintime.Control.Core/DTOs/Imm/ImmStatusDto.cs Wintime.Control.API/Controllers/ImmController.cs Wintime.Control.Tests.Integration/Imm/EffectiveStatusTests.cs
+git add Control.Core/DTOs/Imm/ImmDto.cs Control.Core/DTOs/Imm/ImmStatusDto.cs Control.API/Controllers/ImmController.cs Control.Tests.Integration/Imm/EffectiveStatusTests.cs
 git commit -m "feat: EffectiveStatus в live-эндпоинтах ТПА (список + статус)"
 ```
 
@@ -520,9 +520,9 @@ git commit -m "feat: EffectiveStatus в live-эндпоинтах ТПА (спи
 ### Task 4: История — endpoint `GET /imm/{id}/effective-status-history`
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Imm/EffectiveStatusSegmentDto.cs`
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs`
-- Test: `Wintime.Control.Tests.Integration/Imm/EffectiveStatusHistoryTests.cs` (create)
+- Create: `Control.Core/DTOs/Imm/EffectiveStatusSegmentDto.cs`
+- Modify: `Control.API/Controllers/ImmController.cs`
+- Test: `Control.Tests.Integration/Imm/EffectiveStatusHistoryTests.cs` (create)
 
 **Interfaces:**
 - Consumes: `EffectiveStatusTimeline.Build` + record-типы (Task 2); `ImmStatusHistory`, `ShiftTask`, `Event` (существуют).
@@ -530,22 +530,22 @@ git commit -m "feat: EffectiveStatus в live-эндпоинтах ТПА (спи
 
 - [ ] **Step 1: Write the failing integration test**
 
-`Wintime.Control.Tests.Integration/Imm/EffectiveStatusHistoryTests.cs`:
+`Control.Tests.Integration/Imm/EffectiveStatusHistoryTests.cs`:
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.DTOs.Imm;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Constants;
+using Control.Core.DTOs.Imm;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Imm;
+namespace Control.Tests.Integration.Imm;
 
 [Collection("Integration")]
 public class EffectiveStatusHistoryTests : IClassFixture<IntegrationTestFactory>
@@ -604,14 +604,14 @@ public class EffectiveStatusHistoryTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter EffectiveStatusHistoryTests`
+Run: `dotnet test Control.Tests.Integration --filter EffectiveStatusHistoryTests`
 Expected: FAIL — `EffectiveStatusSegmentDto` / endpoint не существуют.
 
 - [ ] **Step 3: Create DTO**
 
-`Wintime.Control.Core/DTOs/Imm/EffectiveStatusSegmentDto.cs`:
+`Control.Core/DTOs/Imm/EffectiveStatusSegmentDto.cs`:
 ```csharp
-namespace Wintime.Control.Core.DTOs.Imm;
+namespace Control.Core.DTOs.Imm;
 
 public class EffectiveStatusSegmentDto
 {
@@ -697,18 +697,18 @@ public async Task<ActionResult<IEnumerable<EffectiveStatusSegmentDto>>> GetImmEf
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter EffectiveStatusHistoryTests`
+Run: `dotnet test Control.Tests.Integration --filter EffectiveStatusHistoryTests`
 Expected: PASS.
 
 - [ ] **Step 6: Run full backend test suite**
 
-Run: `dotnet test Wintime.Control.sln`
+Run: `dotnet test Control.sln`
 Expected: PASS — все unit + integration (включая ранее существовавшие 226+24).
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Imm/EffectiveStatusSegmentDto.cs Wintime.Control.API/Controllers/ImmController.cs Wintime.Control.Tests.Integration/Imm/EffectiveStatusHistoryTests.cs
+git add Control.Core/DTOs/Imm/EffectiveStatusSegmentDto.cs Control.API/Controllers/ImmController.cs Control.Tests.Integration/Imm/EffectiveStatusHistoryTests.cs
 git commit -m "feat: endpoint истории эффективного состояния ТПА (effective-status-history)"
 ```
 
@@ -717,10 +717,10 @@ git commit -m "feat: endpoint истории эффективного состо
 ### Task 5: Vitest + модуль палитры `effectiveStatus.js`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/package.json`
-- Create: `Wintime-Control-Frontend/vitest.config.js`
-- Create: `Wintime-Control-Frontend/src/constants/effectiveStatus.js`
-- Test: `Wintime-Control-Frontend/src/constants/__tests__/effectiveStatus.spec.js`
+- Modify: `Control-Frontend/package.json`
+- Create: `Control-Frontend/vitest.config.js`
+- Create: `Control-Frontend/src/constants/effectiveStatus.js`
+- Test: `Control-Frontend/src/constants/__tests__/effectiveStatus.spec.js`
 
 **Interfaces:**
 - Produces: `EFFECTIVE_STATUS` (объект, ключи = 6 состояний, поля `label,bg,text,dot,border,hex`), `EFFECTIVE_STATUS_KEYS` (массив ключей), `getEffectiveStatusMeta(key)` (с fallback на `Offline`).
@@ -735,12 +735,12 @@ git commit -m "feat: endpoint истории эффективного состо
 
 - [ ] **Step 2: Install**
 
-Run: `cd Wintime-Control-Frontend && npm install`
+Run: `cd Control-Frontend && npm install`
 Expected: vitest установлен, без ошибок.
 
 - [ ] **Step 3: Create vitest config**
 
-`Wintime-Control-Frontend/vitest.config.js`:
+`Control-Frontend/vitest.config.js`:
 ```js
 import { defineConfig } from 'vitest/config'
 import { resolve } from 'path'
@@ -791,7 +791,7 @@ describe('EFFECTIVE_STATUS', () => {
 
 - [ ] **Step 5: Run test to verify it fails**
 
-Run: `cd Wintime-Control-Frontend && npm run test`
+Run: `cd Control-Frontend && npm run test`
 Expected: FAIL — модуль `@/constants/effectiveStatus` не существует.
 
 - [ ] **Step 6: Create the palette module**
@@ -818,13 +818,13 @@ export function getEffectiveStatusMeta(key) {
 
 - [ ] **Step 7: Run test to verify it passes**
 
-Run: `cd Wintime-Control-Frontend && npm run test`
+Run: `cd Control-Frontend && npm run test`
 Expected: PASS.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/package.json Wintime-Control-Frontend/package-lock.json Wintime-Control-Frontend/vitest.config.js Wintime-Control-Frontend/src/constants/effectiveStatus.js Wintime-Control-Frontend/src/constants/__tests__/effectiveStatus.spec.js
+git add Control-Frontend/package.json Control-Frontend/package-lock.json Control-Frontend/vitest.config.js Control-Frontend/src/constants/effectiveStatus.js Control-Frontend/src/constants/__tests__/effectiveStatus.spec.js
 git commit -m "test: настройка Vitest + единый модуль палитры эффективных состояний"
 ```
 
@@ -833,7 +833,7 @@ git commit -m "test: настройка Vitest + единый модуль па�
 ### Task 6: `ImmStatusBadge.vue` → эффективная палитра
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/components/dashboard/ImmStatusBadge.vue`
+- Modify: `Control-Frontend/src/components/dashboard/ImmStatusBadge.vue`
 
 **Interfaces:**
 - Consumes: `getEffectiveStatusMeta` / `EFFECTIVE_STATUS_KEYS` (Task 5).
@@ -865,13 +865,13 @@ const label = computed(() => config.value.label)
 
 - [ ] **Step 2: Verify build**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: build succeeded, без ошибок про `ImmStatusBadge`.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/components/dashboard/ImmStatusBadge.vue
+git add Control-Frontend/src/components/dashboard/ImmStatusBadge.vue
 git commit -m "feat: ImmStatusBadge на эффективных состояниях ТПА"
 ```
 
@@ -880,8 +880,8 @@ git commit -m "feat: ImmStatusBadge на эффективных состояни
 ### Task 7: Стор дашборда — геттеры, фильтр, метрика загрузки
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/stores/dashboard.js`
-- Test: `Wintime-Control-Frontend/src/stores/__tests__/dashboard.spec.js` (create)
+- Modify: `Control-Frontend/src/stores/dashboard.js`
+- Test: `Control-Frontend/src/stores/__tests__/dashboard.spec.js` (create)
 
 **Interfaces:**
 - Consumes: эффективное поле `effectiveStatus` из API (Task 3).
@@ -940,7 +940,7 @@ describe('dashboard store — эффективные состояния', () => 
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd Wintime-Control-Frontend && npm run test -- dashboard`
+Run: `cd Control-Frontend && npm run test -- dashboard`
 Expected: FAIL — `downtimeImms`/`noTaskImms`/`unplannedImms` не существуют, `overallEfficiency` считает по `Auto`/`Manual`.
 
 - [ ] **Step 3: Update getters**
@@ -978,13 +978,13 @@ Expected: FAIL — `downtimeImms`/`noTaskImms`/`unplannedImms` не сущест
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `cd Wintime-Control-Frontend && npm run test -- dashboard`
+Run: `cd Control-Frontend && npm run test -- dashboard`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/stores/dashboard.js Wintime-Control-Frontend/src/stores/__tests__/dashboard.spec.js
+git add Control-Frontend/src/stores/dashboard.js Control-Frontend/src/stores/__tests__/dashboard.spec.js
 git commit -m "feat: стор дашборда на эффективных состояниях + тесты геттеров"
 ```
 
@@ -993,8 +993,8 @@ git commit -m "feat: стор дашборда на эффективных со�
 ### Task 8: `DashboardView.vue` (KPI вариант B + фильтр) и `ImmCard.vue`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/dashboard/DashboardView.vue`
-- Modify: `Wintime-Control-Frontend/src/components/dashboard/ImmCard.vue`
+- Modify: `Control-Frontend/src/views/dashboard/DashboardView.vue`
+- Modify: `Control-Frontend/src/components/dashboard/ImmCard.vue`
 
 **Interfaces:**
 - Consumes: геттеры стора (Task 7), `EFFECTIVE_STATUS`/`getEffectiveStatusMeta` (Task 5), `imm.effectiveStatus` через `imm.status` (Task 7 маппинг).
@@ -1038,7 +1038,7 @@ const borderColor = computed(() => getEffectiveStatusMeta(props.imm.status).bord
 
 - [ ] **Step 5: Verify build**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: build succeeded.
 
 - [ ] **Step 6: Manual smoke check**
@@ -1048,7 +1048,7 @@ Expected: build succeeded.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/dashboard/DashboardView.vue Wintime-Control-Frontend/src/components/dashboard/ImmCard.vue
+git add Control-Frontend/src/views/dashboard/DashboardView.vue Control-Frontend/src/components/dashboard/ImmCard.vue
 git commit -m "feat: дашборд на эффективных состояниях — KPI (7 карточек), фильтр, карточка ТПА"
 ```
 
@@ -1057,9 +1057,9 @@ git commit -m "feat: дашборд на эффективных состояни
 ### Task 9: Таймлайн смены — `api`, `ImmDetailModal.vue`, `ShiftTimeline.vue`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/api/dashboard.js`
-- Modify: `Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue`
-- Modify: `Wintime-Control-Frontend/src/components/dashboard/ShiftTimeline.vue`
+- Modify: `Control-Frontend/src/api/dashboard.js`
+- Modify: `Control-Frontend/src/views/dashboard/ImmDetailModal.vue`
+- Modify: `Control-Frontend/src/components/dashboard/ShiftTimeline.vue`
 
 **Interfaces:**
 - Consumes: endpoint `effective-status-history` (Task 4) → сегменты `{ effectiveStatus, changedAt, endedAt }`; `EFFECTIVE_STATUS`/`getEffectiveStatusMeta` (Task 5).
@@ -1136,18 +1136,18 @@ const summary = computed(() => {
 
 - [ ] **Step 4: Verify build**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: build succeeded.
 
 - [ ] **Step 5: Run all frontend tests**
 
-Run: `cd Wintime-Control-Frontend && npm run test`
+Run: `cd Control-Frontend && npm run test`
 Expected: PASS (палитра + стор).
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/api/dashboard.js Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue Wintime-Control-Frontend/src/components/dashboard/ShiftTimeline.vue
+git add Control-Frontend/src/api/dashboard.js Control-Frontend/src/views/dashboard/ImmDetailModal.vue Control-Frontend/src/components/dashboard/ShiftTimeline.vue
 git commit -m "feat: таймлайн смены на эффективных состояниях (история + легенда + итоги)"
 ```
 
@@ -1164,7 +1164,7 @@ git commit -m "feat: таймлайн смены на эффективных с�
 В `Start-DevEnv.ps1`, в блоке «── 3. Тесты ──» внутри `if (-not $SkipTests) { ... }`, после блока `dotnet test` (после `Write-Ok "Все тесты прошли"`), добавить:
 ```powershell
     Write-Step "Запуск frontend-тестов (Vitest)..."
-    Push-Location "$root\Wintime-Control-Frontend"
+    Push-Location "$root\Control-Frontend"
     try {
         if (-not (Test-Path 'node_modules')) { npm install }
         npm run test
@@ -1192,7 +1192,7 @@ Expected: `parse ok` (нет ошибок парсинга).
 
 Дашборд показывает **эффективное состояние** = `ImmEffectiveStatus.Resolve(сырой режим,
 статус активного задания, открытый простой, порог пройден)` — чистая функция в
-`Wintime.Control.Core/Policies`. 6 значений: `Production` (Работа), `Setup` (Наладка),
+`Control.Core/Policies`. 6 значений: `Production` (Работа), `Setup` (Наладка),
 `Downtime` (Простой), `Unplanned` (Работа без задания), `NoTask` (Без задания),
 `Offline` (Нет связи). Сырой `mode` по-прежнему хранится в `ImmStatusHistory`;
 эффективное состояние **не хранится** — вычисляется на лету (для истории —

@@ -17,7 +17,7 @@
 - Двойной доступ: дашборды `http://<IP>:5000`, планшеты `https://<IP>` (порт контейнера 8443 → хост 443) с mkcert-сертификатом; корневой CA — только на планшеты.
 - Эмулятор в пилоте **не разворачивается**.
 - Все `DateTime` в EF-запросах — `Kind=Utc` (правило Npgsql проекта; на деплой не влияет, но не нарушать).
-- Локальные теги образов: `wintime/api:pilot`, `wintime/connector:pilot`. Базовые: `postgres:16-alpine`, `eclipse-mosquitto:2.0`.
+- Локальные теги образов: `control/api:pilot`, `control/connector:pilot`. Базовые: `postgres:16-alpine`, `eclipse-mosquitto:2.0`.
 - Env-ключи коннектора (проверено по `Program.cs`/`Settings.cs`): `Connector__Source`, `Connector__SourcePath`, `Connector__ConfigDir`, `Mqtt__BrokerHost`, `Mqtt__Port`.
 - Env-ключи API: `ASPNETCORE_URLS`, `ASPNETCORE_Kestrel__Certificates__Default__Path/Password`, `Https__Redirect`, `ConnectionStrings__DefaultConnection`, `MqttSettings__BrokerUrl`, `Bootstrap__AdminPassword`.
 - mkcert `-pkcs12` создаёт PFX с фиксированным паролем `changeit` → `CERT_PASSWORD=changeit`.
@@ -30,14 +30,14 @@
 Единственная правка кода. В Production `UseHttpsRedirection` редиректит http→https и ломает http-дашборды. Прячем за конфиг-флаг `Https:Redirect` (дефолт `true` — прежнее поведение).
 
 **Files:**
-- Modify: `Wintime.Control.API/Program.cs:220-223`
+- Modify: `Control.API/Program.cs:220-223`
 
 **Interfaces:**
 - Produces: конфиг-ключ `Https:Redirect` (bool, дефолт `true`). Пилотный `.env` задаёт `Https__Redirect=false`.
 
 - [ ] **Step 1: Внести правку**
 
-Заменить блок в `Wintime.Control.API/Program.cs` (строки 220-223):
+Заменить блок в `Control.API/Program.cs` (строки 220-223):
 
 ```csharp
 // В development среде отключаем HTTPS редирект для корректной работы preflight запросов
@@ -61,13 +61,13 @@ if (!app.Environment.IsDevelopment() && builder.Configuration.GetValue("Https:Re
 
 - [ ] **Step 2: Собрать API**
 
-Run: `dotnet build Wintime.Control.API -c Release`
+Run: `dotnet build Control.API -c Release`
 Expected: `Build succeeded`, 0 ошибок.
 
 - [ ] **Step 3: Коммит**
 
 ```bash
-git add Wintime.Control.API/Program.cs
+git add Control.API/Program.cs
 git commit -m "feat(api): gate HttpsRedirection behind Https:Redirect flag"
 ```
 
@@ -101,20 +101,20 @@ $ControlRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path   # корен
 $ConnRoot    = (Resolve-Path (Join-Path $ScriptDir $ConnectorRepo)).Path
 
 Write-Host "==> 1/5 Сборка фронта API..."
-Push-Location (Join-Path $ControlRoot "Wintime-Control-Frontend")
+Push-Location (Join-Path $ControlRoot "Control-Frontend")
 npm ci
 npm run build
 Pop-Location
 
 Write-Host "==> 2/5 Publish + образ API..."
 Push-Location $ControlRoot
-dotnet publish Wintime.Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
-docker build -f Wintime.Control.API\Dockerfile.prod -t wintime/api:pilot .
+dotnet publish Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
+docker build -f Control.API\Dockerfile.prod -t control/api:pilot .
 Pop-Location
 
 Write-Host "==> 3/5 Образ коннектора..."
 Push-Location $ConnRoot
-docker build -f Dockerfile -t wintime/connector:pilot .
+docker build -f Dockerfile -t control/connector:pilot .
 Pop-Location
 
 Write-Host "==> 4/5 Базовые образы..."
@@ -124,8 +124,8 @@ docker pull eclipse-mosquitto:2.0
 Write-Host "==> 5/5 docker save -> $OutDir\images ..."
 $imgDir = Join-Path $ScriptDir "dist\images"
 New-Item -ItemType Directory -Force $imgDir | Out-Null
-docker save wintime/api:pilot        -o (Join-Path $imgDir "api.tar")
-docker save wintime/connector:pilot  -o (Join-Path $imgDir "connector.tar")
+docker save control/api:pilot        -o (Join-Path $imgDir "api.tar")
+docker save control/connector:pilot  -o (Join-Path $imgDir "connector.tar")
 docker save postgres:16-alpine       -o (Join-Path $imgDir "postgres.tar")
 docker save eclipse-mosquitto:2.0    -o (Join-Path $imgDir "mosquitto.tar")
 
@@ -139,8 +139,8 @@ Expected: завершается без ошибок; в `deploy/pzp/dist/images
 
 - [ ] **Step 3: Проверить round-trip загрузки**
 
-Run: `docker image rm wintime/connector:pilot; docker load -i dist/images/connector.tar`
-Expected: `Loaded image: wintime/connector:pilot`.
+Run: `docker image rm control/connector:pilot; docker load -i dist/images/connector.tar`
+Expected: `Loaded image: control/connector:pilot`.
 
 - [ ] **Step 4: Коммит** (сам скрипт; `dist/` — в .gitignore, Task 6)
 
@@ -161,7 +161,7 @@ git commit -m "build(pzp): image build-and-save script for offline delivery"
 - Create: `deploy/pzp/package/config/machine-01.json`
 
 **Interfaces:**
-- Consumes: образы `wintime/api:pilot`, `wintime/connector:pilot`, `postgres:16-alpine`, `eclipse-mosquitto:2.0` (Task 2); сертификат `certs/pzp.pfx` (Task 4).
+- Consumes: образы `control/api:pilot`, `control/connector:pilot`, `postgres:16-alpine`, `eclipse-mosquitto:2.0` (Task 2); сертификат `certs/pzp.pfx` (Task 4).
 - Produces: рабочий стек; топик `control/imm/<immId>/telemetry`.
 
 - [ ] **Step 1: compose**
@@ -176,14 +176,14 @@ services:
     image: postgres:16-alpine
     container_name: wtctrl-pzp-postgres
     environment:
-      POSTGRES_DB: WintimeControlDb
+      POSTGRES_DB: ControlDb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     command: postgres -c shared_buffers=128MB -c max_connections=20
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d WintimeControlDb"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ControlDb"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -202,7 +202,7 @@ services:
     networks: [wtctrl]
 
   api:
-    image: wintime/api:pilot
+    image: control/api:pilot
     container_name: wtctrl-pzp-api
     depends_on:
       postgres:
@@ -216,7 +216,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${CERT_PASSWORD}
       DOTNET_gcServer: "0"
       Https__Redirect: "${HTTPS_REDIRECT}"
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
       MqttSettings__BrokerUrl: mosquitto
       Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD}
     ports:
@@ -229,7 +229,7 @@ services:
     networks: [wtctrl]
 
   connector:
-    image: wintime/connector:pilot
+    image: control/connector:pilot
     container_name: wtctrl-pzp-connector
     depends_on:
       mosquitto:
@@ -261,7 +261,7 @@ networks:
 Create `deploy/pzp/package/.env.example`:
 
 ```dotenv
-# Wintime Control — пилотный деплой (ПЗП). Заполнить и сохранить как ".env".
+# Control — пилотный деплой (ПЗП). Заполнить и сохранить как ".env".
 # Пароль PostgreSQL (любая надёжная строка)
 DB_PASSWORD=change-me-db
 # Пароль первого администратора (логин: admin)
@@ -430,8 +430,8 @@ pause >nul
 :: Требует прав администратора. ПКМ -> Запуск от имени администратора.
 net session >nul 2>&1
 if %errorlevel% neq 0 ( echo Запустите этот файл от имени Администратора. & pause & exit /b 1 )
-netsh advfirewall firewall add rule name="Wintime Control HTTP 5000" dir=in action=allow protocol=TCP localport=5000
-netsh advfirewall firewall add rule name="Wintime Control HTTPS 443" dir=in action=allow protocol=TCP localport=443
+netsh advfirewall firewall add rule name="Control HTTP 5000" dir=in action=allow protocol=TCP localport=5000
+netsh advfirewall firewall add rule name="Control HTTPS 443" dir=in action=allow protocol=TCP localport=443
 echo Правила брандмауэра добавлены (TCP 5000 и 443). Нажмите любую клавишу.
 pause >nul
 ```
@@ -441,7 +441,7 @@ pause >nul
 Run: `deploy\pzp\package\1-load-images.bat` (после Task 2 — образы в `images\`, для проверки временно скопировать/симлинкнуть `dist\images` → `package\images`)
 Expected: 4 образа загружены без ошибок.
 
-Run (от админа): `deploy\pzp\package\3-allow-lan.bat`, затем `netsh advfirewall firewall show rule name="Wintime Control HTTPS 443"`
+Run (от админа): `deploy\pzp\package\3-allow-lan.bat`, затем `netsh advfirewall firewall show rule name="Control HTTPS 443"`
 Expected: правило показано (Enabled: Yes, LocalPort: 443).
 
 - [ ] **Step 5: Коммит**
@@ -478,7 +478,7 @@ deploy/pzp/package/.env
 Create `deploy/pzp/package/CONFIG_GUIDE.md`:
 
 ````markdown
-# Инструкция по настройке пилота Wintime Control (ПЗП)
+# Инструкция по настройке пилота Control (ПЗП)
 
 Помощник работает только внутри этой папки. Все команды — двойным кликом по `.bat`.
 Правки текстовых файлов делает автор удалённо (или помощник под диктовку).
@@ -637,4 +637,4 @@ git commit -m "docs(pzp): package assembly guide + local dry-run checklist"
 - **Авто-миграции** → Global Constraints; фактически проверяется подъёмом api в Task 7.
 - **Критерии приёмки спеки** → Task 7 (шаги 4-8) покрывают все, кроме реального шлюза (блокируется железом; полевой прогон — по TESTING_ONSITE коннектора).
 - **Placeholder-скан:** плейсхолдеры `<LAN-IP>`, `<GUID>`, `REPLACE_...` — намеренные значения площадки, не TODO. Кода-заглушек нет.
-- **Type/consistency:** env-ключи и теги образов согласованы между Task 2/3/5/7 (`wintime/api:pilot`, `wintime/connector:pilot`, `Https__Redirect`, `Connector__*`).
+- **Type/consistency:** env-ключи и теги образов согласованы между Task 2/3/5/7 (`control/api:pilot`, `control/connector:pilot`, `Https__Redirect`, `Connector__*`).

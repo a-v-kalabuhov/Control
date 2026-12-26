@@ -128,7 +128,7 @@ public static class MoldImmCompatibility
 
 ## UI
 
-**Справочник ПФ ([MoldDictionary.vue](../../../Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue))**
+**Справочник ПФ ([MoldDictionary.vue](../../../Control-Frontend/src/views/dictionary/MoldDictionary.vue))**
 
 - Поле «Совместимые ТПА» в диалоге: `el-select multiple filterable clearable`. Опции — активные
   ТПА плюс уже связанные архивные этой ПФ с пометкой «(архив)». Архивные опции **не** `disabled`:
@@ -138,7 +138,7 @@ public static class MoldImmCompatibility
 - ТПА загружаются из `immApi` при открытии диалога.
 - Колонка таблицы «ТПА»: имена через запятую (архивные с «(архив)») или серое «любой».
 
-**Форма задания ([TaskFormModal.vue](../../../Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue))**
+**Форма задания ([TaskFormModal.vue](../../../Control-Frontend/src/views/tasks/TaskFormModal.vue))**
 
 - `availableMolds`: к фильтру по типу изделия заказа добавляется условие — если ТПА выбран,
   остаются только ПФ, у которых `compatibleImms` пуст или содержит `form.immId`.

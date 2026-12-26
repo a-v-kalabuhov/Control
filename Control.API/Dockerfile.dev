@@ -1,0 +1,37 @@
+# Stage 1: Build Vue frontend
+FROM node:20-alpine AS frontend-build
+WORKDIR /web
+COPY Control-Frontend/package*.json ./
+RUN npm ci
+COPY Control-Frontend/ ./
+COPY VERSION /VERSION
+RUN npm run build
+
+# Stage 2: Build .NET app
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+WORKDIR /src
+
+COPY ["Control.API/Control.API.csproj", "Control.API/"]
+COPY ["Control.Core/Control.Core.csproj", "Control.Core/"]
+COPY ["Control.Infrastructure/Control.Infrastructure.csproj", "Control.Infrastructure/"]
+COPY ["Control.Shared/Control.Shared.csproj", "Control.Shared/"]
+
+RUN dotnet restore "Control.API/Control.API.csproj" /p:SkipFrontendBuild=true
+
+COPY . .
+COPY --from=frontend-build /Control.API/wwwroot Control.API/wwwroot/
+
+WORKDIR "/src/Control.API"
+RUN dotnet publish "Control.API.csproj" -c Release -o /app/publish /p:UseAppHost=false /p:SkipFrontendBuild=true
+
+# Stage 3: Runtime
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
+USER app
+COPY --from=build --chown=app:app /app/publish .
+COPY --from=frontend-build --chown=app:app /Control.API/wwwroot ./wwwroot/
+EXPOSE 8080
+ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_ENVIRONMENT=Production
+ENTRYPOINT ["dotnet", "Control.API.dll"]

@@ -5,7 +5,7 @@ services:
     image: postgres:16-alpine
     container_name: wtctrl-dev-postgres
     environment:
-      POSTGRES_DB: WintimeControlDb
+      POSTGRES_DB: ControlDb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
     ports:
@@ -13,13 +13,13 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d WintimeControlDb"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ControlDb"]
       interval: 5s
       timeout: 3s
       retries: 20
     restart: unless-stopped
     networks:
-      - wintime-control-network
+      - control-network
 
   mosquitto:
     image: eclipse-mosquitto:2.0
@@ -28,38 +28,38 @@ services:
       - "1883:1883"
       - "9001:9001"
     volumes:
-      - ./Wintime.Control.API/MQTT/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./Control.API/MQTT/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto_data:/mosquitto/data
     restart: unless-stopped
     networks:
-      - wintime-control-network
+      - control-network
 
   migrations:
     build:
       context: .
-      dockerfile: Wintime.Control.Migrations/Dockerfile.dev
+      dockerfile: Control.Migrations/Dockerfile.dev
     container_name: wtctrl-dev-migrations
     environment:
-      - ConnectionStrings__DefaultConnection=Host=postgres;Database=WintimeControlDb;Username=postgres;Password=password;
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=ControlDb;Username=postgres;Password=password;
       - Installation__Id=11111111-1111-1111-1111-111111111111
     depends_on:
       postgres:
         condition: service_healthy
     restart: "no"
     networks:
-      - wintime-control-network
+      - control-network
 
   api:
     build:
       context: .
-      dockerfile: Wintime.Control.API/Dockerfile.dev
+      dockerfile: Control.API/Dockerfile.dev
     container_name: wtctrl-dev-api
     ports:
       - "5000:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Docker
       - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__DefaultConnection=Host=postgres;Database=WintimeControlDb;Username=postgres;Password=password;
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=ControlDb;Username=postgres;Password=password;
       - MqttSettings__BrokerUrl=mosquitto
     depends_on:
       migrations:
@@ -74,12 +74,12 @@ services:
       retries: 10
       start_period: 20s
     networks:
-      - wintime-control-network
+      - control-network
 
   emulator:
     build:
       context: .
-      dockerfile: Wintime.Control.Emulator/Dockerfile.dev
+      dockerfile: Control.Emulator/Dockerfile.dev
     container_name: wtctrl-dev-emulator
     ports:
       - "5002:8080"
@@ -94,7 +94,7 @@ services:
         condition: service_started
     restart: unless-stopped
     networks:
-      - wintime-control-network
+      - control-network
 
 volumes:
   postgres_data:
@@ -102,5 +102,5 @@ volumes:
   mosquitto_data:
 
 networks:
-  wintime-control-network:
+  control-network:
     driver: bridge

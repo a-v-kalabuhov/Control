@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Идентификатор формата: `"format": "wintime-control-template"`, `"formatVersion": 1`.
+- Идентификатор формата: `"format": "control-template"`, `"formatVersion": 1`.
 - В `template` ровно поля панели: `name, manufacturer, model, version, author, connectorType, jsonConfig`. Не экспортировать `id`, `createdAt`, `updatedAt`, `isActive`.
 - `jsonConfig` в файле — вложенный объект, не строка.
 - Нормализация экспорта: `manufacturer/model/author`: `null` → `""`; `connectorType`: пусто → `null`; `version`: пусто → `"1.0"`.
@@ -20,7 +20,7 @@
 - Тексты ошибок (дословно):
   - «Шаблон содержит некорректную JSON-конфигурацию»
   - «Файл не является корректным JSON»
-  - «Файл не является шаблоном Wintime Control»
+  - «Файл не является шаблоном Control»
   - «Версия формата N не поддерживается» (N — значение из файла)
   - «В файле нет наименования шаблона»
   - «JSON-конфигурация в файле должна быть объектом»
@@ -32,18 +32,18 @@
 
 | Файл | Действие | Ответственность |
 |---|---|---|
-| `Wintime-Control-Frontend/src/utils/templateFile.js` | Create | Формат файла: сборка экспорта, имя файла, разбор импорта, форма → тело запроса |
-| `Wintime-Control-Frontend/src/utils/__tests__/templateFile.spec.js` | Create | Vitest: юнит + круговой тест |
-| `Wintime-Control-Frontend/src/views/admin/TemplatesView.vue` | Modify | Кнопки, скачивание Blob, выбор файла, `saveTemplate` через `formToRequest` |
-| `Wintime.Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs` | Create | xUnit: `jsonConfig` переживает Create/Update + GET |
+| `Control-Frontend/src/utils/templateFile.js` | Create | Формат файла: сборка экспорта, имя файла, разбор импорта, форма → тело запроса |
+| `Control-Frontend/src/utils/__tests__/templateFile.spec.js` | Create | Vitest: юнит + круговой тест |
+| `Control-Frontend/src/views/admin/TemplatesView.vue` | Modify | Кнопки, скачивание Blob, выбор файла, `saveTemplate` через `formToRequest` |
+| `Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs` | Create | xUnit: `jsonConfig` переживает Create/Update + GET |
 
 ---
 
 ### Task 1: Модуль формата файла `templateFile.js` + Vitest
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/templateFile.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/templateFile.spec.js`
+- Create: `Control-Frontend/src/utils/templateFile.js`
+- Test: `Control-Frontend/src/utils/__tests__/templateFile.spec.js`
 
 **Interfaces:**
 - Consumes: DTO шаблона из `templatesApi.getList()` — `{ id, name, manufacturer, model, version, author, connectorType, jsonConfig: string, createdAt, updatedAt }`.
@@ -56,7 +56,7 @@
 
 - [ ] **Step 1: Написать падающие тесты**
 
-Создать `Wintime-Control-Frontend/src/utils/__tests__/templateFile.spec.js`:
+Создать `Control-Frontend/src/utils/__tests__/templateFile.spec.js`:
 
 ```js
 import { describe, it, expect } from 'vitest'
@@ -77,7 +77,7 @@ const fullTemplate = {
   manufacturer: 'Haitian',
   model: 'MA1200',
   version: '2.1',
-  author: 'Wintime',
+  author: 'Control',
   connectorType: 'usr-modbus',
   jsonConfig: '{"sensors":[{"name":"Температура зоны 1","field":"temp_zone_1","type":"float","threshold":0.5}]}',
   createdAt: '2026-09-01T08:00:00Z',
@@ -138,7 +138,7 @@ describe('buildTemplateExport', () => {
         manufacturer: 'Haitian',
         model: 'MA1200',
         version: '2.1',
-        author: 'Wintime',
+        author: 'Control',
         connectorType: 'usr-modbus',
         jsonConfig: {
           sensors: [{ name: 'Температура зоны 1', field: 'temp_zone_1', type: 'float', threshold: 0.5 }]
@@ -196,7 +196,7 @@ describe('parseTemplateImport', () => {
       manufacturer: 'Haitian',
       model: 'MA1200',
       version: '2.1',
-      author: 'Wintime',
+      author: 'Control',
       connectorType: 'usr-modbus',
       jsonConfig: { sensors: [] },
       ...templatePatch
@@ -210,7 +210,7 @@ describe('parseTemplateImport', () => {
       manufacturer: 'Haitian',
       model: 'MA1200',
       version: '2.1',
-      author: 'Wintime',
+      author: 'Control',
       connectorType: 'usr-modbus',
       jsonConfigString: JSON.stringify({ sensors: [] }, null, 2)
     })
@@ -239,8 +239,8 @@ describe('parseTemplateImport', () => {
 
   it('ошибка: чужой формат', () => {
     expect(() => parseTemplateImport(validFile({}, { format: 'something-else' })))
-      .toThrow('Файл не является шаблоном Wintime Control')
-    expect(() => parseTemplateImport('[1,2,3]')).toThrow('Файл не является шаблоном Wintime Control')
+      .toThrow('Файл не является шаблоном Control')
+    expect(() => parseTemplateImport('[1,2,3]')).toThrow('Файл не является шаблоном Control')
   })
 
   it('ошибка: неподдерживаемая версия формата', () => {
@@ -304,18 +304,18 @@ describe('круговой тест: экспорт → импорт → сох�
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/templateFile.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/templateFile.spec.js`
 Expected: FAIL — `Failed to resolve import "../templateFile"`.
 
 - [ ] **Step 3: Реализовать модуль**
 
-Создать `Wintime-Control-Frontend/src/utils/templateFile.js`:
+Создать `Control-Frontend/src/utils/templateFile.js`:
 
 ```js
 // Формат файла шаблона оборудования (импорт/экспорт между инсталляциями Control).
 // Спека: docs/superpowers/specs/2026-09-25-template-import-export-design.md
 
-export const TEMPLATE_FILE_FORMAT = 'wintime-control-template'
+export const TEMPLATE_FILE_FORMAT = 'control-template'
 export const TEMPLATE_FILE_VERSION = 1
 
 const DEFAULT_VERSION = '1.0'
@@ -373,7 +373,7 @@ export function parseTemplateImport(text) {
   }
 
   if (!isPlainObject(data) || data.format !== TEMPLATE_FILE_FORMAT) {
-    throw new Error('Файл не является шаблоном Wintime Control')
+    throw new Error('Файл не является шаблоном Control')
   }
 
   const formatVersion = data.formatVersion
@@ -424,13 +424,13 @@ export function formToRequest(form) {
 
 - [ ] **Step 4: Убедиться, что тесты проходят**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/templateFile.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/templateFile.spec.js`
 Expected: PASS, все тесты зелёные (включая 3 круговых).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/utils/templateFile.js Wintime-Control-Frontend/src/utils/__tests__/templateFile.spec.js
+git add Control-Frontend/src/utils/templateFile.js Control-Frontend/src/utils/__tests__/templateFile.spec.js
 git commit -m "feat(templates): JSON file format for template import/export"
 ```
 
@@ -439,7 +439,7 @@ git commit -m "feat(templates): JSON file format for template import/export"
 ### Task 2: Кнопки «Экспорт»/«Импорт» в `TemplatesView.vue`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/admin/TemplatesView.vue`
+- Modify: `Control-Frontend/src/views/admin/TemplatesView.vue`
 
 **Interfaces:**
 - Consumes: `buildTemplateExport`, `templateExportFileName`, `parseTemplateImport`, `formToRequest` из `@/utils/templateFile` (Task 1).
@@ -607,22 +607,22 @@ const onImportFileSelected = async (event) => {
 
 - [ ] **Step 6: Прогнать тесты и сборку фронта**
 
-Run: `cd Wintime-Control-Frontend && npm test && npm run build`
+Run: `cd Control-Frontend && npm test && npm run build`
 Expected: все Vitest-тесты PASS; `vite build` завершается без ошибок.
 
 - [ ] **Step 7: Ручная проверка в браузере**
 
-Запустить API (`dotnet run --project Wintime.Control.API`) и фронт (`cd Wintime-Control-Frontend && npm run dev`), войти админом, открыть «Шаблоны оборудования»:
+Запустить API (`dotnet run --project Control.API`) и фронт (`cd Control-Frontend && npm run dev`), войти админом, открыть «Шаблоны оборудования»:
 1. «Экспорт» у любого шаблона → скачан `template-<name>-<version>.json`; внутри `format`, `formatVersion: 1`, `jsonConfig` — объект, кириллица читаема.
 2. «Импорт» → выбрать этот файл → открыта панель «Новый шаблон» с теми же полями; «Сохранить» → в таблице новый шаблон.
 3. «Экспорт» нового шаблона → содержимое совпадает с первым файлом, кроме `exportedAt`.
-4. «Импорт» произвольного JSON (например, `package.json`) → «Файл не является шаблоном Wintime Control», панель не открылась.
+4. «Импорт» произвольного JSON (например, `package.json`) → «Файл не является шаблоном Control», панель не открылась.
 5. Повторный «Импорт» того же файла подряд снова открывает панель.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/admin/TemplatesView.vue
+git add Control-Frontend/src/views/admin/TemplatesView.vue
 git commit -m "feat(templates): export/import buttons on templates page"
 ```
 
@@ -633,26 +633,26 @@ git commit -m "feat(templates): export/import buttons on templates page"
 Это характеризующий тест: он ожидаемо проходит сразу. Если падает — это реальный дефект сервера; **не** правь контроллер молча, а сообщи (в спеке выравнивание Create/Update вынесено в отдельный баг-фикс).
 
 **Files:**
-- Create: `Wintime.Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs`
+- Create: `Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs`
 
 **Interfaces:**
-- Consumes: `IntegrationTestFactory`, `AuthHelper` (`Wintime.Control.Tests.Integration.Infrastructure`); `TemplateDto` (`Wintime.Control.Core.DTOs.Template`, `JsonConfig` — `string`); сидированный пользователь `admin` / `Admin123!` (используется в `Auth/AuthControllerTests.cs`).
+- Consumes: `IntegrationTestFactory`, `AuthHelper` (`Control.Tests.Integration.Infrastructure`); `TemplateDto` (`Control.Core.DTOs.Template`, `JsonConfig` — `string`); сидированный пользователь `admin` / `Admin123!` (используется в `Auth/AuthControllerTests.cs`).
 - Produces: ничего.
 
 - [ ] **Step 1: Написать тест**
 
-Создать `Wintime.Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs`:
+Создать `Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using FluentAssertions;
-using Wintime.Control.Core.DTOs.Template;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Template;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Templates;
+namespace Control.Tests.Integration.Templates;
 
 /// <summary>
 /// jsonConfig шаблона должен переживать сохранение без семантических потерь —
@@ -682,7 +682,7 @@ public class TemplateJsonConfigRoundTripTests : IClassFixture<IntegrationTestFac
         manufacturer = "Haitian",
         model = "MA1200",
         version = "1.0",
-        author = "Wintime",
+        author = "Control",
         connectorType = "usr-modbus",
         jsonConfig = JsonNode.Parse(configJson)
     };
@@ -729,17 +729,17 @@ public class TemplateJsonConfigRoundTripTests : IClassFixture<IntegrationTestFac
 
 - [ ] **Step 2: Прогнать тест** (нужен запущенный Docker — Testcontainers)
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TemplateJsonConfigRoundTripTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TemplateJsonConfigRoundTripTests"`
 Expected: PASS, 2 теста. Если FAIL — остановиться и сообщить с выводом (см. примечание к задаче).
 
 - [ ] **Step 3: Прогнать весь интеграционный набор** (регрессии)
 
-Run: `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Integration`
 Expected: все тесты PASS.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs
+git add Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs
 git commit -m "test(templates): jsonConfig survives create/update round-trip"
 ```

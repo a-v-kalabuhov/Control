@@ -15,8 +15,8 @@
 
 ## Код
 
-- Сущность: `Wintime.Control.Core.Entities.ShiftTask`
-- Статусы: `Wintime.Control.Core.Enums.TaskStatus`
+- Сущность: `Control.Core.Entities.ShiftTask`
+- Статусы: `Control.Core.Enums.TaskStatus`
 - Конечный автомат — методы прямо в сущности (`Issue`, `StartSetup`, `CompleteSetup`,
   `CancelSetup`, `VerifyMold`, `Complete`, `Close`). См. ADR-0002.
 

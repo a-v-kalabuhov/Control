@@ -16,8 +16,8 @@
 - Единственный производитель значения — `DecodeTelemetryDataHandler`. Больше нигде `TimestampUtc` не присваивается, кроме тестовых фикстур.
 - **Числовой** payload по-прежнему трактуется как Unix-**секунды**. Эвристику «а вдруг миллисекунды» не вводить.
 - Собственного округления точности не добавлять: сколько пришло — столько и сохраняем.
-- Не трогать: `Wintime.Control.Emulator`, репозиторий коннектора, схему БД, миграции, фронтенд.
-- Базовая линия перед началом: `dotnet test Wintime.Control.Tests.Unit` → 324 passed, 0 failed.
+- Не трогать: `Control.Emulator`, репозиторий коннектора, схему БД, миграции, фронтенд.
+- Базовая линия перед началом: `dotnet test Control.Tests.Unit` → 324 passed, 0 failed.
 - Рабочая ветка: `feature/cycle-time-precision`.
 
 ---
@@ -28,17 +28,17 @@
 
 **Files:**
 
-- Modify: `Wintime.Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs:7-10`
-- Modify: `Wintime.Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs:1-8` (usings), `:192-275` (блок разбора timestamp)
-- Modify: `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs:24`
-- Modify: `Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:67`, `:189`
-- Modify: `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs:59`
-- Modify: `Wintime.Control.Infrastructure/Handlers/UpdateImmStatusHandler.cs:37`
-- Test: `Wintime.Control.Tests.Unit/Helpers/PipelineTestFixtures.cs:21-32`
-- Test: `Wintime.Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs:165-202`
-- Test: `Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs:206-225`, `:297-312`
-- Test: `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs:296-300`, `:323-333`
-- Test: `Wintime.Control.Tests.Unit/Handlers/UpdateImmStatusHandlerTests.cs:70-85`
+- Modify: `Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs:7-10`
+- Modify: `Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs:1-8` (usings), `:192-275` (блок разбора timestamp)
+- Modify: `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs:24`
+- Modify: `Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:67`, `:189`
+- Modify: `Control.Infrastructure/Handlers/CycleProcessingHandler.cs:59`
+- Modify: `Control.Infrastructure/Handlers/UpdateImmStatusHandler.cs:37`
+- Test: `Control.Tests.Unit/Helpers/PipelineTestFixtures.cs:21-32`
+- Test: `Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs:165-202`
+- Test: `Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs:206-225`, `:297-312`
+- Test: `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs:296-300`, `:323-333`
+- Test: `Control.Tests.Unit/Handlers/UpdateImmStatusHandlerTests.cs:70-85`
 
 **Interfaces:**
 
@@ -52,7 +52,7 @@
 
 - [ ] **Step 1: Переписать тест на ISO-строку под сохранение долей секунды**
 
-Файл `Wintime.Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs`, заменить целиком метод на строках 184–202:
+Файл `Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs`, заменить целиком метод на строках 184–202:
 
 ```csharp
     [Fact]
@@ -100,12 +100,12 @@
 
 - [ ] **Step 2: Убедиться, что тесты не собираются**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --nologo`
+Run: `dotnet test Control.Tests.Unit --nologo`
 Expected: FAIL — ошибки компиляции `CS1061: 'MqttTelemetryMessage' does not contain a definition for 'TimestampUtc'`. Это ожидаемое «красное» состояние: тип поля ещё не изменён.
 
 - [ ] **Step 3: Заменить поле в DTO**
 
-Файл `Wintime.Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs`, заменить строки 7–10:
+Файл `Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs`, заменить строки 7–10:
 
 ```csharp
     /// <summary>
@@ -119,7 +119,7 @@ Expected: FAIL — ошибки компиляции `CS1061: 'MqttTelemetryMess
 
 - [ ] **Step 4: Добавить using в обработчик разбора**
 
-Файл `Wintime.Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs`, после строки 4 (`using System.Text.Json;`) добавить:
+Файл `Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs`, после строки 4 (`using System.Text.Json;`) добавить:
 
 ```csharp
 using System.Globalization;
@@ -127,7 +127,7 @@ using System.Globalization;
 
 - [ ] **Step 5: Схлопнуть две ветки разбора в один парсер**
 
-Файл `Wintime.Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs`. Заменить весь блок со строки 192 (комментарий `// Attempt to extract and convert timestamp`) по строку 275 (закрывающая скобка метода `DecodeAsync`) на:
+Файл `Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs`. Заменить весь блок со строки 192 (комментарий `// Attempt to extract and convert timestamp`) по строку 275 (закрывающая скобка метода `DecodeAsync`) на:
 
 ```csharp
         // Нормализация timestamp. ISO-строка сохраняет доли секунды; число трактуется
@@ -209,31 +209,31 @@ using System.Globalization;
 
 - [ ] **Step 6: Обновить четыре потребителя**
 
-`Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs:24`:
+`Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs:24`:
 
 ```csharp
         var timestamp = data.TimestampUtc;
 ```
 
-`Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:67`:
+`Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:67`:
 
 ```csharp
             TimestampUtc = context.Data!.TimestampUtc,
 ```
 
-`Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:189`:
+`Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:189`:
 
 ```csharp
         var messageAt = context.Data!.TimestampUtc;
 ```
 
-`Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs:59`:
+`Control.Infrastructure/Handlers/CycleProcessingHandler.cs:59`:
 
 ```csharp
         var currentTime = data.TimestampUtc;
 ```
 
-`Wintime.Control.Infrastructure/Handlers/UpdateImmStatusHandler.cs:37`:
+`Control.Infrastructure/Handlers/UpdateImmStatusHandler.cs:37`:
 
 ```csharp
         var changedAt = context.Data!.TimestampUtc;
@@ -241,7 +241,7 @@ using System.Globalization;
 
 - [ ] **Step 7: Обновить фикстуру**
 
-Файл `Wintime.Control.Tests.Unit/Helpers/PipelineTestFixtures.cs`, заменить строки 21–32:
+Файл `Control.Tests.Unit/Helpers/PipelineTestFixtures.cs`, заменить строки 21–32:
 
 ```csharp
     public static MqttTelemetryMessage MakeMessage(
@@ -260,7 +260,7 @@ using System.Globalization;
 
 - [ ] **Step 8: Обновить ожидания в тесте числового payload**
 
-Файл `Wintime.Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs`, заменить строки 180–181 (тело проверок в `DecodeAsync_UnixTimestampNumber_PreservedInResult`):
+Файл `Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs`, заменить строки 180–181 (тело проверок в `DecodeAsync_UnixTimestampNumber_PreservedInResult`):
 
 ```csharp
         success.Should().BeTrue();
@@ -301,7 +301,7 @@ using System.Globalization;
 Заменить строки 297–312 (хелпер `BuildContext`):
 
 ```csharp
-    private static Wintime.Control.Core.DTOs.Mqtt.MqttProcessingContext BuildContext(
+    private static Control.Core.DTOs.Mqtt.MqttProcessingContext BuildContext(
         Dictionary<string, string> sensors,
         IReadOnlyList<SensorTemplate> templateSensors,
         Guid? immId = null,
@@ -361,29 +361,29 @@ using System.Globalization;
 
 - [ ] **Step 12: Собрать решение целиком**
 
-Run: `dotnet build Wintime.Control.sln --nologo`
+Run: `dotnet build Control.sln --nologo`
 Expected: `Build succeeded` без ошибок. Если компилятор указывает на ещё не обновлённую точку использования `Timestamp` — обновить её по образцу шага 6 и повторить.
 
 - [ ] **Step 13: Прогнать все юнит-тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --nologo`
+Run: `dotnet test Control.Tests.Unit --nologo`
 Expected: PASS, 325 passed, 0 failed (324 базовых + один новый `DecodeAsync_TwoIsoTimestampsInSameSecond_ProduceDistinctValues`; тест `IsoTimestampString_ConvertedToUnixSeconds` переименован, а не добавлен).
 
 - [ ] **Step 14: Прогнать интеграционные тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --nologo`
+Run: `dotnet test Control.Tests.Integration --nologo`
 Expected: PASS, 0 failed. Прямых обращений к `MqttTelemetryMessage` там нет, прогон нужен как проверка, что конвейер телеметрии не сломан.
 
 - [ ] **Step 15: Коммит**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs \
-        Wintime.Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs \
-        Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs \
-        Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs \
-        Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs \
-        Wintime.Control.Infrastructure/Handlers/UpdateImmStatusHandler.cs \
-        Wintime.Control.Tests.Unit/
+git add Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs \
+        Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs \
+        Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs \
+        Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs \
+        Control.Infrastructure/Handlers/CycleProcessingHandler.cs \
+        Control.Infrastructure/Handlers/UpdateImmStatusHandler.cs \
+        Control.Tests.Unit/
 git commit -m "fix: метка времени телеметрии хранится с долями секунды
 
 MqttTelemetryMessage.Timestamp (long, Unix-секунды) заменён на
@@ -407,8 +407,8 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 
 **Files:**
 
-- Test: `Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs` (новый тест в конец, перед хелпером `BuildContext` на строке ~297)
-- Test: `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` (новый тест перед секцией «Вспомогательные методы», строка ~309)
+- Test: `Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs` (новый тест в конец, перед хелпером `BuildContext` на строке ~297)
+- Test: `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` (новый тест перед секцией «Вспомогательные методы», строка ~309)
 
 **Interfaces:**
 
@@ -419,7 +419,7 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Написать тест на различимость строк Telemetry**
 
-Файл `Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs`, добавить перед секцией «Вспомогательный метод»:
+Файл `Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs`, добавить перед секцией «Вспомогательный метод»:
 
 ```csharp
     /// <summary>
@@ -456,7 +456,7 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 
 - [ ] **Step 2: Написать тест на детект out-of-order внутри секунды**
 
-Файл `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs`, добавить перед секцией «Вспомогательные методы» (строка ~309):
+Файл `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs`, добавить перед секцией «Вспомогательные методы» (строка ~309):
 
 ```csharp
     /// <summary>
@@ -497,21 +497,21 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 
 - [ ] **Step 3: Прогнать оба новых теста**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --nologo --filter "FullyQualifiedName~SaveAsync_MessagesWithinSameSecond_KeepDistinctTimestamps|FullyQualifiedName~ValidateAsync_MessageOlderByMilliseconds_SkipsCovFilter"`
+Run: `dotnet test Control.Tests.Unit --nologo --filter "FullyQualifiedName~SaveAsync_MessagesWithinSameSecond_KeepDistinctTimestamps|FullyQualifiedName~ValidateAsync_MessageOlderByMilliseconds_SkipsCovFilter"`
 Expected: PASS, 2 passed, 0 failed.
 
 Если `ValidateAsync_MessageOlderByMilliseconds_SkipsCovFilter` падает с `"20.0"` вместо `"20.3"` — значит `ValidateTelemetryDataHandler:189` всё ещё конвертирует время через `FromUnixTimeSeconds`; вернуться к Task 1, шаг 6.
 
 - [ ] **Step 4: Прогнать все юнит-тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --nologo`
+Run: `dotnet test Control.Tests.Unit --nologo`
 Expected: PASS, 327 passed, 0 failed.
 
 - [ ] **Step 5: Коммит**
 
 ```bash
-git add Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs \
-        Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs
+git add Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs \
+        Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs
 git commit -m "test: регрессии на порядок сообщений внутри секунды
 
 Строки Telemetry от двух сообщений в одной секунде различимы по времени;
@@ -567,11 +567,11 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 
 ## Проверка по завершении
 
-- [ ] `dotnet build Wintime.Control.sln --nologo` → Build succeeded
-- [ ] `dotnet test Wintime.Control.Tests.Unit --nologo` → 327 passed, 0 failed
-- [ ] `dotnet test Wintime.Control.Tests.Integration --nologo` → 0 failed
-- [ ] `grep -rn "\.Timestamp\b" --include=*.cs Wintime.Control.Infrastructure Wintime.Control.Core` не находит обращений к полю DTO (совпадения по `Telemetry.Timestamp` — сущности БД — остаются, это другое поле)
-- [ ] `grep -rn "FromUnixTimeSeconds" --include=*.cs Wintime.Control.Infrastructure` пусто
+- [ ] `dotnet build Control.sln --nologo` → Build succeeded
+- [ ] `dotnet test Control.Tests.Unit --nologo` → 327 passed, 0 failed
+- [ ] `dotnet test Control.Tests.Integration --nologo` → 0 failed
+- [ ] `grep -rn "\.Timestamp\b" --include=*.cs Control.Infrastructure Control.Core` не находит обращений к полю DTO (совпадения по `Telemetry.Timestamp` — сущности БД — остаются, это другое поле)
+- [ ] `grep -rn "FromUnixTimeSeconds" --include=*.cs Control.Infrastructure` пусто
 
 ## Чего этот план НЕ делает
 

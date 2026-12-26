@@ -15,39 +15,39 @@
 - Никакого UI и никаких изменений API-контракта (`MoldDto`, `MoldsController`) — это скоуп ROS-01.
 - Значения статуса (из ROS-01): «В работе», «В ремонте», «Модернизация», «ТО».
 - Миграции запускать с обоими флагами:
-  `--project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+  `--project Control.Infrastructure --startup-project Control.API`
 - Не удалять сущности физически; `IsActive` — отдельный архивный флаг, `MoldStatus` его не заменяет (см. CLAUDE.md).
 
 ---
 
 ## File Structure
 
-- `Wintime.Control.Core/Enums/MoldStatus.cs` — **создать**. Новый enum, одна ответственность: перечень статусов ПФ с фиксированными значениями.
-- `Wintime.Control.Core/Entities/Mold.cs` — **изменить**. Добавить nullable-свойство `MoldStatus? MoldStatus`.
-- `Wintime.Control.Tests.Unit/Enums/MoldStatusStubTests.cs` — **создать**. Тест-заглушка по образцу `OperatorRoleStubTests`: фиксирует числовые значения enum.
-- `Wintime.Control.Infrastructure/Migrations/<timestamp>_AddMoldStatus.cs` (+ `.Designer.cs`) и `ControlDbContextModelSnapshot.cs` — **сгенерировать** через `dotnet ef migrations add`. Вручную не писать.
+- `Control.Core/Enums/MoldStatus.cs` — **создать**. Новый enum, одна ответственность: перечень статусов ПФ с фиксированными значениями.
+- `Control.Core/Entities/Mold.cs` — **изменить**. Добавить nullable-свойство `MoldStatus? MoldStatus`.
+- `Control.Tests.Unit/Enums/MoldStatusStubTests.cs` — **создать**. Тест-заглушка по образцу `OperatorRoleStubTests`: фиксирует числовые значения enum.
+- `Control.Infrastructure/Migrations/<timestamp>_AddMoldStatus.cs` (+ `.Designer.cs`) и `ControlDbContextModelSnapshot.cs` — **сгенерировать** через `dotnet ef migrations add`. Вручную не писать.
 
 ---
 
 ### Task 1: Enum `MoldStatus` + тест-заглушка стабильности значений
 
 **Files:**
-- Create: `Wintime.Control.Core/Enums/MoldStatus.cs`
-- Test: `Wintime.Control.Tests.Unit/Enums/MoldStatusStubTests.cs`
+- Create: `Control.Core/Enums/MoldStatus.cs`
+- Test: `Control.Tests.Unit/Enums/MoldStatusStubTests.cs`
 
 **Interfaces:**
-- Produces: `enum Wintime.Control.Core.Enums.MoldStatus { InWork = 0, InRepair = 1, Modernization = 2, Maintenance = 3 }`
+- Produces: `enum Control.Core.Enums.MoldStatus { InWork = 0, InRepair = 1, Modernization = 2, Maintenance = 3 }`
 
 - [ ] **Step 1: Написать падающий тест**
 
-`Wintime.Control.Tests.Unit/Enums/MoldStatusStubTests.cs`:
+`Control.Tests.Unit/Enums/MoldStatusStubTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Enums;
+using Control.Core.Enums;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Enums;
+namespace Control.Tests.Unit.Enums;
 
 /// <summary>
 /// ARCH-02: заглушка статуса пресс-формы под РОСОМС (ROS-01).
@@ -77,15 +77,15 @@ public class MoldStatusStubTests
 
 - [ ] **Step 2: Запустить тест — убедиться, что не компилируется/падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~MoldStatusStubTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~MoldStatusStubTests`
 Expected: FAIL — ошибка компиляции «The type or namespace name 'MoldStatus' does not exist».
 
 - [ ] **Step 3: Создать enum**
 
-`Wintime.Control.Core/Enums/MoldStatus.cs`:
+`Control.Core/Enums/MoldStatus.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Enums;
+namespace Control.Core.Enums;
 
 /// <summary>
 /// Статус пресс-формы. Заглушка под РОСОМС (ROS-01): в фазе Мун поле nullable
@@ -103,13 +103,13 @@ public enum MoldStatus
 
 - [ ] **Step 4: Запустить тест — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~MoldStatusStubTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~MoldStatusStubTests`
 Expected: PASS (5 тестов: 4 Theory + 1 Fact).
 
 - [ ] **Step 5: Коммит**
 
 ```bash
-git add Wintime.Control.Core/Enums/MoldStatus.cs Wintime.Control.Tests.Unit/Enums/MoldStatusStubTests.cs
+git add Control.Core/Enums/MoldStatus.cs Control.Tests.Unit/Enums/MoldStatusStubTests.cs
 git commit -m "ARCH-02: enum MoldStatus (заглушка статуса ПФ под РОСОМС)"
 ```
 
@@ -118,7 +118,7 @@ git commit -m "ARCH-02: enum MoldStatus (заглушка статуса ПФ п
 ### Task 2: Nullable-свойство `MoldStatus` на сущности `Mold`
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/Mold.cs`
+- Modify: `Control.Core/Entities/Mold.cs`
 
 **Interfaces:**
 - Consumes: `enum MoldStatus` (Task 1)
@@ -126,12 +126,12 @@ git commit -m "ARCH-02: enum MoldStatus (заглушка статуса ПФ п
 
 - [ ] **Step 1: Добавить свойство на сущность**
 
-В `Wintime.Control.Core/Entities/Mold.cs` добавить `using` и свойство рядом с `IsActive`:
+В `Control.Core/Entities/Mold.cs` добавить `using` и свойство рядом с `IsActive`:
 
 ```csharp
-using Wintime.Control.Core.Enums;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 public class Mold : BaseEntity
 {
@@ -159,13 +159,13 @@ public class Mold : BaseEntity
 
 - [ ] **Step 2: Сборка — убедиться, что компилируется**
 
-Run: `dotnet build Wintime.Control.Core`
+Run: `dotnet build Control.Core`
 Expected: Build succeeded, 0 errors.
 
 - [ ] **Step 3: Коммит**
 
 ```bash
-git add Wintime.Control.Core/Entities/Mold.cs
+git add Control.Core/Entities/Mold.cs
 git commit -m "ARCH-02: nullable-поле MoldStatus на сущности Mold"
 ```
 
@@ -174,8 +174,8 @@ git commit -m "ARCH-02: nullable-поле MoldStatus на сущности Mold"
 ### Task 3: Миграция `AddMoldStatus`
 
 **Files:**
-- Create (сгенерировать, не писать вручную): `Wintime.Control.Infrastructure/Migrations/<timestamp>_AddMoldStatus.cs` (+ `.Designer.cs`)
-- Modify (автоген): `Wintime.Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
+- Create (сгенерировать, не писать вручную): `Control.Infrastructure/Migrations/<timestamp>_AddMoldStatus.cs` (+ `.Designer.cs`)
+- Modify (автоген): `Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
 
 **Interfaces:**
 - Consumes: `Mold.MoldStatus` типа `MoldStatus?` (Task 2)
@@ -185,7 +185,7 @@ git commit -m "ARCH-02: nullable-поле MoldStatus на сущности Mold"
 
 Run:
 ```powershell
-dotnet ef migrations add AddMoldStatus --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add AddMoldStatus --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: создаются `<timestamp>_AddMoldStatus.cs` и `.Designer.cs`, обновляется `ControlDbContextModelSnapshot.cs`. «Done.» без ошибок.
 
@@ -211,13 +211,13 @@ protected override void Down(MigrationBuilder migrationBuilder)
 }
 ```
 
-Если в `Up` есть что-то ещё, кроме этой колонки — остановиться: снапшот был рассинхронизирован до задачи; откатить (`dotnet ef migrations remove --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`), разобраться с рассинхроном, повторить.
+Если в `Up` есть что-то ещё, кроме этой колонки — остановиться: снапшот был рассинхронизирован до задачи; откатить (`dotnet ef migrations remove --project Control.Infrastructure --startup-project Control.API`), разобраться с рассинхроном, повторить.
 
 - [ ] **Step 3: Применить миграцию к БД**
 
 Run:
 ```powershell
-dotnet ef database update --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef database update --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: «Applying migration '<timestamp>_AddMoldStatus'. Done.» без ошибок. (Требуется поднятый PostgreSQL, напр. `docker-compose up`.)
 
@@ -229,7 +229,7 @@ Expected: сборка успешна; все тесты зелёные (сущ�
 - [ ] **Step 5: Коммит**
 
 ```bash
-git add Wintime.Control.Infrastructure/Migrations/
+git add Control.Infrastructure/Migrations/
 git commit -m "ARCH-02: миграция AddMoldStatus (nullable колонка Molds.MoldStatus)"
 ```
 

@@ -23,7 +23,7 @@
 - Подсказки — distinct по обоим типам, включая архивные, максимум 20.
 - Роли: чтение `Admin, Manager, Adjuster, Observer`; запись, удаление и подсказки — `Admin, Manager`. Экраны — `Admin, Manager`.
 - Тексты UI и сообщений — на русском. Комментарии в коде — на русском, в стиле окружающего кода.
-- Миграции: `dotnet ef migrations add <Name> --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API` (оба флага обязательны).
+- Миграции: `dotnet ef migrations add <Name> --project Control.Infrastructure --startup-project Control.API` (оба флага обязательны).
 - Каждый коммит заканчивается строкой `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Не трогать посторонний изменённый файл `docs/superpowers/specs/2026-08-10-borche-emulator-design.md` — не добавлять в коммиты (`git add` только конкретных путей, никогда `git add -A`/`-a`).
 
@@ -31,20 +31,20 @@
 
 | Файл | Ответственность |
 |---|---|
-| `Wintime.Control.Core/Enums/MaterialType.cs` | enum типов материала |
-| `Wintime.Control.Core/Entities/Material.cs` | сущность |
-| `Wintime.Control.Core/Policies/MaterialRules.cs` | нормализация + валидация (чистые функции) |
-| `Wintime.Control.Core/DTOs/Material/*.cs` | DTO запросов/ответов |
-| `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` | DbSet + конфигурация |
-| `Wintime.Control.Infrastructure/Migrations/*_AddMaterials.cs` | таблица + индексы |
-| `Wintime.Control.API/Controllers/MaterialsController.cs` | CRUD + подсказки |
-| `Wintime.Control.Tests.Unit/Policies/MaterialRulesTests.cs` | юнит-тесты политики |
-| `Wintime.Control.Tests.Integration/Materials/MaterialEntityTests.cs` | индексы БД |
-| `Wintime.Control.Tests.Integration/Materials/MaterialsControllerTests.cs` | API |
-| `Wintime-Control-Frontend/src/api/materials.js` | клиент API |
-| `Wintime-Control-Frontend/src/components/common/SuggestInput.vue` | общий ввод с подсказками |
-| `Wintime-Control-Frontend/src/views/dictionary/MaterialDictionary.vue` | экран справочника |
-| `Wintime-Control-Frontend/src/router/index.js`, `src/layouts/DefaultLayout.vue` | маршруты и меню |
+| `Control.Core/Enums/MaterialType.cs` | enum типов материала |
+| `Control.Core/Entities/Material.cs` | сущность |
+| `Control.Core/Policies/MaterialRules.cs` | нормализация + валидация (чистые функции) |
+| `Control.Core/DTOs/Material/*.cs` | DTO запросов/ответов |
+| `Control.Infrastructure/Data/ControlDbContext.cs` | DbSet + конфигурация |
+| `Control.Infrastructure/Migrations/*_AddMaterials.cs` | таблица + индексы |
+| `Control.API/Controllers/MaterialsController.cs` | CRUD + подсказки |
+| `Control.Tests.Unit/Policies/MaterialRulesTests.cs` | юнит-тесты политики |
+| `Control.Tests.Integration/Materials/MaterialEntityTests.cs` | индексы БД |
+| `Control.Tests.Integration/Materials/MaterialsControllerTests.cs` | API |
+| `Control-Frontend/src/api/materials.js` | клиент API |
+| `Control-Frontend/src/components/common/SuggestInput.vue` | общий ввод с подсказками |
+| `Control-Frontend/src/views/dictionary/MaterialDictionary.vue` | экран справочника |
+| `Control-Frontend/src/router/index.js`, `src/layouts/DefaultLayout.vue` | маршруты и меню |
 | `docs/domain/material.md`, `docs/domain/README.md`, `CLAUDE.md`, `docs/user-guide/manager.md`, `VERSION` | документация, версия |
 
 ---
@@ -52,14 +52,14 @@
 ### Task 1: Ядро — enum, сущность, политика `MaterialRules`
 
 **Files:**
-- Create: `Wintime.Control.Core/Enums/MaterialType.cs`
-- Create: `Wintime.Control.Core/Entities/Material.cs`
-- Create: `Wintime.Control.Core/Policies/MaterialRules.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/MaterialRulesTests.cs`
+- Create: `Control.Core/Enums/MaterialType.cs`
+- Create: `Control.Core/Entities/Material.cs`
+- Create: `Control.Core/Policies/MaterialRules.cs`
+- Test: `Control.Tests.Unit/Policies/MaterialRulesTests.cs`
 
 **Interfaces:**
 - Produces:
-  - `enum MaterialType { Plastic = 0, Colorant = 1 }` (namespace `Wintime.Control.Core.Enums`)
+  - `enum MaterialType { Plastic = 0, Colorant = 1 }` (namespace `Control.Core.Enums`)
   - `class Material : BaseEntity { MaterialType Type; string Article; string Name; string? Manufacturer; string? ColorName; string? ColorCode; string? Comment; bool IsActive = true; }`
   - `record MaterialFields(string Article, string Name, string? Manufacturer, string? ColorName, string? ColorCode, string? Comment)`
   - `static MaterialFields MaterialRules.Normalize(string? article, string? name, string? manufacturer, string? colorName, string? colorCode, string? comment)`
@@ -70,15 +70,15 @@
 
 - [ ] **Step 1: Написать падающие тесты**
 
-`Wintime.Control.Tests.Unit/Policies/MaterialRulesTests.cs`:
+`Control.Tests.Unit/Policies/MaterialRulesTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
+using Control.Core.Enums;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class MaterialRulesTests
 {
@@ -161,15 +161,15 @@ public class MaterialRulesTests
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~MaterialRulesTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~MaterialRulesTests"`
 Expected: ошибка компиляции — `MaterialRules`/`MaterialType` не найдены.
 
 - [ ] **Step 3: Реализация**
 
-`Wintime.Control.Core/Enums/MaterialType.cs`:
+`Control.Core/Enums/MaterialType.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Enums;
+namespace Control.Core.Enums;
 
 /// <summary>
 /// Тип материала (PZP-22). Хранится в БД как int (колонка Materials.Type) — значения фиксированы.
@@ -182,12 +182,12 @@ public enum MaterialType
 }
 ```
 
-`Wintime.Control.Core/Entities/Material.cs`:
+`Control.Core/Entities/Material.cs`:
 
 ```csharp
-using Wintime.Control.Core.Enums;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 /// <summary>
 /// Материал — пластик или краситель (PZP-22). Ингредиент рецепта изделия (BL-36).
@@ -206,12 +206,12 @@ public class Material : BaseEntity
 }
 ```
 
-`Wintime.Control.Core/Policies/MaterialRules.cs`:
+`Control.Core/Policies/MaterialRules.cs`:
 
 ```csharp
-using Wintime.Control.Core.Enums;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>Нормализованные поля материала (PZP-22).</summary>
 public sealed record MaterialFields(
@@ -270,13 +270,13 @@ public static class MaterialRules
 
 - [ ] **Step 4: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~MaterialRulesTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~MaterialRulesTests"`
 Expected: все PASS.
 
 - [ ] **Step 5: Коммит**
 
 ```bash
-git add Wintime.Control.Core/Enums/MaterialType.cs Wintime.Control.Core/Entities/Material.cs Wintime.Control.Core/Policies/MaterialRules.cs Wintime.Control.Tests.Unit/Policies/MaterialRulesTests.cs
+git add Control.Core/Enums/MaterialType.cs Control.Core/Entities/Material.cs Control.Core/Policies/MaterialRules.cs Control.Tests.Unit/Policies/MaterialRulesTests.cs
 git commit -m "feat(materials): Material entity, MaterialType and MaterialRules policy (PZP-22)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -287,9 +287,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: БД — DbSet, конфигурация, миграция с индексом на выражении
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` (DbSet после `PlanningDefaults` ~строка 30; конфигурация после блока `Product` ~строка 98)
-- Create: `Wintime.Control.Infrastructure/Migrations/<timestamp>_AddMaterials.cs` (+ Designer, + snapshot — генерирует `dotnet ef`)
-- Test: `Wintime.Control.Tests.Integration/Materials/MaterialEntityTests.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs` (DbSet после `PlanningDefaults` ~строка 30; конфигурация после блока `Product` ~строка 98)
+- Create: `Control.Infrastructure/Migrations/<timestamp>_AddMaterials.cs` (+ Designer, + snapshot — генерирует `dotnet ef`)
+- Test: `Control.Tests.Integration/Materials/MaterialEntityTests.cs`
 
 **Interfaces:**
 - Consumes: `Material`, `MaterialType`, константы длин `MaterialRules.*MaxLength` (Task 1).
@@ -297,19 +297,19 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Написать падающие тесты**
 
-`Wintime.Control.Tests.Integration/Materials/MaterialEntityTests.cs`:
+`Control.Tests.Integration/Materials/MaterialEntityTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Materials;
+namespace Control.Tests.Integration.Materials;
 
 [Collection("Integration")]
 public class MaterialEntityTests : IClassFixture<IntegrationTestFactory>
@@ -388,7 +388,7 @@ public class MaterialEntityTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~MaterialEntityTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~MaterialEntityTests"`
 Expected: ошибка компиляции — у `ControlDbContext` нет `Materials`. (Нужен запущенный Docker для Testcontainers.)
 
 - [ ] **Step 3: DbSet и конфигурация**
@@ -420,12 +420,12 @@ Expected: ошибка компиляции — у `ControlDbContext` нет `Ma
         });
 ```
 
-Добавить `using Wintime.Control.Core.Policies;` в начало файла, если его нет.
+Добавить `using Control.Core.Policies;` в начало файла, если его нет.
 
 - [ ] **Step 4: Сгенерировать миграцию**
 
 Run (из корня репозитория):
-`dotnet ef migrations add AddMaterials --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+`dotnet ef migrations add AddMaterials --project Control.Infrastructure --startup-project Control.API`
 Expected: `Done.` и новые файлы `Migrations/<timestamp>_AddMaterials.cs`, `.Designer.cs`, обновлённый `ControlDbContextModelSnapshot.cs`.
 
 - [ ] **Step 5: Дописать индекс на выражении в миграцию**
@@ -449,13 +449,13 @@ Expected: `Done.` и новые файлы `Migrations/<timestamp>_AddMaterials.
 
 - [ ] **Step 6: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~MaterialEntityTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~MaterialEntityTests"`
 Expected: 5 PASS (фабрика применяет миграции при старте).
 
 - [ ] **Step 7: Коммит**
 
 ```bash
-git add Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations Wintime.Control.Tests.Integration/Materials/MaterialEntityTests.cs
+git add Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations Control.Tests.Integration/Materials/MaterialEntityTests.cs
 git commit -m "feat(materials): Materials table with case-insensitive unique indexes (PZP-22)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -466,12 +466,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: API — DTO и `MaterialsController`
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Material/MaterialDto.cs`
-- Create: `Wintime.Control.Core/DTOs/Material/CreateMaterialRequestDto.cs`
-- Create: `Wintime.Control.Core/DTOs/Material/UpdateMaterialRequestDto.cs`
-- Create: `Wintime.Control.Core/DTOs/Material/MaterialColorSuggestionDto.cs`
-- Create: `Wintime.Control.API/Controllers/MaterialsController.cs`
-- Test: `Wintime.Control.Tests.Integration/Materials/MaterialsControllerTests.cs`
+- Create: `Control.Core/DTOs/Material/MaterialDto.cs`
+- Create: `Control.Core/DTOs/Material/CreateMaterialRequestDto.cs`
+- Create: `Control.Core/DTOs/Material/UpdateMaterialRequestDto.cs`
+- Create: `Control.Core/DTOs/Material/MaterialColorSuggestionDto.cs`
+- Create: `Control.API/Controllers/MaterialsController.cs`
+- Test: `Control.Tests.Integration/Materials/MaterialsControllerTests.cs`
 
 **Interfaces:**
 - Consumes: `Material`, `MaterialType`, `MaterialRules.Normalize/Validate/TypeLabel` (Task 1); `ControlDbContext.Materials` (Task 2).
@@ -487,12 +487,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: DTO**
 
-`Wintime.Control.Core/DTOs/Material/MaterialDto.cs`:
+`Control.Core/DTOs/Material/MaterialDto.cs`:
 
 ```csharp
-using Wintime.Control.Core.Enums;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.DTOs.Material;
+namespace Control.Core.DTOs.Material;
 
 public class MaterialDto
 {
@@ -512,9 +512,9 @@ public class MaterialDto
 `CreateMaterialRequestDto.cs`:
 
 ```csharp
-using Wintime.Control.Core.Enums;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.DTOs.Material;
+namespace Control.Core.DTOs.Material;
 
 public class CreateMaterialRequestDto
 {
@@ -531,7 +531,7 @@ public class CreateMaterialRequestDto
 `UpdateMaterialRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Material;
+namespace Control.Core.DTOs.Material;
 
 /// <summary>
 /// Частичная правка: <c>null</c> — поле не меняется, пустая строка у необязательного поля — очистить.
@@ -552,7 +552,7 @@ public class UpdateMaterialRequestDto
 `MaterialColorSuggestionDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Material;
+namespace Control.Core.DTOs.Material;
 
 public class MaterialColorSuggestionDto
 {
@@ -563,18 +563,18 @@ public class MaterialColorSuggestionDto
 
 - [ ] **Step 2: Написать падающие тесты**
 
-`Wintime.Control.Tests.Integration/Materials/MaterialsControllerTests.cs`:
+`Control.Tests.Integration/Materials/MaterialsControllerTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
-using Wintime.Control.Core.DTOs.Material;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Material;
+using Control.Core.Enums;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Materials;
+namespace Control.Tests.Integration.Materials;
 
 [Collection("Integration")]
 public class MaterialsControllerTests : IClassFixture<IntegrationTestFactory>
@@ -832,25 +832,25 @@ public class MaterialsControllerTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 3: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~MaterialsControllerTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~MaterialsControllerTests"`
 Expected: FAIL — 404 на `/api/materials` (контроллера нет).
 
 - [ ] **Step 4: Реализация контроллера**
 
-`Wintime.Control.API/Controllers/MaterialsController.cs`:
+`Control.API/Controllers/MaterialsController.cs`:
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.DTOs.Material;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Shared.Constants;
+using Control.Core.DTOs.Material;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+using Control.Shared.Constants;
 
-namespace Wintime.Control.API.Controllers;
+namespace Control.API.Controllers;
 
 /// <summary>Справочник материалов — пластики и красители (PZP-22).</summary>
 [ApiController]
@@ -1065,13 +1065,13 @@ public class MaterialsController : ControllerBase
 
 - [ ] **Step 5: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Materials"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Materials"`
 Expected: все PASS (в том числе тесты Task 2).
 
 - [ ] **Step 6: Коммит**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Material Wintime.Control.API/Controllers/MaterialsController.cs Wintime.Control.Tests.Integration/Materials/MaterialsControllerTests.cs
+git add Control.Core/DTOs/Material Control.API/Controllers/MaterialsController.cs Control.Tests.Integration/Materials/MaterialsControllerTests.cs
 git commit -m "feat(materials): MaterialsController — CRUD, archive, suggestions (PZP-22)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1082,9 +1082,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: Фронт — клиент API и общий `SuggestInput`
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/api/materials.js`
-- Create: `Wintime-Control-Frontend/src/components/common/SuggestInput.vue`
-- Test: `Wintime-Control-Frontend/src/components/common/__tests__/SuggestInput.spec.js`
+- Create: `Control-Frontend/src/api/materials.js`
+- Create: `Control-Frontend/src/components/common/SuggestInput.vue`
+- Test: `Control-Frontend/src/components/common/__tests__/SuggestInput.spec.js`
 
 **Interfaces:**
 - Consumes: API Task 3.
@@ -1099,7 +1099,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Клиент API**
 
-`Wintime-Control-Frontend/src/api/materials.js`:
+`Control-Frontend/src/api/materials.js`:
 
 ```js
 import apiClient from './client'
@@ -1132,7 +1132,7 @@ export const materialsApi = {
 
 - [ ] **Step 2: Написать падающие тесты**
 
-`Wintime-Control-Frontend/src/components/common/__tests__/SuggestInput.spec.js`:
+`Control-Frontend/src/components/common/__tests__/SuggestInput.spec.js`:
 
 ```js
 // @vitest-environment jsdom
@@ -1202,12 +1202,12 @@ describe('SuggestInput', () => {
 
 - [ ] **Step 3: Убедиться, что тесты падают**
 
-Run (в `Wintime-Control-Frontend`): `npx vitest run src/components/common/__tests__/SuggestInput.spec.js`
+Run (в `Control-Frontend`): `npx vitest run src/components/common/__tests__/SuggestInput.spec.js`
 Expected: FAIL — `SuggestInput.vue` не найден.
 
 - [ ] **Step 4: Реализация**
 
-`Wintime-Control-Frontend/src/components/common/SuggestInput.vue`:
+`Control-Frontend/src/components/common/SuggestInput.vue`:
 
 ```vue
 <template>
@@ -1266,7 +1266,7 @@ Expected: 5 PASS.
 - [ ] **Step 6: Коммит**
 
 ```bash
-git add Wintime-Control-Frontend/src/api/materials.js Wintime-Control-Frontend/src/components/common/SuggestInput.vue Wintime-Control-Frontend/src/components/common/__tests__/SuggestInput.spec.js
+git add Control-Frontend/src/api/materials.js Control-Frontend/src/components/common/SuggestInput.vue Control-Frontend/src/components/common/__tests__/SuggestInput.spec.js
 git commit -m "feat(materials-ui): materials API client and shared SuggestInput (PZP-22)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1277,10 +1277,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: Фронт — `MaterialDictionary.vue`, маршруты и меню
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/views/dictionary/MaterialDictionary.vue`
-- Modify: `Wintime-Control-Frontend/src/router/index.js` (в `children` маршрута `dictionary`, после `product-types`)
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue` (после пункта «Типы изделий», ~строка 83)
-- Test: `Wintime-Control-Frontend/src/views/dictionary/__tests__/MaterialDictionary.spec.js`
+- Create: `Control-Frontend/src/views/dictionary/MaterialDictionary.vue`
+- Modify: `Control-Frontend/src/router/index.js` (в `children` маршрута `dictionary`, после `product-types`)
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue` (после пункта «Типы изделий», ~строка 83)
+- Test: `Control-Frontend/src/views/dictionary/__tests__/MaterialDictionary.spec.js`
 
 **Interfaces:**
 - Consumes: `materialsApi` и `SuggestInput` (Task 4); `apiErrorMessage` из `@/utils/apiError`.
@@ -1296,7 +1296,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Написать падающие тесты**
 
-`Wintime-Control-Frontend/src/views/dictionary/__tests__/MaterialDictionary.spec.js`:
+`Control-Frontend/src/views/dictionary/__tests__/MaterialDictionary.spec.js`:
 
 ```js
 // @vitest-environment jsdom
@@ -1448,7 +1448,7 @@ Expected: FAIL — `MaterialDictionary.vue` не найден.
 
 - [ ] **Step 3: Реализация компонента**
 
-`Wintime-Control-Frontend/src/views/dictionary/MaterialDictionary.vue`:
+`Control-Frontend/src/views/dictionary/MaterialDictionary.vue`:
 
 ```vue
 <template>
@@ -1746,13 +1746,13 @@ Expected: 10 PASS.
 
 - [ ] **Step 6: Весь фронт зелёный и собирается**
 
-Run (в `Wintime-Control-Frontend`): `npx vitest run` и затем `npm run build`
+Run (в `Control-Frontend`): `npx vitest run` и затем `npm run build`
 Expected: все тесты PASS; сборка без ошибок. Если какой-то существующий тест проверяет точный список пунктов меню или маршрутов — обновить его под два новых пункта.
 
 - [ ] **Step 7: Коммит**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/dictionary/MaterialDictionary.vue Wintime-Control-Frontend/src/views/dictionary/__tests__/MaterialDictionary.spec.js Wintime-Control-Frontend/src/router/index.js Wintime-Control-Frontend/src/layouts/DefaultLayout.vue
+git add Control-Frontend/src/views/dictionary/MaterialDictionary.vue Control-Frontend/src/views/dictionary/__tests__/MaterialDictionary.spec.js Control-Frontend/src/router/index.js Control-Frontend/src/layouts/DefaultLayout.vue
 git commit -m "feat(materials-ui): plastics and colorants dictionaries (PZP-22)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1786,7 +1786,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ## Код
 
-- Сущность/enum: `Wintime.Control.Core.Entities.Material`, `Wintime.Control.Core.Enums.MaterialType`
+- Сущность/enum: `Control.Core.Entities.Material`, `Control.Core.Enums.MaterialType`
 - Правила: `Core/Policies/MaterialRules` (нормализация, обязательные поля, длины)
 - API: `MaterialsController` (`/api/materials`, подсказки — `/api/materials/suggestions/*`)
 - UI: `views/dictionary/MaterialDictionary.vue` (меню «Справочники → Пластики / Красители»)
@@ -1885,8 +1885,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 6: Полный прогон**
 
-Run (из корня): `dotnet build Wintime.Control.sln` → `dotnet test Wintime.Control.Tests.Unit` → `dotnet test Wintime.Control.Tests.Integration`
-Run (в `Wintime-Control-Frontend`): `npx vitest run`
+Run (из корня): `dotnet build Control.sln` → `dotnet test Control.Tests.Unit` → `dotnet test Control.Tests.Integration`
+Run (в `Control-Frontend`): `npx vitest run`
 Expected: сборка без ошибок, все тесты PASS. Если падают тесты, не связанные с материалами, — зафиксировать их имена и проверить, падают ли они на `master` (`git stash` не использовать — посторонний изменённый файл; достаточно сравнить с выводом прогона на master в отдельном worktree или сообщить контроллеру).
 
 - [ ] **Step 7: Коммит**

@@ -23,13 +23,13 @@
 ### Task 1: Переименование во всём репозитории
 
 **Files (полный список по `grep -rln Draft`, проверено 2026-10-13):**
-- Modify: `Wintime.Control.Core/Enums/TaskStatus.cs`
-- Modify: `Wintime.Control.Core/Enums/ActiveTaskStatus.cs` (комментарий)
-- Modify: `Wintime.Control.Core/Entities/ShiftTask.cs`
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs`
-- Modify: `Wintime.Control.Tests.Unit/Entities/ShiftTaskEditGuardsTests.cs`, `ShiftTaskPlanningNormsTests.cs`, `ShiftTaskPlanningTests.cs`, `ShiftTaskStateMachineTests.cs`
-- Modify: `Wintime.Control.Tests.Integration/Molds/MoldProductTypeTests.cs`, `Tasks/MyTasksApiTests.cs`, `Tasks/TaskCycleNormsApiTests.cs`, `Tasks/TaskEditGuardsApiTests.cs`, `Tasks/TaskPersonnelApiTests.cs`, `Tasks/TaskPlannedStartApiTests.cs`, `Tasks/TasksControllerTests.cs`
-- Modify: `Wintime-Control-Frontend/src/constants/taskStatus.js`, `src/stores/tasks.js`, `src/utils/plannedStart.js`, `src/components/mobile/MobileStatusBadge.vue`, `src/components/mobile/MobileTaskCard.vue`, `src/components/tasks/TaskFilters.vue`, `src/components/tasks/TaskStatusBadge.vue`, `src/views/tasks/TaskDetailModal.vue`, `src/views/tasks/TasksView.vue`
+- Modify: `Control.Core/Enums/TaskStatus.cs`
+- Modify: `Control.Core/Enums/ActiveTaskStatus.cs` (комментарий)
+- Modify: `Control.Core/Entities/ShiftTask.cs`
+- Modify: `Control.API/Controllers/TasksController.cs`
+- Modify: `Control.Tests.Unit/Entities/ShiftTaskEditGuardsTests.cs`, `ShiftTaskPlanningNormsTests.cs`, `ShiftTaskPlanningTests.cs`, `ShiftTaskStateMachineTests.cs`
+- Modify: `Control.Tests.Integration/Molds/MoldProductTypeTests.cs`, `Tasks/MyTasksApiTests.cs`, `Tasks/TaskCycleNormsApiTests.cs`, `Tasks/TaskEditGuardsApiTests.cs`, `Tasks/TaskPersonnelApiTests.cs`, `Tasks/TaskPlannedStartApiTests.cs`, `Tasks/TasksControllerTests.cs`
+- Modify: `Control-Frontend/src/constants/taskStatus.js`, `src/stores/tasks.js`, `src/utils/plannedStart.js`, `src/components/mobile/MobileStatusBadge.vue`, `src/components/mobile/MobileTaskCard.vue`, `src/components/tasks/TaskFilters.vue`, `src/components/tasks/TaskStatusBadge.vue`, `src/views/tasks/TaskDetailModal.vue`, `src/views/tasks/TasksView.vue`
 - Modify (тесты фронта): `src/stores/__tests__/tasks.spec.js`, `src/utils/__tests__/plannedStart.spec.js`, `src/views/tasks/__tests__/TaskDetailModal.spec.js`, `src/views/tasks/__tests__/TaskFormModal.spec.js`
 - Modify: `CLAUDE.md`, `docs/domain/shift-task.md`
 
@@ -44,10 +44,10 @@ git checkout master && git pull && git checkout -b refactor/task-status-planned
 
 - [ ] **Step 2: Enum**
 
-`Wintime.Control.Core/Enums/TaskStatus.cs`:
+`Control.Core/Enums/TaskStatus.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Enums;
+namespace Control.Core.Enums;
 
 public enum TaskStatus
 {
@@ -66,25 +66,25 @@ public enum TaskStatus
 
 ```bash
 # PowerShell или Git Bash — посмотреть все вхождения перед заменой
-grep -rn "Draft" --include=*.cs Wintime.Control.Core Wintime.Control.API Wintime.Control.Infrastructure Wintime.Control.Tests.Unit Wintime.Control.Tests.Integration | grep -v Migrations
+grep -rn "Draft" --include=*.cs Control.Core Control.API Control.Infrastructure Control.Tests.Unit Control.Tests.Integration | grep -v Migrations
 ```
 
-Заменять осознанно по каждому файлу (Edit), не слепым sed: миграции (`Wintime.Control.Infrastructure/Migrations`) **не трогать**.
+Заменять осознанно по каждому файлу (Edit), не слепым sed: миграции (`Control.Infrastructure/Migrations`) **не трогать**.
 
 - [ ] **Step 4: Собрать и прогнать .NET-тесты**
 
 Run: `dotnet build` → Expected: `Build succeeded`, 0 errors.
-Run: `dotnet test Wintime.Control.Tests.Unit` → Expected: all PASS.
-Run: `dotnet test Wintime.Control.Tests.Integration` → Expected: all PASS (нужен Docker/PostgreSQL, как обычно для интеграционных тестов).
+Run: `dotnet test Control.Tests.Unit` → Expected: all PASS.
+Run: `dotnet test Control.Tests.Integration` → Expected: all PASS (нужен Docker/PostgreSQL, как обычно для интеграционных тестов).
 
 Проверка, что идентификатора не осталось:
 
-Run: `grep -rn "Draft" --include=*.cs Wintime.Control.Core Wintime.Control.API Wintime.Control.Infrastructure Wintime.Control.Tests.Unit Wintime.Control.Tests.Integration | grep -v Migrations`
+Run: `grep -rn "Draft" --include=*.cs Control.Core Control.API Control.Infrastructure Control.Tests.Unit Control.Tests.Integration | grep -v Migrations`
 Expected: пусто.
 
 - [ ] **Step 5: Фронт — константы**
 
-`Wintime-Control-Frontend/src/constants/taskStatus.js`:
+`Control-Frontend/src/constants/taskStatus.js`:
 
 ```js
 export const TASK_STATUS = {
@@ -126,13 +126,13 @@ export const TASK_STATUS_COLORS = {
   в массивах статусов (`TaskDetailModal.vue`, `TasksView.vue`).
 - В тестах фронта — то же для фикстур (`status: 'Draft'` → `status: 'Planned'`).
 
-Run: `grep -rn "Draft\|draftTasks\|DRAFT" Wintime-Control-Frontend/src`
+Run: `grep -rn "Draft\|draftTasks\|DRAFT" Control-Frontend/src`
 Expected: пусто.
 
 - [ ] **Step 7: Прогнать фронт-тесты и сборку**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run` → Expected: all PASS.
-Run: `cd Wintime-Control-Frontend && npm run build` → Expected: сборка без ошибок.
+Run: `cd Control-Frontend && npx vitest run` → Expected: all PASS.
+Run: `cd Control-Frontend && npm run build` → Expected: сборка без ошибок.
 
 - [ ] **Step 8: Документация**
 

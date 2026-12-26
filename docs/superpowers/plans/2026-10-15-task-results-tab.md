@@ -30,19 +30,19 @@
 
 | Файл | Ответственность |
 |---|---|
-| Create `Wintime.Control.Core/DTOs/Tasks/TaskResultsDto.cs` | Контракт ответа (4 класса: корень + выпуск + циклы + время) |
-| Create `Wintime.Control.Core/Interfaces/ITaskResultsService.cs` | Интерфейс расчёта итогов |
-| Create `Wintime.Control.Infrastructure/Services/TaskResultsService.cs` | Расчёт итогов (одна точка; на ней потом BL-05) |
-| Modify `Wintime.Control.API/Program.cs:175` | DI-регистрация |
-| Modify `Wintime.Control.API/Controllers/TasksController.cs` | Эндпоинт `GET {id}/results` |
-| Create `Wintime.Control.Tests.Integration/Tasks/TaskResultsApiTests.cs` | Интеграционные тесты эндпоинта |
-| Modify `Wintime-Control-Frontend/src/api/tasks.js` | `tasksApi.getResults(id)` |
-| Create `Wintime-Control-Frontend/src/utils/taskResults.js` | Чистые форматтеры: секунды, доля, отклонение |
-| Create `Wintime-Control-Frontend/src/utils/__tests__/taskResults.spec.js` | Тесты форматтеров |
-| Create `Wintime-Control-Frontend/src/components/tasks/TaskResultsTab.vue` | Вкладка «Результаты выполнения» |
-| Create `Wintime-Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js` | Тесты вкладки |
-| Modify `Wintime-Control-Frontend/src/views/tasks/TaskDetailModal.vue` | Вкладки «Данные задания» / «Результаты выполнения» |
-| Modify `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js` | Тест вкладок |
+| Create `Control.Core/DTOs/Tasks/TaskResultsDto.cs` | Контракт ответа (4 класса: корень + выпуск + циклы + время) |
+| Create `Control.Core/Interfaces/ITaskResultsService.cs` | Интерфейс расчёта итогов |
+| Create `Control.Infrastructure/Services/TaskResultsService.cs` | Расчёт итогов (одна точка; на ней потом BL-05) |
+| Modify `Control.API/Program.cs:175` | DI-регистрация |
+| Modify `Control.API/Controllers/TasksController.cs` | Эндпоинт `GET {id}/results` |
+| Create `Control.Tests.Integration/Tasks/TaskResultsApiTests.cs` | Интеграционные тесты эндпоинта |
+| Modify `Control-Frontend/src/api/tasks.js` | `tasksApi.getResults(id)` |
+| Create `Control-Frontend/src/utils/taskResults.js` | Чистые форматтеры: секунды, доля, отклонение |
+| Create `Control-Frontend/src/utils/__tests__/taskResults.spec.js` | Тесты форматтеров |
+| Create `Control-Frontend/src/components/tasks/TaskResultsTab.vue` | Вкладка «Результаты выполнения» |
+| Create `Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js` | Тесты вкладки |
+| Modify `Control-Frontend/src/views/tasks/TaskDetailModal.vue` | Вкладки «Данные задания» / «Результаты выполнения» |
+| Modify `Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js` | Тест вкладок |
 | Modify `docs/user-guide/manager.md` | Описание вкладки |
 | Modify `VERSION` | Минорный bump перед PR |
 
@@ -51,12 +51,12 @@
 ### Task 1: Бэкенд — сервис итогов и эндпоинт `GET /api/tasks/{id}/results`
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Tasks/TaskResultsDto.cs`
-- Create: `Wintime.Control.Core/Interfaces/ITaskResultsService.cs`
-- Create: `Wintime.Control.Infrastructure/Services/TaskResultsService.cs`
-- Modify: `Wintime.Control.API/Program.cs` (строка 175, рядом с `IEffectiveStatusHistoryService`)
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs` (конструктор + новый action после `GetTaskById`)
-- Test: `Wintime.Control.Tests.Integration/Tasks/TaskResultsApiTests.cs`
+- Create: `Control.Core/DTOs/Tasks/TaskResultsDto.cs`
+- Create: `Control.Core/Interfaces/ITaskResultsService.cs`
+- Create: `Control.Infrastructure/Services/TaskResultsService.cs`
+- Modify: `Control.API/Program.cs` (строка 175, рядом с `IEffectiveStatusHistoryService`)
+- Modify: `Control.API/Controllers/TasksController.cs` (конструктор + новый action после `GetTaskById`)
+- Test: `Control.Tests.Integration/Tasks/TaskResultsApiTests.cs`
 
 **Interfaces:**
 - Consumes: `TaskActivityWindow.Release(ShiftTask, DateTime) : Interval?` (`Core/Policies/TaskActivityWindow.cs`); `IEffectiveStatusHistoryService.GatherAsync(...)`; `EffectiveStatusTimeline.Build(raw, tasks, downtimes, from, to, gapAsNoData)`; `ReleaseForecast.MinClosedCycles`; `EffectiveStatus.Production/Downtime/Offline` (`Core/Constants`).
@@ -66,23 +66,23 @@
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `Wintime.Control.Tests.Integration/Tasks/TaskResultsApiTests.cs`:
+Create `Control.Tests.Integration/Tasks/TaskResultsApiTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.DTOs.Tasks;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Constants;
+using Control.Core.DTOs.Tasks;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 [Collection("Integration")]
 public class TaskResultsApiTests : IClassFixture<IntegrationTestFactory>
@@ -396,15 +396,15 @@ public class TaskResultsApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TaskResultsApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TaskResultsApiTests"`
 Expected: build FAIL — `The type or namespace name 'TaskResultsDto' could not be found`.
 
 - [ ] **Step 3: Write the DTO**
 
-Create `Wintime.Control.Core/DTOs/Tasks/TaskResultsDto.cs`:
+Create `Control.Core/DTOs/Tasks/TaskResultsDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Tasks;
+namespace Control.Core.DTOs.Tasks;
 
 /// <summary>
 /// Итоги выполнения задания по окну выпуска <c>[StartedAt, CompletedAt ?? ClosedAt ?? now)</c>.
@@ -461,12 +461,12 @@ public class TaskTimeResultsDto
 
 - [ ] **Step 4: Write the interface**
 
-Create `Wintime.Control.Core/Interfaces/ITaskResultsService.cs`:
+Create `Control.Core/Interfaces/ITaskResultsService.cs`:
 
 ```csharp
-using Wintime.Control.Core.DTOs.Tasks;
+using Control.Core.DTOs.Tasks;
 
-namespace Wintime.Control.Core.Interfaces;
+namespace Control.Core.Interfaces;
 
 /// <summary>
 /// Итоги выполнения задания (вкладка «Результаты выполнения»). Одна точка расчёта —
@@ -481,19 +481,19 @@ public interface ITaskResultsService
 
 - [ ] **Step 5: Write the service**
 
-Create `Wintime.Control.Infrastructure/Services/TaskResultsService.cs`:
+Create `Control.Infrastructure/Services/TaskResultsService.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.DTOs.Tasks;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using Control.Core.Constants;
+using Control.Core.DTOs.Tasks;
+using Control.Core.Enums;
+using Control.Core.Interfaces;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Infrastructure.Services;
+namespace Control.Infrastructure.Services;
 
 public class TaskResultsService : ITaskResultsService
 {
@@ -594,17 +594,17 @@ public class TaskResultsService : ITaskResultsService
 
 - [ ] **Step 6: Register in DI**
 
-In `Wintime.Control.API/Program.cs`, after line 175 (`builder.Services.AddScoped<IEffectiveStatusHistoryService, EffectiveStatusHistoryService>();`) add:
+In `Control.API/Program.cs`, after line 175 (`builder.Services.AddScoped<IEffectiveStatusHistoryService, EffectiveStatusHistoryService>();`) add:
 
 ```csharp
 builder.Services.AddScoped<ITaskResultsService, TaskResultsService>();
 ```
 
-(Namespaces `Wintime.Control.Core.Interfaces` и `Wintime.Control.Infrastructure.Services` уже подключены — рядом регистрируется `EffectiveStatusHistoryService`.)
+(Namespaces `Control.Core.Interfaces` и `Control.Infrastructure.Services` уже подключены — рядом регистрируется `EffectiveStatusHistoryService`.)
 
 - [ ] **Step 7: Add the endpoint**
 
-In `Wintime.Control.API/Controllers/TasksController.cs` extend the constructor:
+In `Control.API/Controllers/TasksController.cs` extend the constructor:
 
 ```csharp
     private readonly ControlDbContext _context;
@@ -642,20 +642,20 @@ and right after `GetTaskById` add:
 
 - [ ] **Step 8: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TaskResultsApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TaskResultsApiTests"`
 Expected: PASS, 8 tests.
 
 If `CompletedTask_ComputesOutputCyclesAndTimeOverReleaseWindow` fails on time split: check that the 30–35 interval is `Production` (InProgress + Idle, no event, `thresholdPassed: false` in history) and 0–5 is `Downtime` (event −20…5 covers it). Do not change expected numbers — they follow the matrix (ADR-0019).
 
 - [ ] **Step 9: Run full .NET suites**
 
-Run: `dotnet test Wintime.Control.Tests.Unit` and `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Unit` and `dotnet test Control.Tests.Integration`
 Expected: all PASS (unit 510+, integration 211+).
 
 - [ ] **Step 10: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Tasks/TaskResultsDto.cs Wintime.Control.Core/Interfaces/ITaskResultsService.cs Wintime.Control.Infrastructure/Services/TaskResultsService.cs Wintime.Control.API/Program.cs Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/Tasks/TaskResultsApiTests.cs
+git add Control.Core/DTOs/Tasks/TaskResultsDto.cs Control.Core/Interfaces/ITaskResultsService.cs Control.Infrastructure/Services/TaskResultsService.cs Control.API/Program.cs Control.API/Controllers/TasksController.cs Control.Tests.Integration/Tasks/TaskResultsApiTests.cs
 git commit -m "feat(tasks): GET /api/tasks/{id}/results — task results over release window"
 ```
 
@@ -666,11 +666,11 @@ git commit -m "feat(tasks): GET /api/tasks/{id}/results — task results over re
 ### Task 2: Фронт — API, форматтеры и компонент `TaskResultsTab`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/api/tasks.js`
-- Create: `Wintime-Control-Frontend/src/utils/taskResults.js`
-- Create: `Wintime-Control-Frontend/src/utils/__tests__/taskResults.spec.js`
-- Create: `Wintime-Control-Frontend/src/components/tasks/TaskResultsTab.vue`
-- Create: `Wintime-Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js`
+- Modify: `Control-Frontend/src/api/tasks.js`
+- Create: `Control-Frontend/src/utils/taskResults.js`
+- Create: `Control-Frontend/src/utils/__tests__/taskResults.spec.js`
+- Create: `Control-Frontend/src/components/tasks/TaskResultsTab.vue`
+- Create: `Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js`
 
 **Interfaces:**
 - Consumes: JSON из Task 1 (camelCase, см. Produces Task 1); `EFFECTIVE_STATUS` из `src/constants/effectiveStatus.js` (`.label`, `.hex`); `formatDuration(seconds)` из `src/utils/taskPlan.js` (→ `'25 мин'`, `'1 ч 5 мин'`, `'—'` для null).
@@ -678,7 +678,7 @@ git commit -m "feat(tasks): GET /api/tasks/{id}/results — task results over re
 
 - [ ] **Step 1: Write the failing formatter tests**
 
-Create `Wintime-Control-Frontend/src/utils/__tests__/taskResults.spec.js`:
+Create `Control-Frontend/src/utils/__tests__/taskResults.spec.js`:
 
 ```js
 import { describe, it, expect } from 'vitest'
@@ -717,12 +717,12 @@ describe('taskResults formatters', () => {
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run (из `Wintime-Control-Frontend`): `npx vitest run src/utils/__tests__/taskResults.spec.js`
+Run (из `Control-Frontend`): `npx vitest run src/utils/__tests__/taskResults.spec.js`
 Expected: FAIL — `Failed to resolve import "../taskResults"`.
 
 - [ ] **Step 3: Implement the formatters**
 
-Create `Wintime-Control-Frontend/src/utils/taskResults.js`:
+Create `Control-Frontend/src/utils/taskResults.js`:
 
 ```js
 // Форматтеры вкладки «Результаты выполнения» задания. API отдаёт секунды —
@@ -758,7 +758,7 @@ Expected: PASS, 4 tests.
 
 - [ ] **Step 5: Write the failing component tests**
 
-Create `Wintime-Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js`:
+Create `Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js`:
 
 ```js
 // @vitest-environment jsdom
@@ -918,7 +918,7 @@ Expected: FAIL — `Failed to resolve import "../TaskResultsTab.vue"`.
 
 - [ ] **Step 7: Add the API method**
 
-In `Wintime-Control-Frontend/src/api/tasks.js`, after `getById`:
+In `Control-Frontend/src/api/tasks.js`, after `getById`:
 
 ```js
   // Итоги выполнения по окну выпуска (вкладка «Результаты выполнения»)
@@ -929,7 +929,7 @@ In `Wintime-Control-Frontend/src/api/tasks.js`, after `getById`:
 
 - [ ] **Step 8: Implement the component**
 
-Create `Wintime-Control-Frontend/src/components/tasks/TaskResultsTab.vue`:
+Create `Control-Frontend/src/components/tasks/TaskResultsTab.vue`:
 
 ```vue
 <template>
@@ -1087,7 +1087,7 @@ If a fake-timer test hangs on `flushPromises()`, replace that call with `await v
 - [ ] **Step 10: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/api/tasks.js Wintime-Control-Frontend/src/utils/taskResults.js Wintime-Control-Frontend/src/utils/__tests__/taskResults.spec.js Wintime-Control-Frontend/src/components/tasks/TaskResultsTab.vue Wintime-Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js
+git add Control-Frontend/src/api/tasks.js Control-Frontend/src/utils/taskResults.js Control-Frontend/src/utils/__tests__/taskResults.spec.js Control-Frontend/src/components/tasks/TaskResultsTab.vue Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js
 git commit -m "feat(tasks-ui): task results tab component"
 ```
 
@@ -1098,8 +1098,8 @@ git commit -m "feat(tasks-ui): task results tab component"
 ### Task 3: Фронт — вкладки в `TaskDetailModal`, руководство, версия
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskDetailModal.vue`
-- Modify: `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js`
+- Modify: `Control-Frontend/src/views/tasks/TaskDetailModal.vue`
+- Modify: `Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js`
 - Modify: `docs/user-guide/manager.md`
 - Modify: `VERSION`
 
@@ -1109,7 +1109,7 @@ git commit -m "feat(tasks-ui): task results tab component"
 
 - [ ] **Step 1: Write the failing test**
 
-Append to `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js`:
+Append to `Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js`:
 
 ```js
 describe('TaskDetailModal — вкладки', () => {
@@ -1225,13 +1225,13 @@ Write minor+1 of master with patch 0 and a trailing newline into `VERSION` (mast
 
 - [ ] **Step 7: Run all suites**
 
-Run (корень репо): `dotnet test Wintime.Control.Tests.Unit`, `dotnet test Wintime.Control.Tests.Integration`; (из `Wintime-Control-Frontend`) `npx vitest run`.
+Run (корень репо): `dotnet test Control.Tests.Unit`, `dotnet test Control.Tests.Integration`; (из `Control-Frontend`) `npx vitest run`.
 Expected: всё PASS.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/tasks/TaskDetailModal.vue Wintime-Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js docs/user-guide/manager.md
+git add Control-Frontend/src/views/tasks/TaskDetailModal.vue Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js docs/user-guide/manager.md
 git commit -m "feat(tasks-ui): data/results tabs in task detail modal, user guide"
 git add VERSION
 git commit -m "build: bump version to <X.Y.0>"

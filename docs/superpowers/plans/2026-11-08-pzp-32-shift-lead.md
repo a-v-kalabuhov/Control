@@ -68,15 +68,15 @@
 ### Task 1: Роль ShiftLead и границы существующих прав
 
 **Files:**
-- Modify: `Wintime.Control.Core/Enums/UserRole.cs`
-- Modify: `Wintime.Control.Shared/Constants/Roles.cs`
-- Modify: `Wintime.Control.API/Program.cs:91-96`
-- Modify: `Wintime-Control-Frontend/src/constants/roles.js`
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/PersonnelDictionary.vue`
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue:224-232`
-- Test: `Wintime.Control.Tests.Unit/Enums/ShiftLeadRoleTests.cs`
-- Test: `Wintime.Control.Tests.Integration/Auth/PersonnelManagementTests.cs`
-- Test: `Wintime-Control-Frontend/src/views/dictionary/__tests__/PersonnelDictionary.spec.js`
+- Modify: `Control.Core/Enums/UserRole.cs`
+- Modify: `Control.Shared/Constants/Roles.cs`
+- Modify: `Control.API/Program.cs:91-96`
+- Modify: `Control-Frontend/src/constants/roles.js`
+- Modify: `Control-Frontend/src/views/dictionary/PersonnelDictionary.vue`
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue:224-232`
+- Test: `Control.Tests.Unit/Enums/ShiftLeadRoleTests.cs`
+- Test: `Control.Tests.Integration/Auth/PersonnelManagementTests.cs`
+- Test: `Control-Frontend/src/views/dictionary/__tests__/PersonnelDictionary.spec.js`
 
 **Interfaces:**
 - Produces: `UserRole.ShiftLead = 6`, `Roles.ShiftLead`, политика `ShiftLeadOrManagerOrAdmin`, frontend getter `isShiftLead` добавляется в Task 10.
@@ -86,11 +86,11 @@
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Shared.Constants;
+using Control.Core.Enums;
+using Control.Shared.Constants;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Enums;
+namespace Control.Tests.Unit.Enums;
 
 public class ShiftLeadRoleTests
 {
@@ -118,10 +118,10 @@ public class ShiftLeadRoleTests
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftLeadRoleTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftLeadRoleTests`
 Expected: FAIL — `UserRole` не содержит `ShiftLead`.
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/views/dictionary/__tests__/PersonnelDictionary.spec.js`
+Run: `cd Control-Frontend; npm test -- src/views/dictionary/__tests__/PersonnelDictionary.spec.js`
 Expected: FAIL — нет option `ShiftLead`.
 
 - [ ] **Step 3: Добавить роль, политику и подписи, не меняя существующие role attributes**
@@ -160,15 +160,15 @@ builder.Services.AddAuthorizationBuilder()
 
 - [ ] **Step 4: Запустить GREEN и регрессию ролей**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftLeadRoleTests`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~PersonnelManagementTests`
-Run: `cd Wintime-Control-Frontend; npm test -- src/views/dictionary/__tests__/PersonnelDictionary.spec.js src/composables/__tests__/usePermissions.spec.js`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftLeadRoleTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~PersonnelManagementTests`
+Run: `cd Control-Frontend; npm test -- src/views/dictionary/__tests__/PersonnelDictionary.spec.js src/composables/__tests__/usePermissions.spec.js`
 Expected: все команды PASS; Operator и Adjuster сохраняют прежние права.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Enums/UserRole.cs Wintime.Control.Shared/Constants/Roles.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Unit/Enums/ShiftLeadRoleTests.cs Wintime.Control.Tests.Integration/Auth/PersonnelManagementTests.cs Wintime-Control-Frontend/src/constants/roles.js Wintime-Control-Frontend/src/views/dictionary/PersonnelDictionary.vue Wintime-Control-Frontend/src/views/dictionary/__tests__/PersonnelDictionary.spec.js Wintime-Control-Frontend/src/layouts/DefaultLayout.vue
+git add Control.Core/Enums/UserRole.cs Control.Shared/Constants/Roles.cs Control.API/Program.cs Control.Tests.Unit/Enums/ShiftLeadRoleTests.cs Control.Tests.Integration/Auth/PersonnelManagementTests.cs Control-Frontend/src/constants/roles.js Control-Frontend/src/views/dictionary/PersonnelDictionary.vue Control-Frontend/src/views/dictionary/__tests__/PersonnelDictionary.spec.js Control-Frontend/src/layouts/DefaultLayout.vue
 git commit -m "feat(personnel): добавить роль старшего смены (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -177,17 +177,17 @@ git commit -m "feat(personnel): добавить роль старшего см�
 ### Task 2: Чистые доменные политики окон, ближайшей смены и фактического интервала
 
 **Files:**
-- Create: `Wintime.Control.Core/Entities/ShiftPlanDay.cs`
-- Create: `Wintime.Control.Core/Entities/ShiftPlanItem.cs`
-- Create: `Wintime.Control.Core/Entities/ShiftImmOperatorAssignment.cs`
-- Create: `Wintime.Control.Core/Policies/ShiftWindowCalculator.cs`
-- Create: `Wintime.Control.Core/Policies/ShiftTiming.cs`
-- Create: `Wintime.Control.Core/Policies/NearestShiftSelector.cs`
-- Create: `Wintime.Control.Core/Policies/OperatorWorkIntervalPolicy.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftWindowCalculatorTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftTimingTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/NearestShiftSelectorTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/OperatorWorkIntervalPolicyTests.cs`
+- Create: `Control.Core/Entities/ShiftPlanDay.cs`
+- Create: `Control.Core/Entities/ShiftPlanItem.cs`
+- Create: `Control.Core/Entities/ShiftImmOperatorAssignment.cs`
+- Create: `Control.Core/Policies/ShiftWindowCalculator.cs`
+- Create: `Control.Core/Policies/ShiftTiming.cs`
+- Create: `Control.Core/Policies/NearestShiftSelector.cs`
+- Create: `Control.Core/Policies/OperatorWorkIntervalPolicy.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftWindowCalculatorTests.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftTimingTests.cs`
+- Test: `Control.Tests.Unit/Policies/NearestShiftSelectorTests.cs`
+- Test: `Control.Tests.Unit/Policies/OperatorWorkIntervalPolicyTests.cs`
 
 **Interfaces:**
 - Produces: `ShiftWindow(int Position, DateTime StartAtUtc, DateTime EndAtUtc, string TimeZoneId)`.
@@ -289,7 +289,7 @@ public void Resolve_clamps_assignment_to_shift(
 - [ ] **Step 4: Реализовать чистые функции без EF и фонового состояния**
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 public sealed record ShiftWindow(int Position, DateTime StartAtUtc, DateTime EndAtUtc, string TimeZoneId);
 
@@ -350,13 +350,13 @@ public static class OperatorWorkIntervalPolicy
 
 - [ ] **Step 5: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ShiftWindowCalculatorTests|FullyQualifiedName~ShiftTimingTests|FullyQualifiedName~NearestShiftSelectorTests|FullyQualifiedName~OperatorWorkIntervalPolicyTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ShiftWindowCalculatorTests|FullyQualifiedName~ShiftTimingTests|FullyQualifiedName~NearestShiftSelectorTests|FullyQualifiedName~OperatorWorkIntervalPolicyTests"`
 Expected: PASS; текущая/историческая граница ровно в `EndAtUtc` подтверждена.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Entities/ShiftPlanDay.cs Wintime.Control.Core/Entities/ShiftPlanItem.cs Wintime.Control.Core/Entities/ShiftImmOperatorAssignment.cs Wintime.Control.Core/Policies/ShiftWindowCalculator.cs Wintime.Control.Core/Policies/ShiftTiming.cs Wintime.Control.Core/Policies/NearestShiftSelector.cs Wintime.Control.Core/Policies/OperatorWorkIntervalPolicy.cs Wintime.Control.Tests.Unit/Policies
+git add Control.Core/Entities/ShiftPlanDay.cs Control.Core/Entities/ShiftPlanItem.cs Control.Core/Entities/ShiftImmOperatorAssignment.cs Control.Core/Policies/ShiftWindowCalculator.cs Control.Core/Policies/ShiftTiming.cs Control.Core/Policies/NearestShiftSelector.cs Control.Core/Policies/OperatorWorkIntervalPolicy.cs Control.Tests.Unit/Policies
 git commit -m "feat(shifts): вычислять окна и ближайшую смену (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -365,11 +365,11 @@ git commit -m "feat(shifts): вычислять окна и ближайшую �
 ### Task 3: Сущности, PostgreSQL-миграция и ограничения целостности
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
-- Create: `Wintime.Control.Infrastructure/Migrations/<timestamp>_Pzp32ShiftLeadStaffing.cs`
-- Create: `Wintime.Control.Infrastructure/Migrations/<timestamp>_Pzp32ShiftLeadStaffing.Designer.cs`
-- Modify: `Wintime.Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
-- Test: `Wintime.Control.Tests.Integration/Migrations/Pzp32ShiftLeadStaffingMigrationTests.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs`
+- Create: `Control.Infrastructure/Migrations/<timestamp>_Pzp32ShiftLeadStaffing.cs`
+- Create: `Control.Infrastructure/Migrations/<timestamp>_Pzp32ShiftLeadStaffing.Designer.cs`
+- Modify: `Control.Infrastructure/Migrations/ControlDbContextModelSnapshot.cs`
+- Test: `Control.Tests.Integration/Migrations/Pzp32ShiftLeadStaffingMigrationTests.cs`
 
 **Interfaces:**
 - Produces: `DbSet<ShiftPlanDay> ShiftPlanDays`, `DbSet<ShiftPlanItem> ShiftPlanItems`, `DbSet<ShiftImmOperatorAssignment> ShiftImmOperatorAssignments`.
@@ -390,7 +390,7 @@ git commit -m "feat(shifts): вычислять окна и ближайшую �
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~Pzp32ShiftLeadStaffingMigrationTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~Pzp32ShiftLeadStaffingMigrationTests`
 Expected: FAIL — миграция и таблицы отсутствуют.
 
 - [ ] **Step 3: Добавить entities и EF configuration**
@@ -450,21 +450,21 @@ entity.ToTable("ShiftImmOperatorAssignments", t =>
 
 - [ ] **Step 4: Сгенерировать миграцию и проверить generated SQL/model snapshot**
 
-Run: `dotnet ef migrations add Pzp32ShiftLeadStaffing --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet ef migrations add Pzp32ShiftLeadStaffing --project Control.Infrastructure --startup-project Control.API`
 Expected: созданы migration, Designer и обновлён snapshot; оба проекта переданы обязательными флагами.
 
 В созданной миграции вручную проверить оба `filter: "\"UnassignedAt\" IS NULL"`, имена ограничений и отсутствие FK `ShiftPlanItems → Shifts`. Не добавлять unique `(ShiftPlanDayId, ShiftLeadId)` и не добавлять ограничение Operator между разными ТПА.
 
 - [ ] **Step 5: Запустить GREEN и проверить pending model changes**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~Pzp32ShiftLeadStaffingMigrationTests`
-Run: `dotnet ef migrations has-pending-model-changes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~Pzp32ShiftLeadStaffingMigrationTests`
+Run: `dotnet ef migrations has-pending-model-changes --project Control.Infrastructure --startup-project Control.API`
 Expected: migration tests PASS; EF сообщает об отсутствии pending changes.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Entities Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations Wintime.Control.Tests.Integration/Migrations/Pzp32ShiftLeadStaffingMigrationTests.cs
+git add Control.Core/Entities Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations Control.Tests.Integration/Migrations/Pzp32ShiftLeadStaffingMigrationTests.cs
 git commit -m "feat(db): добавить план смен и интервалы литейщиков (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -473,16 +473,16 @@ git commit -m "feat(db): добавить план смен и интервал�
 ### Task 4: Виртуальные/сохранённые дни, кандидаты и назначение старшего
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/ShiftPlans/ShiftPlanDtos.cs`
-- Create: `Wintime.Control.Core/Interfaces/IShiftPlanService.cs`
-- Create: `Wintime.Control.Core/Exceptions/ShiftAccessException.cs`
-- Create: `Wintime.Control.Core/Exceptions/ShiftNotFoundException.cs`
-- Create: `Wintime.Control.Core/Exceptions/ShiftConcurrencyException.cs`
-- Create: `Wintime.Control.Infrastructure/Services/ShiftPlanService.cs`
-- Create: `Wintime.Control.API/Controllers/ShiftPlanController.cs`
-- Modify: `Wintime.Control.API/ExceptionHandling/DomainExceptionHandler.cs`
-- Modify: `Wintime.Control.API/Program.cs`
-- Test: `Wintime.Control.Tests.Integration/Planning/ShiftPlanApiTests.cs`
+- Create: `Control.Core/DTOs/ShiftPlans/ShiftPlanDtos.cs`
+- Create: `Control.Core/Interfaces/IShiftPlanService.cs`
+- Create: `Control.Core/Exceptions/ShiftAccessException.cs`
+- Create: `Control.Core/Exceptions/ShiftNotFoundException.cs`
+- Create: `Control.Core/Exceptions/ShiftConcurrencyException.cs`
+- Create: `Control.Infrastructure/Services/ShiftPlanService.cs`
+- Create: `Control.API/Controllers/ShiftPlanController.cs`
+- Modify: `Control.API/ExceptionHandling/DomainExceptionHandler.cs`
+- Modify: `Control.API/Program.cs`
+- Test: `Control.Tests.Integration/Planning/ShiftPlanApiTests.cs`
 
 **Interfaces:**
 - Produces: `GetAsync(DateOnly from, DateOnly to, CancellationToken ct)`.
@@ -538,7 +538,7 @@ public sealed record StaffPersonDto(string Id, string FullName, string? Employee
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftPlanApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftPlanApiTests`
 Expected: FAIL — `/api/shift-plan` отсутствует.
 
 - [ ] **Step 3: Реализовать маппинг 400/403/404/409 и сервис**
@@ -587,13 +587,13 @@ public class ShiftPlanController : ControllerBase
 
 - [ ] **Step 5: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlanApiTests|FullyQualifiedName~Pzp32ShiftLeadStaffingMigrationTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlanApiTests|FullyQualifiedName~Pzp32ShiftLeadStaffingMigrationTests"`
 Expected: PASS, включая полный снимок, удаление последнего дня, роли и параллельную материализацию.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/ShiftPlans Wintime.Control.Core/Interfaces/IShiftPlanService.cs Wintime.Control.Core/Exceptions Wintime.Control.Infrastructure/Services/ShiftPlanService.cs Wintime.Control.API/Controllers/ShiftPlanController.cs Wintime.Control.API/ExceptionHandling/DomainExceptionHandler.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Integration/Planning/ShiftPlanApiTests.cs
+git add Control.Core/DTOs/ShiftPlans Control.Core/Interfaces/IShiftPlanService.cs Control.Core/Exceptions Control.Infrastructure/Services/ShiftPlanService.cs Control.API/Controllers/ShiftPlanController.cs Control.API/ExceptionHandling/DomainExceptionHandler.cs Control.API/Program.cs Control.Tests.Integration/Planning/ShiftPlanApiTests.cs
 git commit -m "feat(planning): сохранять старших на позиции смен (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -602,13 +602,13 @@ git commit -m "feat(planning): сохранять старших на позиц
 ### Task 5: Позиционная синхронизация графика только для будущих дат
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/ShiftPlanSynchronizer.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftPlanService.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftPlanService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftService.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftPlanSynchronizerTests.cs`
-- Test: `Wintime.Control.Tests.Integration/Planning/ShiftPlanScheduleSynchronizationTests.cs`
+- Create: `Control.Core/Policies/ShiftPlanSynchronizer.cs`
+- Modify: `Control.Core/Interfaces/IShiftPlanService.cs`
+- Modify: `Control.Core/Interfaces/IShiftService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftPlanService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftService.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftPlanSynchronizerTests.cs`
+- Test: `Control.Tests.Integration/Planning/ShiftPlanScheduleSynchronizationTests.cs`
 
 **Interfaces:**
 - Produces: `ShiftPlanSynchronizer.Apply(ShiftPlanDay day, IReadOnlyList<ShiftWindow> windows)` — меняет loaded graph, не обращается к БД.
@@ -648,7 +648,7 @@ public void Apply_preserves_ids_leads_and_assignments_on_remaining_positions()
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftPlanSynchronizerTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftPlanSynchronizerTests`
 Expected: FAIL — `ShiftPlanSynchronizer` отсутствует.
 
 - [ ] **Step 3: Реализовать pure synchronizer и транзакционный вызов**
@@ -694,14 +694,14 @@ public async Task<IReadOnlyList<ShiftDto>> SaveShiftsAsync(
 - исключение при синхронизации (test-only отказ через `DbUpdateException` или явно закрытое соединение в инфраструктурном test) откатывает и новый справочник, и изменённые дни. Не ослаблять production validation ради теста.
 - `PUT /api/shifts` по-прежнему доступен только Manager/Admin и возвращает прежние ошибки валидации.
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftPlanSynchronizerTests`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlanScheduleSynchronizationTests|FullyQualifiedName~ShiftServiceValidateTests"`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftPlanSynchronizerTests`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftPlanScheduleSynchronizationTests|FullyQualifiedName~ShiftServiceValidateTests"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Policies/ShiftPlanSynchronizer.cs Wintime.Control.Core/Interfaces/IShiftPlanService.cs Wintime.Control.Core/Interfaces/IShiftService.cs Wintime.Control.Infrastructure/Services/ShiftPlanService.cs Wintime.Control.Infrastructure/Services/ShiftService.cs Wintime.Control.Tests.Unit/Policies/ShiftPlanSynchronizerTests.cs Wintime.Control.Tests.Integration/Planning/ShiftPlanScheduleSynchronizationTests.cs
+git add Control.Core/Policies/ShiftPlanSynchronizer.cs Control.Core/Interfaces/IShiftPlanService.cs Control.Core/Interfaces/IShiftService.cs Control.Infrastructure/Services/ShiftPlanService.cs Control.Infrastructure/Services/ShiftService.cs Control.Tests.Unit/Policies/ShiftPlanSynchronizerTests.cs Control.Tests.Integration/Planning/ShiftPlanScheduleSynchronizationTests.cs
 git commit -m "feat(shifts): синхронизировать будущие планы по позициям (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -710,14 +710,14 @@ git commit -m "feat(shifts): синхронизировать будущие п�
 ### Task 6: Read API ближайшей/исторической смены, ТПА и заданий
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/ShiftTaskWindow.cs`
-- Create: `Wintime.Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs`
-- Create: `Wintime.Control.Core/Interfaces/IShiftStaffingService.cs`
-- Create: `Wintime.Control.Infrastructure/Services/ShiftStaffingService.cs`
-- Create: `Wintime.Control.API/Controllers/ShiftStaffingController.cs`
-- Modify: `Wintime.Control.API/Program.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ShiftTaskWindowTests.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingReadApiTests.cs`
+- Create: `Control.Core/Policies/ShiftTaskWindow.cs`
+- Create: `Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs`
+- Create: `Control.Core/Interfaces/IShiftStaffingService.cs`
+- Create: `Control.Infrastructure/Services/ShiftStaffingService.cs`
+- Create: `Control.API/Controllers/ShiftStaffingController.cs`
+- Modify: `Control.API/Program.cs`
+- Test: `Control.Tests.Unit/Policies/ShiftTaskWindowTests.cs`
+- Test: `Control.Tests.Integration/ShiftStaffing/ShiftStaffingReadApiTests.cs`
 
 **Interfaces:**
 - Produces: `GetNearestAsync(string userId, CancellationToken ct)` → `NearestShiftDto`.
@@ -798,8 +798,8 @@ public class ShiftOperatorAssignmentDto
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskWindowTests`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingReadApiTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskWindowTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingReadApiTests`
 Expected: FAIL — политика и endpoints отсутствуют.
 
 - [ ] **Step 4: Реализовать доступ и read model**
@@ -821,14 +821,14 @@ Controller извлекает caller только из `ClaimTypes.NameIdentifie
 
 - [ ] **Step 5: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ShiftTaskWindowTests|FullyQualifiedName~NearestShiftSelectorTests"`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffingReadApiTests|FullyQualifiedName~OperatorDashboardTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ShiftTaskWindowTests|FullyQualifiedName~NearestShiftSelectorTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffingReadApiTests|FullyQualifiedName~OperatorDashboardTests"`
 Expected: PASS; ShiftLead не получил ни одного старого права, Operator не потерял свои.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Policies/ShiftTaskWindow.cs Wintime.Control.Core/DTOs/ShiftStaffing Wintime.Control.Core/Interfaces/IShiftStaffingService.cs Wintime.Control.Infrastructure/Services/ShiftStaffingService.cs Wintime.Control.API/Controllers/ShiftStaffingController.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Unit/Policies/ShiftTaskWindowTests.cs Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingReadApiTests.cs
+git add Control.Core/Policies/ShiftTaskWindow.cs Control.Core/DTOs/ShiftStaffing Control.Core/Interfaces/IShiftStaffingService.cs Control.Infrastructure/Services/ShiftStaffingService.cs Control.API/Controllers/ShiftStaffingController.cs Control.API/Program.cs Control.Tests.Unit/Policies/ShiftTaskWindowTests.cs Control.Tests.Integration/ShiftStaffing/ShiftStaffingReadApiTests.cs
 git commit -m "feat(staffing): отдавать ближайшую смену и её ТПА (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -837,11 +837,11 @@ git commit -m "feat(staffing): отдавать ближайшую смену и
 ### Task 7: Read-only задание и результаты внутри разрешённой смены
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftStaffingService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftStaffingService.cs`
-- Modify: `Wintime.Control.API/Controllers/ShiftStaffingController.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingTaskApiTests.cs`
+- Modify: `Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs`
+- Modify: `Control.Core/Interfaces/IShiftStaffingService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftStaffingService.cs`
+- Modify: `Control.API/Controllers/ShiftStaffingController.cs`
+- Test: `Control.Tests.Integration/ShiftStaffing/ShiftStaffingTaskApiTests.cs`
 
 **Interfaces:**
 - Produces: `GetTaskAsync(Guid itemId, Guid taskId, StaffingCaller caller, CancellationToken ct)` → `ShiftStaffingTaskDto`.
@@ -868,7 +868,7 @@ public sealed class ShiftStaffingTaskDto
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingTaskApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingTaskApiTests`
 Expected: FAIL — endpoint отсутствует.
 
 - [ ] **Step 3: Реализовать повторное использование одной membership-функции**
@@ -888,13 +888,13 @@ public Task<ShiftStaffingTaskDto> GetTask(Guid itemId, Guid taskId, Cancellation
 
 - [ ] **Step 4: Запустить GREEN**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffingTaskApiTests|FullyQualifiedName~TaskResultsApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ShiftStaffingTaskApiTests|FullyQualifiedName~TaskResultsApiTests"`
 Expected: PASS; существующие Task results не изменились.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs Wintime.Control.Core/Interfaces/IShiftStaffingService.cs Wintime.Control.Infrastructure/Services/ShiftStaffingService.cs Wintime.Control.API/Controllers/ShiftStaffingController.cs Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingTaskApiTests.cs
+git add Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs Control.Core/Interfaces/IShiftStaffingService.cs Control.Infrastructure/Services/ShiftStaffingService.cs Control.API/Controllers/ShiftStaffingController.cs Control.Tests.Integration/ShiftStaffing/ShiftStaffingTaskApiTests.cs
 git commit -m "feat(staffing): открывать задание только внутри смены (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -903,11 +903,11 @@ git commit -m "feat(staffing): открывать задание только в
 ### Task 8: Назначение/снятие литейщиков, Slot и параллельные запросы
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IShiftStaffingService.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/ShiftStaffingService.cs`
-- Modify: `Wintime.Control.API/Controllers/ShiftStaffingController.cs`
-- Test: `Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingMutationApiTests.cs`
+- Modify: `Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs`
+- Modify: `Control.Core/Interfaces/IShiftStaffingService.cs`
+- Modify: `Control.Infrastructure/Services/ShiftStaffingService.cs`
+- Modify: `Control.API/Controllers/ShiftStaffingController.cs`
+- Test: `Control.Tests.Integration/ShiftStaffing/ShiftStaffingMutationApiTests.cs`
 
 **Interfaces:**
 - Produces: `AssignAsync(Guid itemId, AssignOperatorRequest request, StaffingCaller caller, CancellationToken ct)` → `ShiftOperatorAssignmentDto`.
@@ -939,7 +939,7 @@ public sealed record AssignOperatorRequest(Guid ImmId, string OperatorId);
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingMutationApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingMutationApiTests`
 Expected: FAIL — POST endpoints отсутствуют.
 
 - [ ] **Step 4: Реализовать row lock и mutations в одной транзакции**
@@ -995,14 +995,14 @@ public Task<ShiftOperatorAssignmentDto> Unassign(Guid assignmentId, Cancellation
 
 - [ ] **Step 5: Запустить GREEN и повторный concurrency прогон**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingMutationApiTests`
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingMutationApiTests -- xUnit.ParallelizeTestCollections=false`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingMutationApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ShiftStaffingMutationApiTests -- xUnit.ParallelizeTestCollections=false`
 Expected: оба прогона PASS; нарушений partial unique indexes нет, история не удаляется.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs Wintime.Control.Core/Interfaces/IShiftStaffingService.cs Wintime.Control.Infrastructure/Services/ShiftStaffingService.cs Wintime.Control.API/Controllers/ShiftStaffingController.cs Wintime.Control.Tests.Integration/ShiftStaffing/ShiftStaffingMutationApiTests.cs
+git add Control.Core/DTOs/ShiftStaffing/ShiftStaffingDtos.cs Control.Core/Interfaces/IShiftStaffingService.cs Control.Infrastructure/Services/ShiftStaffingService.cs Control.API/Controllers/ShiftStaffingController.cs Control.Tests.Integration/ShiftStaffing/ShiftStaffingMutationApiTests.cs
 git commit -m "feat(staffing): назначать литейщиков интервалами (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1011,14 +1011,14 @@ git commit -m "feat(staffing): назначать литейщиков инте�
 ### Task 9: Desktop «Планирование → План смен»
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/api/shiftPlans.js`
-- Create: `Wintime-Control-Frontend/src/views/planning/ShiftPlanView.vue`
-- Create: `Wintime-Control-Frontend/src/components/planning/ShiftPlanItemDialog.vue`
-- Modify: `Wintime-Control-Frontend/src/router/index.js`
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue`
-- Test: `Wintime-Control-Frontend/src/views/planning/__tests__/ShiftPlanView.spec.js`
-- Test: `Wintime-Control-Frontend/src/components/planning/__tests__/ShiftPlanItemDialog.spec.js`
-- Test: `Wintime-Control-Frontend/src/router/__tests__/shiftPlanRoute.spec.js`
+- Create: `Control-Frontend/src/api/shiftPlans.js`
+- Create: `Control-Frontend/src/views/planning/ShiftPlanView.vue`
+- Create: `Control-Frontend/src/components/planning/ShiftPlanItemDialog.vue`
+- Modify: `Control-Frontend/src/router/index.js`
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue`
+- Test: `Control-Frontend/src/views/planning/__tests__/ShiftPlanView.spec.js`
+- Test: `Control-Frontend/src/components/planning/__tests__/ShiftPlanItemDialog.spec.js`
+- Test: `Control-Frontend/src/router/__tests__/shiftPlanRoute.spec.js`
 
 **Interfaces:**
 - Consumes: все endpoint'ы `/api/shift-plan` и DTO из Task 4; `/shift-lead/items/:itemId` появляется в Task 10.
@@ -1055,7 +1055,7 @@ export const shiftPlansApi = {
 
 - [ ] **Step 2: Запустить RED**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/views/planning/__tests__/ShiftPlanView.spec.js src/components/planning/__tests__/ShiftPlanItemDialog.spec.js src/router/__tests__/shiftPlanRoute.spec.js`
+Run: `cd Control-Frontend; npm test -- src/views/planning/__tests__/ShiftPlanView.spec.js src/components/planning/__tests__/ShiftPlanItemDialog.spec.js src/router/__tests__/shiftPlanRoute.spec.js`
 Expected: FAIL — компоненты и route отсутствуют.
 
 - [ ] **Step 3: Реализовать view и dialog**
@@ -1084,13 +1084,13 @@ Dialog получает `day`, `item`, `candidates`, `saving`; select и clear �
 
 - [ ] **Step 4: Запустить GREEN и существующие planning tests**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/views/planning/__tests__/ShiftPlanView.spec.js src/components/planning/__tests__/ShiftPlanItemDialog.spec.js src/router/__tests__/shiftPlanRoute.spec.js src/router/__tests__/shiftWorkPlanRoute.spec.js src/views/planning/__tests__/ShiftWorkPlanView.spec.js`
+Run: `cd Control-Frontend; npm test -- src/views/planning/__tests__/ShiftPlanView.spec.js src/components/planning/__tests__/ShiftPlanItemDialog.spec.js src/router/__tests__/shiftPlanRoute.spec.js src/router/__tests__/shiftWorkPlanRoute.spec.js src/views/planning/__tests__/ShiftWorkPlanView.spec.js`
 Expected: PASS; PZP-18 не изменён.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/api/shiftPlans.js Wintime-Control-Frontend/src/views/planning/ShiftPlanView.vue Wintime-Control-Frontend/src/components/planning/ShiftPlanItemDialog.vue Wintime-Control-Frontend/src/views/planning/__tests__/ShiftPlanView.spec.js Wintime-Control-Frontend/src/components/planning/__tests__/ShiftPlanItemDialog.spec.js Wintime-Control-Frontend/src/router/index.js Wintime-Control-Frontend/src/router/__tests__/shiftPlanRoute.spec.js Wintime-Control-Frontend/src/layouts/DefaultLayout.vue
+git add Control-Frontend/src/api/shiftPlans.js Control-Frontend/src/views/planning/ShiftPlanView.vue Control-Frontend/src/components/planning/ShiftPlanItemDialog.vue Control-Frontend/src/views/planning/__tests__/ShiftPlanView.spec.js Control-Frontend/src/components/planning/__tests__/ShiftPlanItemDialog.spec.js Control-Frontend/src/router/index.js Control-Frontend/src/router/__tests__/shiftPlanRoute.spec.js Control-Frontend/src/layouts/DefaultLayout.vue
 git commit -m "feat(planning-ui): добавить страницу плана смен (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1099,15 +1099,15 @@ git commit -m "feat(planning-ui): добавить страницу плана �
 ### Task 10: Отдельный route family и layout ShiftLead
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/layouts/ShiftLeadLayout.vue`
-- Create: `Wintime-Control-Frontend/src/api/shiftStaffing.js`
-- Create: `Wintime-Control-Frontend/src/stores/shiftStaffing.js`
-- Modify: `Wintime-Control-Frontend/src/stores/auth.js`
-- Modify: `Wintime-Control-Frontend/src/router/index.js`
-- Modify: `Wintime-Control-Frontend/src/views/auth/LoginView.vue`
-- Test: `Wintime-Control-Frontend/src/router/__tests__/shiftLeadRoute.spec.js`
-- Test: `Wintime-Control-Frontend/src/layouts/__tests__/ShiftLeadLayout.spec.js`
-- Test: `Wintime-Control-Frontend/src/stores/__tests__/shiftStaffing.spec.js`
+- Create: `Control-Frontend/src/layouts/ShiftLeadLayout.vue`
+- Create: `Control-Frontend/src/api/shiftStaffing.js`
+- Create: `Control-Frontend/src/stores/shiftStaffing.js`
+- Modify: `Control-Frontend/src/stores/auth.js`
+- Modify: `Control-Frontend/src/router/index.js`
+- Modify: `Control-Frontend/src/views/auth/LoginView.vue`
+- Test: `Control-Frontend/src/router/__tests__/shiftLeadRoute.spec.js`
+- Test: `Control-Frontend/src/layouts/__tests__/ShiftLeadLayout.spec.js`
+- Test: `Control-Frontend/src/stores/__tests__/shiftStaffing.spec.js`
 
 **Interfaces:**
 - Produces: `authStore.isShiftLead`, `authStore.homePath`.
@@ -1175,7 +1175,7 @@ Mock только `shiftStaffingApi`. Проверить:
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/router/__tests__/shiftLeadRoute.spec.js src/layouts/__tests__/ShiftLeadLayout.spec.js src/stores/__tests__/shiftStaffing.spec.js`
+Run: `cd Control-Frontend; npm test -- src/router/__tests__/shiftLeadRoute.spec.js src/layouts/__tests__/ShiftLeadLayout.spec.js src/stores/__tests__/shiftStaffing.spec.js`
 Expected: FAIL — layout/store/getter/routes отсутствуют.
 
 - [ ] **Step 4: Реализовать homePath, guard и отдельный layout**
@@ -1200,13 +1200,13 @@ Store использует `nearest`, `currentItem`, `history`, `operators`, `lo
 
 - [ ] **Step 5: Запустить GREEN и регрессию router**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/router src/stores/__tests__/shiftStaffing.spec.js src/layouts/__tests__/ShiftLeadLayout.spec.js src/layouts/__tests__/DefaultLayout.operator.spec.js`
+Run: `cd Control-Frontend; npm test -- src/router src/stores/__tests__/shiftStaffing.spec.js src/layouts/__tests__/ShiftLeadLayout.spec.js src/layouts/__tests__/DefaultLayout.operator.spec.js`
 Expected: PASS; маршруты Operator/Adjuster/Manager не изменились.
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/layouts/ShiftLeadLayout.vue Wintime-Control-Frontend/src/api/shiftStaffing.js Wintime-Control-Frontend/src/stores/shiftStaffing.js Wintime-Control-Frontend/src/stores/auth.js Wintime-Control-Frontend/src/router/index.js Wintime-Control-Frontend/src/views/auth/LoginView.vue Wintime-Control-Frontend/src/router/__tests__/shiftLeadRoute.spec.js Wintime-Control-Frontend/src/layouts/__tests__/ShiftLeadLayout.spec.js Wintime-Control-Frontend/src/stores/__tests__/shiftStaffing.spec.js
+git add Control-Frontend/src/layouts/ShiftLeadLayout.vue Control-Frontend/src/api/shiftStaffing.js Control-Frontend/src/stores/shiftStaffing.js Control-Frontend/src/stores/auth.js Control-Frontend/src/router/index.js Control-Frontend/src/views/auth/LoginView.vue Control-Frontend/src/router/__tests__/shiftLeadRoute.spec.js Control-Frontend/src/layouts/__tests__/ShiftLeadLayout.spec.js Control-Frontend/src/stores/__tests__/shiftStaffing.spec.js
 git commit -m "feat(shift-lead-ui): выделить мобильный контур старшего (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1215,18 +1215,18 @@ git commit -m "feat(shift-lead-ui): выделить мобильный конт
 ### Task 11: Мобильный список ТПА → карточка → задание/история и таймеры
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/composables/useShiftStaffingRefresh.js`
-- Create: `Wintime-Control-Frontend/src/views/shift-lead/ShiftLeadHomeView.vue`
-- Create: `Wintime-Control-Frontend/src/views/shift-lead/ShiftStaffingItemView.vue`
-- Create: `Wintime-Control-Frontend/src/views/shift-lead/ShiftLeadHistoryView.vue`
-- Create: `Wintime-Control-Frontend/src/views/shift-lead/ShiftStaffingTaskView.vue`
-- Modify: `Wintime-Control-Frontend/src/components/tasks/TaskResultsTab.vue`
-- Test: `Wintime-Control-Frontend/src/composables/__tests__/useShiftStaffingRefresh.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/shift-lead/__tests__/ShiftLeadHomeView.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/shift-lead/__tests__/ShiftStaffingItemView.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/shift-lead/__tests__/ShiftLeadHistoryView.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/shift-lead/__tests__/ShiftStaffingTaskView.spec.js`
-- Test: `Wintime-Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js`
+- Create: `Control-Frontend/src/composables/useShiftStaffingRefresh.js`
+- Create: `Control-Frontend/src/views/shift-lead/ShiftLeadHomeView.vue`
+- Create: `Control-Frontend/src/views/shift-lead/ShiftStaffingItemView.vue`
+- Create: `Control-Frontend/src/views/shift-lead/ShiftLeadHistoryView.vue`
+- Create: `Control-Frontend/src/views/shift-lead/ShiftStaffingTaskView.vue`
+- Modify: `Control-Frontend/src/components/tasks/TaskResultsTab.vue`
+- Test: `Control-Frontend/src/composables/__tests__/useShiftStaffingRefresh.spec.js`
+- Test: `Control-Frontend/src/views/shift-lead/__tests__/ShiftLeadHomeView.spec.js`
+- Test: `Control-Frontend/src/views/shift-lead/__tests__/ShiftStaffingItemView.spec.js`
+- Test: `Control-Frontend/src/views/shift-lead/__tests__/ShiftLeadHistoryView.spec.js`
+- Test: `Control-Frontend/src/views/shift-lead/__tests__/ShiftStaffingTaskView.spec.js`
+- Test: `Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js`
 
 **Interfaces:**
 - Consumes: store и routes из Task 10; только API `shiftStaffingApi`.
@@ -1277,7 +1277,7 @@ Task tests: `ShiftStaffingTaskView` и `TaskResultsTab` вызывают тол�
 
 - [ ] **Step 3: Запустить RED**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/composables/__tests__/useShiftStaffingRefresh.spec.js src/views/shift-lead src/components/tasks/__tests__/TaskResultsTab.spec.js`
+Run: `cd Control-Frontend; npm test -- src/composables/__tests__/useShiftStaffingRefresh.spec.js src/views/shift-lead src/components/tasks/__tests__/TaskResultsTab.spec.js`
 Expected: FAIL — views/composable и staffing-режим results отсутствуют.
 
 - [ ] **Step 4: Реализовать composable таймеров**
@@ -1351,14 +1351,14 @@ if (props.staffingItemId) {
 
 - [ ] **Step 6: Запустить GREEN и весь frontend suite**
 
-Run: `cd Wintime-Control-Frontend; npm test -- src/composables/__tests__/useShiftStaffingRefresh.spec.js src/views/shift-lead src/components/tasks/__tests__/TaskResultsTab.spec.js`
-Run: `cd Wintime-Control-Frontend; npm test`
+Run: `cd Control-Frontend; npm test -- src/composables/__tests__/useShiftStaffingRefresh.spec.js src/views/shift-lead src/components/tasks/__tests__/TaskResultsTab.spec.js`
+Run: `cd Control-Frontend; npm test`
 Expected: PASS; тесты подтверждают EndAtUtc + 60 секунд, исчезновение controls, 409 reload и отсутствие запрещённых API.
 
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/composables/useShiftStaffingRefresh.js Wintime-Control-Frontend/src/composables/__tests__/useShiftStaffingRefresh.spec.js Wintime-Control-Frontend/src/views/shift-lead Wintime-Control-Frontend/src/components/tasks/TaskResultsTab.vue Wintime-Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js
+git add Control-Frontend/src/composables/useShiftStaffingRefresh.js Control-Frontend/src/composables/__tests__/useShiftStaffingRefresh.spec.js Control-Frontend/src/views/shift-lead Control-Frontend/src/components/tasks/TaskResultsTab.vue Control-Frontend/src/components/tasks/__tests__/TaskResultsTab.spec.js
 git commit -m "feat(shift-lead-ui): добавить ТПА, литейщиков и историю (PZP-32)" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
 
@@ -1411,18 +1411,18 @@ Expected: нет whitespace errors.
 
 - [ ] **Step 4: Запустить полную backend verification**
 
-Run: `dotnet test Wintime.Control.sln --configuration Release`
+Run: `dotnet test Control.sln --configuration Release`
 Expected: все unit и integration tests PASS, включая Testcontainers/PostgreSQL 16; failed = 0. Если Docker недоступен, не объявлять integration проверку выполненной: зафиксировать конкретную ошибку и запустить после восстановления Docker.
 
-Run: `dotnet ef migrations has-pending-model-changes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet ef migrations has-pending-model-changes --project Control.Infrastructure --startup-project Control.API`
 Expected: pending model changes отсутствуют.
 
 - [ ] **Step 5: Запустить полную frontend verification и production build**
 
-Run: `cd Wintime-Control-Frontend; npm test`
+Run: `cd Control-Frontend; npm test`
 Expected: все Vitest files/tests PASS.
 
-Run: `cd Wintime-Control-Frontend; npm run build`
+Run: `cd Control-Frontend; npm run build`
 Expected: Vite build успешен; новые lazy routes и layout включены без unresolved imports.
 
 - [ ] **Step 6: Финальный self-review инвариантов перед commit**

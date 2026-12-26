@@ -13,7 +13,7 @@
 Кроме того, push образов в GHCR с ПК разработчика стабильно падает по таймауту, а `deploy.ps1` не
 очищает `publish\` (образ API раздут до 477 МБ вместо 113 МБ). Обе проблемы чинятся в этой задаче.
 
-Новых сущностей, миграций и API нет. Добавляются консольный проект `Wintime.Control.DemoTools`, его
+Новых сущностей, миграций и API нет. Добавляются консольный проект `Control.DemoTools`, его
 образ и шаг в `reset-db.sh`.
 
 ## Акторы и сценарии (use cases)
@@ -114,7 +114,7 @@
 - Все задания: `ShiftTask.PackagingUnit` скопирован из типа, `PartWeightGrams` — из изделия,
   `Cavities` — `Product.Cavities ?? Mold.Cavities`. Выпуск, брак и расход — из фактических циклов.
 
-## Раздел 2. Утилита `Wintime.Control.DemoTools`: операционный слой
+## Раздел 2. Утилита `Control.DemoTools`: операционный слой
 
 Утилита ведёт весь операционный слой смен через настоящие сервисы сервера. SQL-сид не пишет
 `ShiftPlanDays`, `ShiftPlanItems`, `ShiftImmOperatorAssignments` и `ShiftClosure*`.
@@ -253,7 +253,7 @@
   вставляет `adjuster`.
 - Публикует порт временного postgres на **свободный** локальный порт (выбирается через
   `TcpListener` на порт 0, не 5432: он может быть занят локальным postgres). После сида запускает
-  `dotnet run --project Wintime.Control.DemoTools` с connection string на этот контейнер и выводит
+  `dotnet run --project Control.DemoTools` с connection string на этот контейнер и выводит
   время работы утилиты отдельно от времени сида.
 - `check_seed.sql` дополняется проверками (обновить `$ExpectedChecks`). Все новые проверки,
   связанные со сменами, считают от `t0` = `AppHeartbeat.LastHeartbeatAt`, а не от `now()`, чтобы
@@ -299,7 +299,7 @@ Pending бывает только у материализованной пози
 
 ## Раздел 4. Устройство утилиты и тесты
 
-### Модули `Wintime.Control.DemoTools`
+### Модули `Control.DemoTools`
 
 | Модуль | Назначение |
 |---|---|
@@ -313,7 +313,7 @@ Pending бывает только у материализованной пози
 
 ### Тесты
 
-- **Unit (xUnit, `Wintime.Control.Tests.Unit`):**
+- **Unit (xUnit, `Control.Tests.Unit`):**
   - `CrewCalendar`: загрузка днём и ночью, у самых границ 08:00 и 20:00;
   - `StaffingScenarioBuilder`: покрытие без разрывов, лимит 2, обязательная пара в особых сменах,
     детерминизм при одном seed;
@@ -321,7 +321,7 @@ Pending бывает только у материализованной пози
     округление среднего цикла до целого не меньше 1;
   - `DemoActionPlanner`: монотонность времени, все действия ≤ `t0`, материализация дня раньше первого
     назначения, нет подмен на особых сменах, нет действий на ближайшей смене `shiftlead`.
-- **Integration (`Wintime.Control.Tests.Integration`, общий postgres-fixture):** мини-набор (2 ТПА,
+- **Integration (`Control.Tests.Integration`, общий postgres-fixture):** мини-набор (2 ТПА,
   около 2 суток смен, задания с циклами, одно окно `Offline`) → `DemoOperationsRunner`. Проверяем:
   - прошедшие смены закрыты, кроме одной;
   - pending у `shiftlead`;

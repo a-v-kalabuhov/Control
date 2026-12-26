@@ -33,33 +33,33 @@
 
 ## Команды
 
-- Unit: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~<Класс>"`
-- Integration (нужен Docker): `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~<Класс>"`
-- Vitest: `cd Wintime-Control-Frontend; npx vitest run <путь>`
-- Миграция: `dotnet ef migrations add <Name> --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+- Unit: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~<Класс>"`
+- Integration (нужен Docker): `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~<Класс>"`
+- Vitest: `cd Control-Frontend; npx vitest run <путь>`
+- Миграция: `dotnet ef migrations add <Name> --project Control.Infrastructure --startup-project Control.API`
 
 ## Файлы
 
 **Бэкенд**
-- Create `Wintime.Control.Core/Policies/OpenTaskStatuses.cs` — незавершённые статусы.
-- Create `Wintime.Control.Core/Policies/TaskOccupancy.cs` — отрезки задания.
-- Create `Wintime.Control.Core/Policies/PlanConflictDetector.cs` — пары конфликтов.
-- Create `Wintime.Control.Core/DTOs/Planning/PlanConflictsDto.cs` — контракт.
-- Create `Wintime.Control.Core/Interfaces/IPlanConflictService.cs`, `Wintime.Control.Infrastructure/Services/PlanConflictService.cs`.
-- Create `Wintime.Control.Core/DTOs/Tasks/StartTaskRequestDto.cs`.
-- Modify `Wintime.Control.Core/Entities/PlanningDefaults.cs`, `Core/Policies/PlanningNormLimits.cs`, `Core/DTOs/Settings/*`, `Core/Interfaces/IPlanningDefaultsService.cs`, `Infrastructure/Services/PlanningDefaultsService.cs`, `API/Controllers/SettingsController.cs`, `Infrastructure/Data/ControlDbContext.cs` + миграция `AddConflictThreshold`.
-- Modify `Wintime.Control.Core/Policies/PlanningBoardCalculator.cs` — прогноз для `Issued`/`Setup`.
-- Modify `Wintime.Control.Core/DTOs/Planning/PlanningBoardDto.cs` — `Conflicts`.
-- Modify `Wintime.Control.API/Controllers/PlanningController.cs` — `GET conflicts`, конфликты в доске.
-- Modify `Wintime.Control.API/Controllers/TasksController.cs` — `StartTask` (`confirmMoldBusy`), `UpdateTask` (`requireFullCycle: true`).
-- Modify `Wintime.Control.API/Controllers/ImmController.cs`, `MoldsController.cs` — запрет архива, `Cavities ≥ 1`.
-- Modify `Wintime.Control.API/Program.cs` — регистрация `IPlanConflictService`.
+- Create `Control.Core/Policies/OpenTaskStatuses.cs` — незавершённые статусы.
+- Create `Control.Core/Policies/TaskOccupancy.cs` — отрезки задания.
+- Create `Control.Core/Policies/PlanConflictDetector.cs` — пары конфликтов.
+- Create `Control.Core/DTOs/Planning/PlanConflictsDto.cs` — контракт.
+- Create `Control.Core/Interfaces/IPlanConflictService.cs`, `Control.Infrastructure/Services/PlanConflictService.cs`.
+- Create `Control.Core/DTOs/Tasks/StartTaskRequestDto.cs`.
+- Modify `Control.Core/Entities/PlanningDefaults.cs`, `Core/Policies/PlanningNormLimits.cs`, `Core/DTOs/Settings/*`, `Core/Interfaces/IPlanningDefaultsService.cs`, `Infrastructure/Services/PlanningDefaultsService.cs`, `API/Controllers/SettingsController.cs`, `Infrastructure/Data/ControlDbContext.cs` + миграция `AddConflictThreshold`.
+- Modify `Control.Core/Policies/PlanningBoardCalculator.cs` — прогноз для `Issued`/`Setup`.
+- Modify `Control.Core/DTOs/Planning/PlanningBoardDto.cs` — `Conflicts`.
+- Modify `Control.API/Controllers/PlanningController.cs` — `GET conflicts`, конфликты в доске.
+- Modify `Control.API/Controllers/TasksController.cs` — `StartTask` (`confirmMoldBusy`), `UpdateTask` (`requireFullCycle: true`).
+- Modify `Control.API/Controllers/ImmController.cs`, `MoldsController.cs` — запрет архива, `Cavities ≥ 1`.
+- Modify `Control.API/Program.cs` — регистрация `IPlanConflictService`.
 
 **Тесты бэкенда**
-- Create `Wintime.Control.Tests.Unit/Policies/TaskOccupancyTests.cs`, `PlanConflictDetectorTests.cs`.
-- Modify `Wintime.Control.Tests.Unit/Policies/PlanningBoardCalculatorTests.cs`, `Wintime.Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`.
-- Create `Wintime.Control.Tests.Integration/Planning/ArchiveAndValidationGuardsTests.cs`, `PlanConflictsApiTests.cs`, `Wintime.Control.Tests.Integration/Tasks/StartSetupMoldBusyTests.cs`.
-- Modify `Wintime.Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs`, `Settings/PlanningDefaultsApiTests.cs`, `Settings/PlanningDefaultsInitialStateTests.cs`, `Planning/PlanningBoardTests.cs`.
+- Create `Control.Tests.Unit/Policies/TaskOccupancyTests.cs`, `PlanConflictDetectorTests.cs`.
+- Modify `Control.Tests.Unit/Policies/PlanningBoardCalculatorTests.cs`, `Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`.
+- Create `Control.Tests.Integration/Planning/ArchiveAndValidationGuardsTests.cs`, `PlanConflictsApiTests.cs`, `Control.Tests.Integration/Tasks/StartSetupMoldBusyTests.cs`.
+- Modify `Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs`, `Settings/PlanningDefaultsApiTests.cs`, `Settings/PlanningDefaultsInitialStateTests.cs`, `Planning/PlanningBoardTests.cs`.
 
 **Фронтенд**
 - Modify `src/api/planning.js` (+`getConflicts`), `src/api/mobile.js` (`startSetup(id, confirmMoldBusy)`), `src/api/settings.js` (без изменений сигнатуры).
@@ -80,33 +80,33 @@
 ### Task 1: Запрет архива ТПА/ПФ с незавершёнными заданиями, гнёзда ≥ 1, эталон цикла при правке
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/OpenTaskStatuses.cs`
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs` (метод `UpdateImm`, ~стр. 296–318)
-- Modify: `Wintime.Control.API/Controllers/MoldsController.cs` (`CreateMold` ~стр. 85–120, `UpdateMold` ~стр. 128–175)
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs` (`UpdateTask`, вызов `SetCycleNorms` ~стр. 357–366)
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/ImmDictionary.vue` (~стр. 264–279), `MoldDictionary.vue` (~стр. 415–430)
-- Test: `Wintime.Control.Tests.Integration/Planning/ArchiveAndValidationGuardsTests.cs`
-- Modify test: `Wintime.Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs` (`UpdateTask_LegacyTaskWithoutFullCycle_SavesWithoutRequiringCycle`)
+- Create: `Control.Core/Policies/OpenTaskStatuses.cs`
+- Modify: `Control.API/Controllers/ImmController.cs` (метод `UpdateImm`, ~стр. 296–318)
+- Modify: `Control.API/Controllers/MoldsController.cs` (`CreateMold` ~стр. 85–120, `UpdateMold` ~стр. 128–175)
+- Modify: `Control.API/Controllers/TasksController.cs` (`UpdateTask`, вызов `SetCycleNorms` ~стр. 357–366)
+- Modify: `Control-Frontend/src/views/dictionary/ImmDictionary.vue` (~стр. 264–279), `MoldDictionary.vue` (~стр. 415–430)
+- Test: `Control.Tests.Integration/Planning/ArchiveAndValidationGuardsTests.cs`
+- Modify test: `Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs` (`UpdateTask_LegacyTaskWithoutFullCycle_SavesWithoutRequiringCycle`)
 
 **Interfaces:**
 - Produces: `OpenTaskStatuses.All` (`TaskStatus[]`), `OpenTaskStatuses.Contains(TaskStatus)` — используются в Task 5.
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `Wintime.Control.Tests.Integration/Planning/ArchiveAndValidationGuardsTests.cs`:
+Create `Control.Tests.Integration/Planning/ArchiveAndValidationGuardsTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Planning;
+namespace Control.Tests.Integration.Planning;
 
 /// <summary>PZP-07b: архив ТПА/ПФ только без незавершённых заданий; гнёзда ≥ 1; эталон цикла обязателен при правке.</summary>
 [Collection("Integration")]
@@ -232,9 +232,9 @@ public class ArchiveAndValidationGuardsTests : IClassFixture<IntegrationTestFact
 }
 ```
 
-> Маршрут ТПА — `api/imm` (`[Route("api/[controller]")]` у `ImmController`). Если в проекте он другой — проверь `grep -n "Route" Wintime.Control.API/Controllers/ImmController.cs` и поправь URL в тесте.
+> Маршрут ТПА — `api/imm` (`[Route("api/[controller]")]` у `ImmController`). Если в проекте он другой — проверь `grep -n "Route" Control.API/Controllers/ImmController.cs` и поправь URL в тесте.
 
-Replace the test `UpdateTask_LegacyTaskWithoutFullCycle_SavesWithoutRequiringCycle` in `Wintime.Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs` with:
+Replace the test `UpdateTask_LegacyTaskWithoutFullCycle_SavesWithoutRequiringCycle` in `Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs` with:
 
 ```csharp
     [Fact]
@@ -268,17 +268,17 @@ Replace the test `UpdateTask_LegacyTaskWithoutFullCycle_SavesWithoutRequiringCyc
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ArchiveAndValidationGuardsTests|FullyQualifiedName~UpdateTask_TaskWithoutFullCycle_RequiresCycle"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ArchiveAndValidationGuardsTests|FullyQualifiedName~UpdateTask_TaskWithoutFullCycle_RequiresCycle"`
 Expected: FAIL — архив возвращает 204 вместо 400, нулевые гнёзда проходят, правка без эталона даёт 204.
 
 - [ ] **Step 3: Implement**
 
-Create `Wintime.Control.Core/Policies/OpenTaskStatuses.cs`:
+Create `Control.Core/Policies/OpenTaskStatuses.cs`:
 
 ```csharp
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Незавершённые статусы задания (PZP-07b): задание ещё держит ТПА и пресс-форму. Такие задания участвуют
@@ -294,7 +294,7 @@ public static class OpenTaskStatuses
 }
 ```
 
-In `ImmController.UpdateImm`, before `if (request.IsActive.HasValue)` add the guard (needs `using Wintime.Control.Core.Policies;`):
+In `ImmController.UpdateImm`, before `if (request.IsActive.HasValue)` add the guard (needs `using Control.Core.Policies;`):
 
 ```csharp
         // PZP-07b: в архив — только ТПА без незавершённых заданий.
@@ -340,7 +340,7 @@ In `MoldsController.UpdateMold`, right after `if (mold == null) return NotFound(
         }
 ```
 
-(add `using Wintime.Control.Core.Policies;` if missing).
+(add `using Control.Core.Policies;` if missing).
 
 In `TasksController.UpdateTask` replace the cycle-norms block comment and call:
 
@@ -367,13 +367,13 @@ In `ImmDictionary.vue` `deleteImm` catch, and `MoldDictionary.vue` `deleteMold` 
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ArchiveAndValidationGuardsTests|FullyQualifiedName~TaskCycleNormsApiTests"`
-Expected: PASS. Then the whole integration suite: `dotnet test Wintime.Control.Tests.Integration` — если какой-то старый тест архивирует ТПА/ПФ с открытыми заданиями или создаёт ПФ с `cavities = 0` через API, поправь данные теста (не правило).
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ArchiveAndValidationGuardsTests|FullyQualifiedName~TaskCycleNormsApiTests"`
+Expected: PASS. Then the whole integration suite: `dotnet test Control.Tests.Integration` — если какой-то старый тест архивирует ТПА/ПФ с открытыми заданиями или создаёт ПФ с `cavities = 0` через API, поправь данные теста (не правило).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/OpenTaskStatuses.cs Wintime.Control.API/Controllers Wintime.Control.Tests.Integration Wintime-Control-Frontend/src/views/dictionary
+git add Control.Core/Policies/OpenTaskStatuses.cs Control.API/Controllers Control.Tests.Integration Control-Frontend/src/views/dictionary
 git commit -m "feat(planning): no archiving of IMM/mold with open tasks, cavities >= 1, full cycle required on edit (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -384,19 +384,19 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: Порог конфликта в умолчаниях планирования
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/PlanningDefaults.cs`, `Wintime.Control.Core/Policies/PlanningNormLimits.cs`
-- Modify: `Wintime.Control.Core/DTOs/Settings/PlanningDefaultsDto.cs`, `UpdatePlanningDefaultsRequestDto.cs`
-- Modify: `Wintime.Control.Core/Interfaces/IPlanningDefaultsService.cs`, `Wintime.Control.Infrastructure/Services/PlanningDefaultsService.cs`, `Wintime.Control.API/Controllers/SettingsController.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` (~стр. 191–205) + migration `AddConflictThreshold`
-- Modify: `Wintime-Control-Frontend/src/views/settings/SettingsView.vue`
-- Test: `Wintime.Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`, `Wintime.Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs`, `PlanningDefaultsInitialStateTests.cs`, `Wintime-Control-Frontend/src/views/settings/__tests__/SettingsView.spec.js`
+- Modify: `Control.Core/Entities/PlanningDefaults.cs`, `Control.Core/Policies/PlanningNormLimits.cs`
+- Modify: `Control.Core/DTOs/Settings/PlanningDefaultsDto.cs`, `UpdatePlanningDefaultsRequestDto.cs`
+- Modify: `Control.Core/Interfaces/IPlanningDefaultsService.cs`, `Control.Infrastructure/Services/PlanningDefaultsService.cs`, `Control.API/Controllers/SettingsController.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs` (~стр. 191–205) + migration `AddConflictThreshold`
+- Modify: `Control-Frontend/src/views/settings/SettingsView.vue`
+- Test: `Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`, `Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs`, `PlanningDefaultsInitialStateTests.cs`, `Control-Frontend/src/views/settings/__tests__/SettingsView.spec.js`
 
 **Interfaces:**
 - Produces: `PlanningDefaults.ConflictThresholdMinutes` (int, default `PlanningDefaults.DefaultConflictThresholdMinutes = 20`); JSON `conflictThresholdMinutes` в `GET/PUT /api/settings/planning-defaults` (в PUT — необязательный, не передан → без изменений).
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `Wintime.Control.Tests.Unit/Entities/PlanningDefaultsTests.cs` (inside the class; match existing `using`s — `FluentAssertions`, `Wintime.Control.Core.Entities`, `Wintime.Control.Core.Exceptions`):
+Append to `Control.Tests.Unit/Entities/PlanningDefaultsTests.cs` (inside the class; match existing `using`s — `FluentAssertions`, `Control.Core.Entities`, `Control.Core.Exceptions`):
 
 ```csharp
     [Fact]
@@ -437,7 +437,7 @@ In `PlanningDefaultsInitialStateTests.GetPlanningDefaults_Initially_AllZero` add
         d.GetProperty("conflictThresholdMinutes").GetInt32().Should().Be(20);
 ```
 
-Append to `Wintime.Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs` (reuse its client helper; if the class has none, copy `ManagerAsync` from Task 1):
+Append to `Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs` (reuse its client helper; if the class has none, copy `ManagerAsync` from Task 1):
 
 ```csharp
     [Fact]
@@ -486,8 +486,8 @@ In `SettingsView.spec.js`: add `conflictThresholdMinutes: 25` to the mocked `get
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~PlanningDefaultsTests"` → FAIL (no `ConflictThresholdMinutes`).
-Run: `cd Wintime-Control-Frontend; npx vitest run src/views/settings` → FAIL.
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~PlanningDefaultsTests"` → FAIL (no `ConflictThresholdMinutes`).
+Run: `cd Control-Frontend; npx vitest run src/views/settings` → FAIL.
 
 - [ ] **Step 3: Implement**
 
@@ -533,7 +533,7 @@ Run: `cd Wintime-Control-Frontend; npx vitest run src/views/settings` → FAIL.
 `PlanningDefaultsDto` — add `public int ConflictThresholdMinutes { get; set; }`.
 `UpdatePlanningDefaultsRequestDto` — add `/// <summary>Не передан — без изменений.</summary> public int? ConflictThresholdMinutes { get; set; }`.
 
-`IPlanningDefaultsService.UpdateAsync` → `Task<PlanningDefaults> UpdateAsync(int setupMinutes, int bufferFixedMinutes, int bufferPercent, string? userId, int? conflictThresholdMinutes = null, CancellationToken ct = default);` and in the service pass it: `defaults.Update(setupMinutes, bufferFixedMinutes, bufferPercent, userId, DateTime.UtcNow, conflictThresholdMinutes);`. Check other callers: `grep -rn "UpdateAsync(" Wintime.Control.* --include=*.cs | grep -i planning` — a call passing `ct` positionally must become `ct: ct`.
+`IPlanningDefaultsService.UpdateAsync` → `Task<PlanningDefaults> UpdateAsync(int setupMinutes, int bufferFixedMinutes, int bufferPercent, string? userId, int? conflictThresholdMinutes = null, CancellationToken ct = default);` and in the service pass it: `defaults.Update(setupMinutes, bufferFixedMinutes, bufferPercent, userId, DateTime.UtcNow, conflictThresholdMinutes);`. Check other callers: `grep -rn "UpdateAsync(" Control.* --include=*.cs | grep -i planning` — a call passing `ct` positionally must become `ct: ct`.
 
 `SettingsController`: pass `request.ConflictThresholdMinutes` to `UpdateAsync`, map `ConflictThresholdMinutes = d.ConflictThresholdMinutes` in `ToDto`. Update class summary: «умолчания планирования (PZP-14) и порог конфликта (PZP-07b)».
 
@@ -545,7 +545,7 @@ Run: `cd Wintime-Control-Frontend; npx vitest run src/views/settings` → FAIL.
             entity.HasData(new PlanningDefaults { Id = 1, ConflictThresholdMinutes = PlanningDefaults.DefaultConflictThresholdMinutes });
 ```
 
-Run: `dotnet ef migrations add AddConflictThreshold --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`.
+Run: `dotnet ef migrations add AddConflictThreshold --project Control.Infrastructure --startup-project Control.API`.
 Open the generated migration: it must contain `AddColumn<int>("ConflictThresholdMinutes", …)`, the check constraint, and `UpdateData` for `Id = 1` setting `20`. If `UpdateData` is missing, add at the end of `Up`:
 
 ```csharp
@@ -578,13 +578,13 @@ Open the generated migration: it must contain `AddColumn<int>("ConflictThreshold
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~PlanningDefaultsTests"`; `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~PlanningDefaults"`; `cd Wintime-Control-Frontend; npx vitest run src/views/settings`.
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~PlanningDefaultsTests"`; `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~PlanningDefaults"`; `cd Control-Frontend; npx vitest run src/views/settings`.
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core Wintime.Control.Infrastructure Wintime.Control.API Wintime.Control.Tests.Unit Wintime.Control.Tests.Integration Wintime-Control-Frontend/src/views/settings
+git add Control.Core Control.Infrastructure Control.API Control.Tests.Unit Control.Tests.Integration Control-Frontend/src/views/settings
 git commit -m "feat(settings): conflict threshold in planning defaults, 20 min by default (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -595,8 +595,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: `TaskOccupancy` — отрезки задания по стадиям
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/TaskOccupancy.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/TaskOccupancyTests.cs`
+- Create: `Control.Core/Policies/TaskOccupancy.cs`
+- Test: `Control.Tests.Unit/Policies/TaskOccupancyTests.cs`
 
 **Interfaces:**
 - Consumes: `TaskPlan` (`SetupSeconds`, `ReleaseSeconds?`, `BufferSeconds?`, `PlannedEndAt?`), `ReleaseForecastResult` (`RatePerHour?`, `ForecastAt?`) — существуют.
@@ -608,15 +608,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `Wintime.Control.Tests.Unit/Policies/TaskOccupancyTests.cs`:
+Create `Control.Tests.Unit/Policies/TaskOccupancyTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class TaskOccupancyTests
 {
@@ -719,17 +719,17 @@ public class TaskOccupancyTests
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~TaskOccupancyTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~TaskOccupancyTests"`
 Expected: FAIL to compile — `TaskOccupancy` not defined.
 
 - [ ] **Step 3: Implement**
 
-Create `Wintime.Control.Core/Policies/TaskOccupancy.cs`:
+Create `Control.Core/Policies/TaskOccupancy.cs`:
 
 ```csharp
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>Вид отрезка занятости: план, факт или прогноз (PZP-07b).</summary>
 public enum OccupancyKind { Plan, Fact, Forecast }
@@ -801,13 +801,13 @@ public static class TaskOccupancy
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~TaskOccupancyTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~TaskOccupancyTests"`
 Expected: PASS (все тесты класса).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/TaskOccupancy.cs Wintime.Control.Tests.Unit/Policies/TaskOccupancyTests.cs
+git add Control.Core/Policies/TaskOccupancy.cs Control.Tests.Unit/Policies/TaskOccupancyTests.cs
 git commit -m "feat(planning): task occupancy segments — plan, fact, staged forecast A–F (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -818,8 +818,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: `PlanConflictDetector` — пары конфликтов
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/PlanConflictDetector.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/PlanConflictDetectorTests.cs`
+- Create: `Control.Core/Policies/PlanConflictDetector.cs`
+- Test: `Control.Tests.Unit/Policies/PlanConflictDetectorTests.cs`
 
 **Interfaces:**
 - Consumes: `OccupancySegment`, `OccupancyKind` (Task 3).
@@ -831,14 +831,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `Wintime.Control.Tests.Unit/Policies/PlanConflictDetectorTests.cs`:
+Create `Control.Tests.Unit/Policies/PlanConflictDetectorTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class PlanConflictDetectorTests
 {
@@ -969,15 +969,15 @@ public class PlanConflictDetectorTests
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~PlanConflictDetectorTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~PlanConflictDetectorTests"`
 Expected: FAIL to compile.
 
 - [ ] **Step 3: Implement**
 
-Create `Wintime.Control.Core/Policies/PlanConflictDetector.cs`:
+Create `Control.Core/Policies/PlanConflictDetector.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>Ресурс, за который спорят два задания.</summary>
 public enum ConflictResource { Imm, Mold }
@@ -1062,13 +1062,13 @@ public static class PlanConflictDetector
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~PlanConflictDetectorTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~PlanConflictDetectorTests"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/PlanConflictDetector.cs Wintime.Control.Tests.Unit/Policies/PlanConflictDetectorTests.cs
+git add Control.Core/Policies/PlanConflictDetector.cs Control.Tests.Unit/Policies/PlanConflictDetectorTests.cs
 git commit -m "feat(planning): plan conflict detector — IMM and mold, threshold, plan vs deviation (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1079,12 +1079,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: `IPlanConflictService` и `GET /api/planning/conflicts`
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Planning/PlanConflictsDto.cs`
-- Create: `Wintime.Control.Core/Interfaces/IPlanConflictService.cs`
-- Create: `Wintime.Control.Infrastructure/Services/PlanConflictService.cs`
-- Modify: `Wintime.Control.API/Program.cs` (рядом со стр. 176 — `IReleaseForecastService`)
-- Modify: `Wintime.Control.API/Controllers/PlanningController.cs`
-- Test: `Wintime.Control.Tests.Integration/Planning/PlanConflictsApiTests.cs`
+- Create: `Control.Core/DTOs/Planning/PlanConflictsDto.cs`
+- Create: `Control.Core/Interfaces/IPlanConflictService.cs`
+- Create: `Control.Infrastructure/Services/PlanConflictService.cs`
+- Modify: `Control.API/Program.cs` (рядом со стр. 176 — `IReleaseForecastService`)
+- Modify: `Control.API/Controllers/PlanningController.cs`
+- Test: `Control.Tests.Integration/Planning/PlanConflictsApiTests.cs`
 
 **Interfaces:**
 - Consumes: `OpenTaskStatuses.All` (Task 1), `PlanningDefaults.ConflictThresholdMinutes` (Task 2), `TaskOccupancy.Build` (Task 3), `PlanConflictDetector.Detect` (Task 4), `IReleaseForecastService.CalculateAsync`, `IFactoryClock.GetScheduleAsync`, `FactorySchedule.PlannedStartUtc(DateOnly, TimeOnly?)`, `TaskPlanCalculator.Calculate` (существуют).
@@ -1097,7 +1097,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `Wintime.Control.Tests.Integration/Planning/PlanConflictsApiTests.cs`:
+Create `Control.Tests.Integration/Planning/PlanConflictsApiTests.cs`:
 
 ```csharp
 using System.Net;
@@ -1107,15 +1107,15 @@ using System.Text.Json.Serialization;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Planning;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Planning;
+using Control.Core.Entities;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Planning;
+namespace Control.Tests.Integration.Planning;
 
 /// <summary>PZP-07b: GET /api/planning/conflicts — пары по ТПА и ПФ, порог, роли, ничего не блокирует.</summary>
 [Collection("Integration")]
@@ -1299,18 +1299,18 @@ public class PlanConflictsApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~PlanConflictsApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~PlanConflictsApiTests"`
 Expected: FAIL to compile (`PlanConflictsDto` not defined).
 
 - [ ] **Step 3: Implement**
 
-Create `Wintime.Control.Core/DTOs/Planning/PlanConflictsDto.cs`:
+Create `Control.Core/DTOs/Planning/PlanConflictsDto.cs`:
 
 ```csharp
-using Wintime.Control.Core.Policies;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using Control.Core.Policies;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Core.DTOs.Planning;
+namespace Control.Core.DTOs.Planning;
 
 /// <summary>Конфликты плана всех незавершённых заданий (PZP-07b, ADR-0022). Вычисляются на лету.</summary>
 public class PlanConflictsDto
@@ -1351,12 +1351,12 @@ public class ConflictTaskRefDto
 }
 ```
 
-Create `Wintime.Control.Core/Interfaces/IPlanConflictService.cs`:
+Create `Control.Core/Interfaces/IPlanConflictService.cs`:
 
 ```csharp
-using Wintime.Control.Core.DTOs.Planning;
+using Control.Core.DTOs.Planning;
 
-namespace Wintime.Control.Core.Interfaces;
+namespace Control.Core.Interfaces;
 
 /// <summary>
 /// Конфликты плана (PZP-07b, ADR-0022): все незавершённые задания, отрезки (<c>TaskOccupancy</c>), порог из
@@ -1368,17 +1368,17 @@ public interface IPlanConflictService
 }
 ```
 
-Create `Wintime.Control.Infrastructure/Services/PlanConflictService.cs`:
+Create `Control.Infrastructure/Services/PlanConflictService.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.DTOs.Planning;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using Control.Core.DTOs.Planning;
+using Control.Core.Interfaces;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Infrastructure.Services;
+namespace Control.Infrastructure.Services;
 
 public class PlanConflictService : IPlanConflictService
 {
@@ -1472,13 +1472,13 @@ builder.Services.AddScoped<IPlanConflictService, PlanConflictService>();
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~PlanConflictsApiTests|FullyQualifiedName~PlanningBoardTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~PlanConflictsApiTests|FullyQualifiedName~PlanningBoardTests"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core Wintime.Control.Infrastructure/Services/PlanConflictService.cs Wintime.Control.API Wintime.Control.Tests.Integration/Planning/PlanConflictsApiTests.cs
+git add Control.Core Control.Infrastructure/Services/PlanConflictService.cs Control.API Control.Tests.Integration/Planning/PlanConflictsApiTests.cs
 git commit -m "feat(planning): GET /api/planning/conflicts — computed plan conflicts service (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1489,10 +1489,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 6: Доска — прогноз для `Issued`/`Setup` и конфликты в `BoardTaskDto`
 
 **Files:**
-- Modify: `Wintime.Control.Core/Policies/PlanningBoardCalculator.cs`
-- Modify: `Wintime.Control.Core/DTOs/Planning/PlanningBoardDto.cs`
-- Modify: `Wintime.Control.API/Controllers/PlanningController.cs` (`GetBoard`)
-- Test: `Wintime.Control.Tests.Unit/Policies/PlanningBoardCalculatorTests.cs`, `Wintime.Control.Tests.Integration/Planning/PlanningBoardTests.cs`
+- Modify: `Control.Core/Policies/PlanningBoardCalculator.cs`
+- Modify: `Control.Core/DTOs/Planning/PlanningBoardDto.cs`
+- Modify: `Control.API/Controllers/PlanningController.cs` (`GetBoard`)
+- Test: `Control.Tests.Unit/Policies/PlanningBoardCalculatorTests.cs`, `Control.Tests.Integration/Planning/PlanningBoardTests.cs`
 
 **Interfaces:**
 - Consumes: `TaskOccupancy.Build`, `OccupancyFacts` (Task 3), `IPlanConflictService` (Task 5).
@@ -1595,8 +1595,8 @@ In `PlanningBoardTests.cs` add:
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~PlanningBoardCalculatorTests"` → FAIL.
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~PlanningBoardTests"` → FAIL to compile (`Conflicts`).
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~PlanningBoardCalculatorTests"` → FAIL.
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~PlanningBoardTests"` → FAIL to compile (`Conflicts`).
 
 - [ ] **Step 3: Implement**
 
@@ -1659,13 +1659,13 @@ and in `new BoardTaskDto { … }` add:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~PlanningBoardCalculatorTests|FullyQualifiedName~TaskOccupancyTests"`; `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~PlanningBoardTests"`.
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~PlanningBoardCalculatorTests|FullyQualifiedName~TaskOccupancyTests"`; `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~PlanningBoardTests"`.
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core Wintime.Control.API/Controllers/PlanningController.cs Wintime.Control.Tests.Unit Wintime.Control.Tests.Integration/Planning/PlanningBoardTests.cs
+git add Control.Core Control.API/Controllers/PlanningController.cs Control.Tests.Unit Control.Tests.Integration/Planning/PlanningBoardTests.cs
 git commit -m "feat(planning): board forecasts Issued/Setup and carries task conflicts (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1676,17 +1676,17 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 7: Предупреждение наладчику — ПФ занята на другом ТПА
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Tasks/StartTaskRequestDto.cs`
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs` (`StartTask`, ~стр. 440–475)
-- Modify: `Wintime-Control-Frontend/src/api/mobile.js` (`startSetup`), `src/views/mobile/MobileTasksView.vue` (`startTask`, ~стр. 265–275)
-- Test: `Wintime.Control.Tests.Integration/Tasks/StartSetupMoldBusyTests.cs`, `Wintime-Control-Frontend/src/views/mobile/__tests__/MobileTasksView.spec.js`
+- Create: `Control.Core/DTOs/Tasks/StartTaskRequestDto.cs`
+- Modify: `Control.API/Controllers/TasksController.cs` (`StartTask`, ~стр. 440–475)
+- Modify: `Control-Frontend/src/api/mobile.js` (`startSetup`), `src/views/mobile/MobileTasksView.vue` (`startTask`, ~стр. 265–275)
+- Test: `Control.Tests.Integration/Tasks/StartSetupMoldBusyTests.cs`, `Control-Frontend/src/views/mobile/__tests__/MobileTasksView.spec.js`
 
 **Interfaces:**
 - Produces: `POST /api/tasks/{id}/start` body `{ confirmMoldBusy?: bool }` (пустое тело допустимо). 409 `{ message: "Пресс-форма сейчас используется на ТПА «X»", moldBusy: { immName, taskId } }` — только для `Issued`, когда ПФ задания в `Setup`/`InProgress` на другом ТПА и флаг не поднят. `mobileApi.startSetup(id, confirmMoldBusy = false)`.
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `Wintime.Control.Tests.Integration/Tasks/StartSetupMoldBusyTests.cs`:
+Create `Control.Tests.Integration/Tasks/StartSetupMoldBusyTests.cs`:
 
 ```csharp
 using System.Net;
@@ -1694,13 +1694,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 /// <summary>PZP-07b: старт наладки с ПФ, занятой на другом ТПА, — предупреждение с подтверждением, не запрет.</summary>
 [Collection("Integration")]
@@ -1830,15 +1830,15 @@ describe('MobileTasksView — пресс-форма занята на друго
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~StartSetupMoldBusyTests"` → FAIL (200 instead of 409).
-Run: `cd Wintime-Control-Frontend; npx vitest run src/views/mobile/__tests__/MobileTasksView.spec.js` → FAIL.
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~StartSetupMoldBusyTests"` → FAIL (200 instead of 409).
+Run: `cd Control-Frontend; npx vitest run src/views/mobile/__tests__/MobileTasksView.spec.js` → FAIL.
 
 - [ ] **Step 3: Implement**
 
-Create `Wintime.Control.Core/DTOs/Tasks/StartTaskRequestDto.cs`:
+Create `Control.Core/DTOs/Tasks/StartTaskRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Tasks;
+namespace Control.Core.DTOs.Tasks;
 
 /// <summary>Начать наладку (PZP-07b): <c>ConfirmMoldBusy</c> — наладчик подтвердил, что ПФ занята на другом ТПА.</summary>
 public class StartTaskRequestDto
@@ -1921,13 +1921,13 @@ const startTask = async (task) => {
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~StartSetupMoldBusyTests|FullyQualifiedName~TasksControllerTests"`; `cd Wintime-Control-Frontend; npx vitest run src/views/mobile`.
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~StartSetupMoldBusyTests|FullyQualifiedName~TasksControllerTests"`; `cd Control-Frontend; npx vitest run src/views/mobile`.
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Tasks/StartTaskRequestDto.cs Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/Tasks/StartSetupMoldBusyTests.cs Wintime-Control-Frontend/src/api/mobile.js Wintime-Control-Frontend/src/views/mobile
+git add Control.Core/DTOs/Tasks/StartTaskRequestDto.cs Control.API/Controllers/TasksController.cs Control.Tests.Integration/Tasks/StartSetupMoldBusyTests.cs Control-Frontend/src/api/mobile.js Control-Frontend/src/views/mobile
 git commit -m "feat(tasks): warn adjuster when mold is busy on another IMM, confirm to start (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1938,11 +1938,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 8: Фронт — стор конфликтов, утилиты, бейдж в меню
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/api/planning.js`
-- Create: `Wintime-Control-Frontend/src/utils/planConflicts.js`
-- Create: `Wintime-Control-Frontend/src/stores/planConflicts.js`
-- Create: `Wintime-Control-Frontend/src/components/planning/PlanConflictsBadge.vue`
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue`
+- Modify: `Control-Frontend/src/api/planning.js`
+- Create: `Control-Frontend/src/utils/planConflicts.js`
+- Create: `Control-Frontend/src/stores/planConflicts.js`
+- Create: `Control-Frontend/src/components/planning/PlanConflictsBadge.vue`
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue`
 - Test: `src/utils/__tests__/planConflicts.spec.js`, `src/stores/__tests__/planConflicts.spec.js`, `src/components/planning/__tests__/PlanConflictsBadge.spec.js`
 
 **Interfaces:**
@@ -2094,7 +2094,7 @@ describe('PlanConflictsBadge', () => {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/utils/__tests__/planConflicts.spec.js src/stores/__tests__/planConflicts.spec.js src/components/planning/__tests__/PlanConflictsBadge.spec.js`
+Run: `cd Control-Frontend; npx vitest run src/utils/__tests__/planConflicts.spec.js src/stores/__tests__/planConflicts.spec.js src/components/planning/__tests__/PlanConflictsBadge.spec.js`
 Expected: FAIL (modules not found).
 
 - [ ] **Step 3: Implement**
@@ -2238,13 +2238,13 @@ onUnmounted(() => {
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/utils/__tests__/planConflicts.spec.js src/stores/__tests__/planConflicts.spec.js src/components/planning/__tests__/PlanConflictsBadge.spec.js`
+Run: `cd Control-Frontend; npx vitest run src/utils/__tests__/planConflicts.spec.js src/stores/__tests__/planConflicts.spec.js src/components/planning/__tests__/PlanConflictsBadge.spec.js`
 Expected: PASS. Then `npx vitest run` — whole suite green.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(planning-ui): plan conflicts store, utils and menu badge (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -2255,10 +2255,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 9: Гантт — рамки пар, тултип, прогноз `Issued`/`Setup`, баннер
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/utils/planningBoard.js` (`boardSegments`, `tooltipLines`)
-- Modify: `Wintime-Control-Frontend/src/components/planning/GanttTaskPair.vue`
-- Create: `Wintime-Control-Frontend/src/components/planning/PlanConflictsBanner.vue`
-- Modify: `Wintime-Control-Frontend/src/views/planning/PlanningGanttView.vue`
+- Modify: `Control-Frontend/src/utils/planningBoard.js` (`boardSegments`, `tooltipLines`)
+- Modify: `Control-Frontend/src/components/planning/GanttTaskPair.vue`
+- Create: `Control-Frontend/src/components/planning/PlanConflictsBanner.vue`
+- Modify: `Control-Frontend/src/views/planning/PlanningGanttView.vue`
 - Test: `src/utils/__tests__/planningBoard.spec.js`, `src/components/planning/__tests__/GanttTaskPair.spec.js`, `src/components/planning/__tests__/PlanConflictsBanner.spec.js`, `src/views/planning/__tests__/PlanningGanttView.spec.js`
 
 **Interfaces:**
@@ -2366,7 +2366,7 @@ In `PlanningGanttView.spec.js` — the file mocks `@/api/planning`; add `getConf
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/utils/__tests__/planningBoard.spec.js src/components/planning src/views/planning`
+Run: `cd Control-Frontend; npx vitest run src/utils/__tests__/planningBoard.spec.js src/components/planning src/views/planning`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement**
@@ -2490,13 +2490,13 @@ async function openTaskById(id) {
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/utils src/components/planning src/views/planning`
+Run: `cd Control-Frontend; npx vitest run src/utils src/components/planning src/views/planning`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(planning-ui): conflict outlines, tooltip lines, Issued/Setup forecast and banner on Gantt (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -2507,9 +2507,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 10: Карточка, список и форма задания
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskDetailModal.vue`
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TasksView.vue`
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue` (`handleSubmit`, ~стр. 683–720)
+- Modify: `Control-Frontend/src/views/tasks/TaskDetailModal.vue`
+- Modify: `Control-Frontend/src/views/tasks/TasksView.vue`
+- Modify: `Control-Frontend/src/views/tasks/TaskFormModal.vue` (`handleSubmit`, ~стр. 683–720)
 - Test: `src/views/tasks/__tests__/TaskDetailModal.spec.js`, `src/views/tasks/__tests__/TaskFormModal.spec.js`
 
 **Interfaces:**
@@ -2576,7 +2576,7 @@ and a test, following the file's existing create-flow test (`при создан
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/views/tasks`
+Run: `cd Control-Frontend; npx vitest run src/views/tasks`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement**
@@ -2674,13 +2674,13 @@ Create branch:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/views/tasks src/views/planning`; then `npx vitest run` (whole suite).
+Run: `cd Control-Frontend; npx vitest run src/views/tasks src/views/planning`; then `npx vitest run` (whole suite).
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(tasks-ui): conflicts in task card and list, warning after save (PZP-07b)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -2801,9 +2801,9 @@ Run, from repo root:
 
 ```bash
 dotnet build
-dotnet test Wintime.Control.Tests.Unit
-dotnet test Wintime.Control.Tests.Integration
-cd Wintime-Control-Frontend
+dotnet test Control.Tests.Unit
+dotnet test Control.Tests.Integration
+cd Control-Frontend
 npx vitest run
 npm run build
 ```

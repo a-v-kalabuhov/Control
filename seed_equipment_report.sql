@@ -1,5 +1,5 @@
 -- ============================================================
--- Wintime Control — тестовые данные для отчёта «Производительность оборудования»
+-- Control — тестовые данные для отчёта «Производительность оборудования»
 -- Период   : 2026-06-01 … 2026-09-30 (локальные сутки Europe/Moscow), 4 месяца
 -- Состав   : 1 шаблон ТПА, 3 ТПА, 10 ПФ (+10 типов изделий), 2 наладчика, админ
 -- Логины   : admin / adj1 / adj2 — пароль Demo@123
@@ -10,16 +10,16 @@
 --   ТПА-3  пропадания связи 18.06 и 22–23.07; с 10.09 12:00 — без связи
 --          и в архиве (IsActive = false)
 --   Между заданиями — «Без задания», иногда «Работа без задания».
--- Запуск   : только в отдельной БД WintimeControl_ReportTest со схемой
+-- Запуск   : только в отдельной БД Control_ReportTest со схемой
 --            (миграции уже применены). Скрипт перезаписывает все данные.
---   docker exec -i <pg-container> psql -U postgres -d WintimeControl_ReportTest \
+--   docker exec -i <pg-container> psql -U postgres -d Control_ReportTest \
 --     -v ON_ERROR_STOP=1 < seed_equipment_report.sql
 -- ============================================================
 
 DO $$
 BEGIN
-  IF current_database() <> 'WintimeControl_ReportTest' THEN
-    RAISE EXCEPTION 'Скрипт перезаписывает данные — запускать только в WintimeControl_ReportTest (сейчас: %)',
+  IF current_database() <> 'Control_ReportTest' THEN
+    RAISE EXCEPTION 'Скрипт перезаписывает данные — запускать только в Control_ReportTest (сейчас: %)',
       current_database();
   END IF;
 END $$;

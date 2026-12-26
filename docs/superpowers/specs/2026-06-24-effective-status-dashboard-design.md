@@ -85,7 +85,7 @@ Frontend (десктоп-дашборд)
 
 ## Секция 1 — `ImmEffectiveStatus` (Core, чистая функция)
 
-Новый класс `Wintime.Control.Core.Policies.ImmEffectiveStatus` рядом с `CycleProcessingPolicy`/
+Новый класс `Control.Core.Policies.ImmEffectiveStatus` рядом с `CycleProcessingPolicy`/
 `DowntimeDecision`. Константы состояний — в `Core.Constants` (по образцу `ImmMode`/`ImmStatus`):
 
 ```csharp
@@ -266,7 +266,7 @@ backend-тестов:
 
 ```powershell
 Write-Step "Запуск frontend-тестов (Vitest)..."
-Push-Location "$root\Wintime-Control-Frontend"
+Push-Location "$root\Control-Frontend"
 try {
     if (-not (Test-Path 'node_modules')) { npm install }
     npm run test

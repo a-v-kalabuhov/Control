@@ -27,18 +27,18 @@
 
 | Файл | Ответственность |
 |---|---|
-| `Wintime.Control.Core/Policies/TaskActivityWindow.cs` (new) | окно активности/выпуска задания + EF-выражение пересечения с периодом |
-| `Wintime.Control.Core/Policies/TaskPeriodPlan.cs` (new) | нормативный план задания за период |
-| `Wintime.Control.Infrastructure/Services/EffectiveStatusHistoryService.cs` | перевод отбора заданий на общее выражение |
-| `Wintime.Control.API/Controllers/TasksController.cs` | фильтры `issued*`/`planned*`/`active*` |
-| `Wintime.Control.Infrastructure/Reports/ReportService.cs` | «Рабочий день», отчёты по наладчикам, Excel |
-| `Wintime.Control.Core/DTOs/Report/AssetsPersonnel*.cs` | поля отчётов по наладчикам |
-| `Wintime.Control.Core/Enums/EventType.cs` | только `Downtime` |
-| `Wintime-Control-Frontend/src/utils/taskListParams.js` (new) | фильтры стора → query-параметры API |
-| `Wintime-Control-Frontend/src/utils/shiftTimeline.js` (new) | геометрия бара задания на хронологии |
-| `Wintime-Control-Frontend/src/stores/tasks.js`, `src/components/tasks/TaskFilters.vue` | три поля периода |
-| `Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue`, `src/components/dashboard/ShiftTimeline.vue` | карточка ТПА |
-| `Wintime-Control-Frontend/src/views/reports/AssetsReportView.vue` | колонки отчётов по наладчикам |
+| `Control.Core/Policies/TaskActivityWindow.cs` (new) | окно активности/выпуска задания + EF-выражение пересечения с периодом |
+| `Control.Core/Policies/TaskPeriodPlan.cs` (new) | нормативный план задания за период |
+| `Control.Infrastructure/Services/EffectiveStatusHistoryService.cs` | перевод отбора заданий на общее выражение |
+| `Control.API/Controllers/TasksController.cs` | фильтры `issued*`/`planned*`/`active*` |
+| `Control.Infrastructure/Reports/ReportService.cs` | «Рабочий день», отчёты по наладчикам, Excel |
+| `Control.Core/DTOs/Report/AssetsPersonnel*.cs` | поля отчётов по наладчикам |
+| `Control.Core/Enums/EventType.cs` | только `Downtime` |
+| `Control-Frontend/src/utils/taskListParams.js` (new) | фильтры стора → query-параметры API |
+| `Control-Frontend/src/utils/shiftTimeline.js` (new) | геометрия бара задания на хронологии |
+| `Control-Frontend/src/stores/tasks.js`, `src/components/tasks/TaskFilters.vue` | три поля периода |
+| `Control-Frontend/src/views/dashboard/ImmDetailModal.vue`, `src/components/dashboard/ShiftTimeline.vue` | карточка ТПА |
+| `Control-Frontend/src/views/reports/AssetsReportView.vue` | колонки отчётов по наладчикам |
 | `docs/adr/0016-task-longer-than-shift.md` (new), `CLAUDE.md`, `docs/domain/shift-task.md` | документация |
 
 ---
@@ -46,12 +46,12 @@
 ### Task 1: Окно активности задания (`TaskActivityWindow`)
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/TaskActivityWindow.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/EffectiveStatusHistoryService.cs:29-34`
-- Test: `Wintime.Control.Tests.Unit/Policies/TaskActivityWindowTests.cs`
+- Create: `Control.Core/Policies/TaskActivityWindow.cs`
+- Modify: `Control.Infrastructure/Services/EffectiveStatusHistoryService.cs:29-34`
+- Test: `Control.Tests.Unit/Policies/TaskActivityWindowTests.cs`
 
 **Interfaces:**
-- Consumes: `Interval(DateTime Start, DateTime End)` из `Wintime.Control.Core/Policies/EffectiveStatusTimeline.cs:8`.
+- Consumes: `Interval(DateTime Start, DateTime End)` из `Control.Core/Policies/EffectiveStatusTimeline.cs:8`.
 - Produces:
   - `static Interval? TaskActivityWindow.Activity(ShiftTask task, DateTime nowUtc)`
   - `static Interval? TaskActivityWindow.Release(ShiftTask task, DateTime nowUtc)`
@@ -65,16 +65,16 @@ git checkout master && git pull && git checkout -b feature/arch-03-task-shift-de
 
 - [ ] **Step 2: Write the failing test**
 
-`Wintime.Control.Tests.Unit/Policies/TaskActivityWindowTests.cs`:
+`Control.Tests.Unit/Policies/TaskActivityWindowTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Policies;
+using Control.Core.Entities;
+using Control.Core.Policies;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class TaskActivityWindowTests
 {
@@ -168,18 +168,18 @@ public class TaskActivityWindowTests
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~TaskActivityWindowTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~TaskActivityWindowTests`
 Expected: FAIL — build error `The name 'TaskActivityWindow' does not exist in the current context`.
 
 - [ ] **Step 4: Write implementation**
 
-`Wintime.Control.Core/Policies/TaskActivityWindow.cs`:
+`Control.Core/Policies/TaskActivityWindow.cs`:
 
 ```csharp
 using System.Linq.Expressions;
-using Wintime.Control.Core.Entities;
+using Control.Core.Entities;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Окно активности задания (ARCH-03, ADR-0016): <c>[SetupStartedAt, CompletedAt ?? ClosedAt ?? now)</c>.
@@ -216,12 +216,12 @@ public static class TaskActivityWindow
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~TaskActivityWindowTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~TaskActivityWindowTests`
 Expected: PASS (все тесты класса).
 
 - [ ] **Step 6: Перевести `EffectiveStatusHistoryService` на общее выражение**
 
-В `Wintime.Control.Infrastructure/Services/EffectiveStatusHistoryService.cs` заменить запрос `taskRows` (строки 29-34):
+В `Control.Infrastructure/Services/EffectiveStatusHistoryService.cs` заменить запрос `taskRows` (строки 29-34):
 
 ```csharp
         var taskRows = await _context.ShiftTasks
@@ -231,17 +231,17 @@ Expected: PASS (все тесты класса).
             .ToListAsync(ct);
 ```
 
-(`using Wintime.Control.Core.Policies;` уже есть.) Логику разбиения на `Setup`/`InProgress`-интервалы ниже не трогать.
+(`using Control.Core.Policies;` уже есть.) Логику разбиения на `Setup`/`InProgress`-интервалы ниже не трогать.
 
 - [ ] **Step 7: Регрессия эффективного статуса**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~EffectiveStatusHistory|FullyQualifiedName~EquipmentReport"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~EffectiveStatusHistory|FullyQualifiedName~EquipmentReport"`
 Expected: PASS — поведение не изменилось.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/TaskActivityWindow.cs Wintime.Control.Tests.Unit/Policies/TaskActivityWindowTests.cs Wintime.Control.Infrastructure/Services/EffectiveStatusHistoryService.cs
+git add Control.Core/Policies/TaskActivityWindow.cs Control.Tests.Unit/Policies/TaskActivityWindowTests.cs Control.Infrastructure/Services/EffectiveStatusHistoryService.cs
 git commit -m "feat(arch-03): TaskActivityWindow — single definition of task activity window
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -252,8 +252,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: Фильтры списка заданий `issued*` / `planned*` / `active*`
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs:35-71` (`GetTaskList`)
-- Test: `Wintime.Control.Tests.Integration/Tasks/TaskListFiltersApiTests.cs` (new)
+- Modify: `Control.API/Controllers/TasksController.cs:35-71` (`GetTaskList`)
+- Test: `Control.Tests.Integration/Tasks/TaskListFiltersApiTests.cs` (new)
 
 **Interfaces:**
 - Consumes: `TaskActivityWindow.OverlapsPeriod(DateTime fromUtc, DateTime toUtc)` (Task 1).
@@ -263,20 +263,20 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing test**
 
-`Wintime.Control.Tests.Integration/Tasks/TaskListFiltersApiTests.cs`:
+`Control.Tests.Integration/Tasks/TaskListFiltersApiTests.cs`:
 
 ```csharp
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 [Collection("Integration")]
 public class TaskListFiltersApiTests : IClassFixture<IntegrationTestFactory>
@@ -400,7 +400,7 @@ public class TaskListFiltersApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~TaskListFiltersApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~TaskListFiltersApiTests`
 Expected: FAIL — фильтры не применяются (возвращаются лишние задания), `Active_…` не находит `completedInside`.
 
 - [ ] **Step 3: Write implementation**
@@ -471,24 +471,24 @@ Expected: FAIL — фильтры не применяются (возвраща�
         }
 ```
 
-Ниже — без изменений (`var tasks = await query.ToListAsync(); …`). Добавить `using Wintime.Control.Core.Policies;` в начало файла, если его нет.
+Ниже — без изменений (`var tasks = await query.ToListAsync(); …`). Добавить `using Control.Core.Policies;` в начало файла, если его нет.
 
 Note: при одной заданной границе вторая — `DateTime.MinValue`/`MaxValue` с `Kind=Utc` (Npgsql пишет их как `-infinity`/`infinity`). Тесты задают обе границы.
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~TaskListFiltersApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~TaskListFiltersApiTests`
 Expected: PASS (4 теста).
 
 - [ ] **Step 5: Регрессия списков заданий**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~Tasks`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~Tasks`
 Expected: PASS. Если какой-то существующий тест передавал `dateFrom`/`dateTo` — переименовать в `issuedFrom`/`issuedTo`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/Tasks/TaskListFiltersApiTests.cs
+git add Control.API/Controllers/TasksController.cs Control.Tests.Integration/Tasks/TaskListFiltersApiTests.cs
 git commit -m "feat(arch-03): task list filters issued/planned/active (AND-combined)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -499,10 +499,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: Фронт — три поля периода на странице «Задания»
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/taskListParams.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/taskListParams.spec.js`
-- Modify: `Wintime-Control-Frontend/src/stores/tasks.js` (state `filters`, `loadTasks`, `clearFilters`)
-- Modify: `Wintime-Control-Frontend/src/components/tasks/TaskFilters.vue`
+- Create: `Control-Frontend/src/utils/taskListParams.js`
+- Test: `Control-Frontend/src/utils/__tests__/taskListParams.spec.js`
+- Modify: `Control-Frontend/src/stores/tasks.js` (state `filters`, `loadTasks`, `clearFilters`)
+- Modify: `Control-Frontend/src/components/tasks/TaskFilters.vue`
 
 **Interfaces:**
 - Consumes: API из Task 2.
@@ -510,7 +510,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing test**
 
-`Wintime-Control-Frontend/src/utils/__tests__/taskListParams.spec.js`:
+`Control-Frontend/src/utils/__tests__/taskListParams.spec.js`:
 
 ```js
 import { describe, it, expect } from 'vitest'
@@ -549,12 +549,12 @@ describe('buildTaskListParams', () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/taskListParams.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/taskListParams.spec.js`
 Expected: FAIL — `Failed to resolve import "../taskListParams"`.
 
 - [ ] **Step 3: Write implementation**
 
-`Wintime-Control-Frontend/src/utils/taskListParams.js`:
+`Control-Frontend/src/utils/taskListParams.js`:
 
 ```js
 // Фильтры списка заданий → query-параметры GET /api/tasks (ARCH-03).
@@ -595,12 +595,12 @@ export function buildTaskListParams(filters) {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/taskListParams.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/taskListParams.spec.js`
 Expected: PASS (5 тестов).
 
 - [ ] **Step 5: Стор**
 
-`Wintime-Control-Frontend/src/stores/tasks.js`:
+`Control-Frontend/src/stores/tasks.js`:
 - `import { buildTaskListParams } from '@/utils/taskListParams'`.
 - В `state.filters` и в `clearFilters()` заменить `dateFrom: null, dateTo: null,` на:
 
@@ -692,14 +692,14 @@ const activeRange = rangeRef('activeFrom', 'activeTo')
 
 - [ ] **Step 7: Проверка**
 
-Run: `cd Wintime-Control-Frontend && grep -rn "dateFrom\|dateTo\|dateRange" src/stores/tasks.js src/components/tasks/TaskFilters.vue`
+Run: `cd Control-Frontend && grep -rn "dateFrom\|dateTo\|dateRange" src/stores/tasks.js src/components/tasks/TaskFilters.vue`
 Expected: пусто.
-Run: `cd Wintime-Control-Frontend && npx vitest run` → Expected: all PASS.
+Run: `cd Control-Frontend && npx vitest run` → Expected: all PASS.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/utils/taskListParams.js Wintime-Control-Frontend/src/utils/__tests__/taskListParams.spec.js Wintime-Control-Frontend/src/stores/tasks.js Wintime-Control-Frontend/src/components/tasks/TaskFilters.vue
+git add Control-Frontend/src/utils/taskListParams.js Control-Frontend/src/utils/__tests__/taskListParams.spec.js Control-Frontend/src/stores/tasks.js Control-Frontend/src/components/tasks/TaskFilters.vue
 git commit -m "feat(arch-03): three period filters on Tasks page
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -710,10 +710,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: Карточка ТПА — задания по окну активности, бар от начала наладки
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/shiftTimeline.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js`
-- Modify: `Wintime-Control-Frontend/src/components/dashboard/ShiftTimeline.vue` (`taskStyle`, `taskTitle`, `v-for` по заданиям)
-- Modify: `Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue:180`
+- Create: `Control-Frontend/src/utils/shiftTimeline.js`
+- Test: `Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js`
+- Modify: `Control-Frontend/src/components/dashboard/ShiftTimeline.vue` (`taskStyle`, `taskTitle`, `v-for` по заданиям)
+- Modify: `Control-Frontend/src/views/dashboard/ImmDetailModal.vue:180`
 
 **Interfaces:**
 - Consumes: `GET /api/tasks?immId&activeFrom&activeTo` (Task 2); поля `TaskDto`: `setupStartedAt`, `startedAt`, `completedAt`, `closedAt` (camelCase).
@@ -721,7 +721,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing test**
 
-`Wintime-Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js`:
+`Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js`:
 
 ```js
 import { describe, it, expect } from 'vitest'
@@ -770,12 +770,12 @@ describe('taskBarLayout', () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/shiftTimeline.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/shiftTimeline.spec.js`
 Expected: FAIL — `Failed to resolve import "../shiftTimeline"`.
 
 - [ ] **Step 3: Write implementation**
 
-`Wintime-Control-Frontend/src/utils/shiftTimeline.js`:
+`Control-Frontend/src/utils/shiftTimeline.js`:
 
 ```js
 // Геометрия бара задания на хронологии смены (карточка ТПА, ARCH-03).
@@ -810,7 +810,7 @@ export function taskBarLayout(task, shiftStart, shiftEnd, now) {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/shiftTimeline.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/shiftTimeline.spec.js`
 Expected: PASS (6 тестов).
 
 - [ ] **Step 5: `ShiftTimeline.vue`**
@@ -878,7 +878,7 @@ function taskStyle(bar) {
 
 - [ ] **Step 7: Проверка**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run && npm run build`
+Run: `cd Control-Frontend && npx vitest run && npm run build`
 Expected: all PASS, сборка без ошибок.
 
 Ручная проверка (`superpowers:verification-before-completion` / скилл `run`): API + фронт, задание с наладкой, начатой вчера (через БД или эмулятор) → в карточке ТПА бар от начала смены; задание, завершённое в смене, видно.
@@ -886,7 +886,7 @@ Expected: all PASS, сборка без ошибок.
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/utils/shiftTimeline.js Wintime-Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js Wintime-Control-Frontend/src/components/dashboard/ShiftTimeline.vue Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue
+git add Control-Frontend/src/utils/shiftTimeline.js Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js Control-Frontend/src/components/dashboard/ShiftTimeline.vue Control-Frontend/src/views/dashboard/ImmDetailModal.vue
 git commit -m "feat(arch-03): IMM card timeline — tasks by activity window, bar from setup start
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -897,8 +897,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: Нормативный план задания за период (`TaskPeriodPlan`)
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/TaskPeriodPlan.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/TaskPeriodPlanTests.cs`
+- Create: `Control.Core/Policies/TaskPeriodPlan.cs`
+- Test: `Control.Tests.Unit/Policies/TaskPeriodPlanTests.cs`
 
 **Interfaces:**
 - Consumes: `Interval` (`EffectiveStatusTimeline.cs:8`); окно выпуска — `TaskActivityWindow.Release` (Task 1) вызывает потребитель.
@@ -906,14 +906,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing test**
 
-`Wintime.Control.Tests.Unit/Policies/TaskPeriodPlanTests.cs`:
+`Control.Tests.Unit/Policies/TaskPeriodPlanTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class TaskPeriodPlanTests
 {
@@ -997,15 +997,15 @@ public class TaskPeriodPlanTests
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~TaskPeriodPlanTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~TaskPeriodPlanTests`
 Expected: FAIL — `The name 'TaskPeriodPlan' does not exist`.
 
 - [ ] **Step 3: Write implementation**
 
-`Wintime.Control.Core/Policies/TaskPeriodPlan.cs`:
+`Control.Core/Policies/TaskPeriodPlan.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Нормативный план задания за период (ARCH-03, ADR-0016): сколько штук должно было выйти
@@ -1042,13 +1042,13 @@ public static class TaskPeriodPlan
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~TaskPeriodPlanTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~TaskPeriodPlanTests`
 Expected: PASS (все тесты класса).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/TaskPeriodPlan.cs Wintime.Control.Tests.Unit/Policies/TaskPeriodPlanTests.cs
+git add Control.Core/Policies/TaskPeriodPlan.cs Control.Tests.Unit/Policies/TaskPeriodPlanTests.cs
 git commit -m "feat(arch-03): TaskPeriodPlan — normative plan of a task for a period
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1059,8 +1059,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 6: Отчёт «Рабочий день» — все задания периода, нормативный план, расход по циклам
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Reports/ReportService.cs:84-226` (`GenerateDailyImmItemAsync`)
-- Test: `Wintime.Control.Tests.Integration/Reports/DailyReportMultiDayTaskTests.cs` (new)
+- Modify: `Control.Infrastructure/Reports/ReportService.cs:84-226` (`GenerateDailyImmItemAsync`)
+- Test: `Control.Tests.Integration/Reports/DailyReportMultiDayTaskTests.cs` (new)
 
 **Interfaces:**
 - Consumes: `TaskActivityWindow.OverlapsPeriod`, `TaskActivityWindow.Release` (Task 1), `TaskPeriodPlan.Calculate` (Task 5).
@@ -1068,21 +1068,21 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing test**
 
-`Wintime.Control.Tests.Integration/Reports/DailyReportMultiDayTaskTests.cs`:
+`Control.Tests.Integration/Reports/DailyReportMultiDayTaskTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Report;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Report;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Reports;
+namespace Control.Tests.Integration.Reports;
 
 /// <summary>
 /// ARCH-03: отчёт «Рабочий день» для заданий через несколько суток и нескольких заданий за сутки.
@@ -1199,7 +1199,7 @@ public class DailyReportMultiDayTaskTests : IClassFixture<IntegrationTestFactory
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~DailyReportMultiDayTaskTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~DailyReportMultiDayTaskTests`
 Expected: FAIL — `day2.MoldName` пустой / `PlanQuantity` = 0; во втором тесте `MoldName` одной ПФ, `PlanQuantity` = `PlanQuantity` одного задания.
 
 - [ ] **Step 3: Write implementation**
@@ -1258,13 +1258,13 @@ Note: переменные `now` и `aggregateEnd` объявлены выше �
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~DailyReport`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~DailyReport`
 Expected: PASS (новые и `DailyReportTimelineTests`).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Reports/ReportService.cs Wintime.Control.Tests.Integration/Reports/DailyReportMultiDayTaskTests.cs
+git add Control.Infrastructure/Reports/ReportService.cs Control.Tests.Integration/Reports/DailyReportMultiDayTaskTests.cs
 git commit -m "feat(arch-03): daily report — all tasks of the period, normative plan, raw material per cycle mold
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1275,18 +1275,18 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 7: Отчёты по наладчикам — наладки из заданий; удалить «смены» и «время работы»
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Report/AssetsPersonnelItemDto.cs`, `AssetsPersonnelByImmItemDto.cs`, `AssetsPersonnelImmBreakdownDto.cs`
-- Modify: `Wintime.Control.Infrastructure/Reports/ReportService.cs:460-500` (Personnel), `:590-693` (PersonnelByImm), `:810-866` (Excel)
-- Delete: `Wintime.Control.Infrastructure/Reports/ShiftWorkCalculator.cs`, `Wintime.Control.Tests.Unit/Reports/ShiftWorkCalculatorTests.cs`
-- Modify: `Wintime-Control-Frontend/src/views/reports/AssetsReportView.vue:117-185`
-- Test: `Wintime.Control.Tests.Integration/Reports/PersonnelReportTests.cs` (new)
+- Modify: `Control.Core/DTOs/Report/AssetsPersonnelItemDto.cs`, `AssetsPersonnelByImmItemDto.cs`, `AssetsPersonnelImmBreakdownDto.cs`
+- Modify: `Control.Infrastructure/Reports/ReportService.cs:460-500` (Personnel), `:590-693` (PersonnelByImm), `:810-866` (Excel)
+- Delete: `Control.Infrastructure/Reports/ShiftWorkCalculator.cs`, `Control.Tests.Unit/Reports/ShiftWorkCalculatorTests.cs`
+- Modify: `Control-Frontend/src/views/reports/AssetsReportView.vue:117-185`
+- Test: `Control.Tests.Integration/Reports/PersonnelReportTests.cs` (new)
 
 **Interfaces:**
 - Produces: DTO-поля `CompletedTasks`, `CompletedSetups`, `TotalSetupSeconds`, `AvgSetupTime` (секунды, `decimal`); поля `WorkedShifts`, `TotalWorkSeconds` удалены.
 
 - [ ] **Step 1: Write the failing test**
 
-`Wintime.Control.Tests.Integration/Reports/PersonnelReportTests.cs`:
+`Control.Tests.Integration/Reports/PersonnelReportTests.cs`:
 
 ```csharp
 using System.Net;
@@ -1294,15 +1294,15 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Report;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Report;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Reports;
+namespace Control.Tests.Integration.Reports;
 
 /// <summary>ARCH-03: наладки и задания наладчика — по интервалам задания, не по событиям/сменам.</summary>
 [Collection("Integration")]
@@ -1403,7 +1403,7 @@ public class PersonnelReportTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~PersonnelReportTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~PersonnelReportTests`
 Expected: FAIL — build error `'AssetsPersonnelItemDto' does not contain a definition for 'CompletedSetups'`.
 
 - [ ] **Step 3: DTO**
@@ -1411,7 +1411,7 @@ Expected: FAIL — build error `'AssetsPersonnelItemDto' does not contain a defi
 `AssetsPersonnelItemDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Report;
+namespace Control.Core.DTOs.Report;
 
 public class AssetsPersonnelItemDto
 {
@@ -1433,7 +1433,7 @@ public class AssetsPersonnelItemDto
 `AssetsPersonnelImmBreakdownDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Report;
+namespace Control.Core.DTOs.Report;
 
 public class AssetsPersonnelImmBreakdownDto
 {
@@ -1471,7 +1471,7 @@ public class AssetsPersonnelImmBreakdownDto
     private async Task<List<PersonnelTaskRow>> LoadPersonnelTaskRowsAsync(
         List<string> personnelIds, DateTime fromUtc, DateTime toUtc, CancellationToken ct)
     {
-        var completed = Wintime.Control.Core.Enums.TaskStatus.Completed;
+        var completed = Control.Core.Enums.TaskStatus.Completed;
         var rows = await _context.ShiftTasks
             .Where(t => t.PersonnelId != null && personnelIds.Contains(t.PersonnelId)
                 && ((t.Status == completed && t.CompletedAt >= fromUtc && t.CompletedAt < toUtc)
@@ -1589,7 +1589,7 @@ public class AssetsPersonnelImmBreakdownDto
 - [ ] **Step 8: Удалить `ShiftWorkCalculator`**
 
 ```bash
-git rm Wintime.Control.Infrastructure/Reports/ShiftWorkCalculator.cs Wintime.Control.Tests.Unit/Reports/ShiftWorkCalculatorTests.cs
+git rm Control.Infrastructure/Reports/ShiftWorkCalculator.cs Control.Tests.Unit/Reports/ShiftWorkCalculatorTests.cs
 ```
 
 Run: `grep -rn "ShiftWorkCalculator\|ShiftInstance\|TotalWorkSeconds\|WorkedShifts" --include=*.cs . | grep -v "/obj/\|/bin/"`
@@ -1598,8 +1598,8 @@ Expected: пусто.
 - [ ] **Step 9: Run tests**
 
 Run: `dotnet build` → Expected: `Build succeeded`.
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~Reports` → Expected: PASS.
-Run: `dotnet test Wintime.Control.Tests.Unit` → Expected: PASS.
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~Reports` → Expected: PASS.
+Run: `dotnet test Control.Tests.Unit` → Expected: PASS.
 
 - [ ] **Step 10: Фронт — `AssetsReportView.vue`**
 
@@ -1632,13 +1632,13 @@ Run: `dotnet test Wintime.Control.Tests.Unit` → Expected: PASS.
 
 (ширины разворота: заданий 150 / наладок 150 / ср. наладка 170 / общее 160 — совпадают с колонками).
 
-Run: `cd Wintime-Control-Frontend && grep -n "workedShifts\|totalWorkSeconds" -r src` → Expected: пусто.
-Run: `cd Wintime-Control-Frontend && npx vitest run && npm run build` → Expected: PASS.
+Run: `cd Control-Frontend && grep -n "workedShifts\|totalWorkSeconds" -r src` → Expected: пусто.
+Run: `cd Control-Frontend && npx vitest run && npm run build` → Expected: PASS.
 
 - [ ] **Step 11: Commit**
 
 ```bash
-git add -A Wintime.Control.Core/DTOs/Report Wintime.Control.Infrastructure/Reports Wintime.Control.Tests.Unit/Reports Wintime.Control.Tests.Integration/Reports/PersonnelReportTests.cs Wintime-Control-Frontend/src/views/reports/AssetsReportView.vue
+git add -A Control.Core/DTOs/Report Control.Infrastructure/Reports Control.Tests.Unit/Reports Control.Tests.Integration/Reports/PersonnelReportTests.cs Control-Frontend/src/views/reports/AssetsReportView.vue
 git commit -m "feat(arch-03): personnel reports — setups from task intervals; drop worked shifts and work time
 
 Setup time/avg were always 0 (read never-created Setup events).
@@ -1651,15 +1651,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 8: `EventType` — оставить только `Downtime`; комментарий `Close`
 
 **Files:**
-- Modify: `Wintime.Control.Core/Enums/EventType.cs`
-- Modify: `Wintime.Control.Core/Entities/ShiftTask.cs:191` (XML-doc `Close`)
+- Modify: `Control.Core/Enums/EventType.cs`
+- Modify: `Control.Core/Entities/ShiftTask.cs:191` (XML-doc `Close`)
 
 - [ ] **Step 1: Enum**
 
-`Wintime.Control.Core/Enums/EventType.cs`:
+`Control.Core/Enums/EventType.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Enums;
+namespace Control.Core.Enums;
 
 /// <summary>
 /// Тип события. Создаются только простои (ручные — DowntimeController, авто — DowntimeDetectionWorker).
@@ -1684,12 +1684,12 @@ public enum EventType
 
 Run: `dotnet build` → Expected: `Build succeeded` (ссылки на `EventType.Setup` удалены в Task 7).
 Run: `grep -rn "EventType\.\(Setup\|Alarm\|CycleComplete\|CycleAborted\)" --include=*.cs . | grep -v "/obj/\|/bin/\|Migrations"` → Expected: пусто.
-Run: `dotnet test Wintime.Control.Tests.Unit && dotnet test Wintime.Control.Tests.Integration` → Expected: PASS.
+Run: `dotnet test Control.Tests.Unit && dotnet test Control.Tests.Integration` → Expected: PASS.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add Wintime.Control.Core/Enums/EventType.cs Wintime.Control.Core/Entities/ShiftTask.cs
+git add Control.Core/Enums/EventType.cs Control.Core/Entities/ShiftTask.cs
 git commit -m "refactor(arch-03): EventType keeps only Downtime; fix Close doc
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1784,9 +1784,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 4: Полный прогон**
 
-Run: `dotnet build && dotnet test Wintime.Control.Tests.Unit && dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet build && dotnet test Control.Tests.Unit && dotnet test Control.Tests.Integration`
 Expected: Build succeeded, all PASS.
-Run: `cd Wintime-Control-Frontend && npx vitest run && npm run build`
+Run: `cd Control-Frontend && npx vitest run && npm run build`
 Expected: all PASS, сборка без ошибок.
 
 - [ ] **Step 5: Commit**

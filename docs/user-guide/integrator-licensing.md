@@ -17,7 +17,7 @@
 
 | Потребитель | Переменная |
 |---|---|
-| Runner миграций `Wintime.Control.Migrations` | `Installation__Id=${INSTALLATION_ID}` (сохраняет ID в `InstallationSettings`) |
+| Runner миграций `Control.Migrations` | `Installation__Id=${INSTALLATION_ID}` (сохраняет ID в `InstallationSettings`) |
 | Коннектор USR-Modbus (оба режима) | `Connector__InstallationId=${INSTALLATION_ID}` |
 | Control API | читает сохранённое значение из БД, свой параметр не нужен |
 

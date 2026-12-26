@@ -20,7 +20,7 @@
 - Таблица — ровно период (смена/сутки), не окно диаграммы ±30 мин.
 - Комментарии в коде — на русском, в стиле окружающего кода. Тесты фронта — Vitest, бэка — xUnit.
 - Коммиты заканчиваются строкой `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Фронт-тесты запускать из `Wintime-Control-Frontend`: `npx vitest run <path>`.
+- Фронт-тесты запускать из `Control-Frontend`: `npx vitest run <path>`.
 
 ---
 
@@ -28,17 +28,17 @@
 
 | Файл | Ответственность |
 |---|---|
-| `Wintime.Control.Core/DTOs/Report/DailyReportDto.cs` (modify) | + `PeriodStart`, `PeriodEnd` |
-| `Wintime.Control.Infrastructure/Reports/ReportService.cs` (modify) | заполнение полей из `DailyReportPeriod` |
-| `Wintime.Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs` (modify) | проверка границ для суток и смены |
-| `Wintime-Control-Frontend/src/utils/statusRows.js` (create) | чистые функции строк таблицы и форматирования |
-| `Wintime-Control-Frontend/src/utils/__tests__/statusRows.spec.js` (create) | тесты функций |
-| `Wintime-Control-Frontend/src/components/reports/StatusTimelineTable.vue` (create) | таблица статусов, группы по ТПА |
-| `Wintime-Control-Frontend/src/components/reports/__tests__/StatusTimelineTable.spec.js` (create) | тесты компонента |
-| `Wintime-Control-Frontend/src/components/reports/GanttChart.vue` (modify) | dataZoom, подписи оси, `resetZoom`/`resize`, фикс утечки resize |
-| `Wintime-Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js` (modify) | тесты масштаба |
-| `Wintime-Control-Frontend/src/views/reports/DailyReportView.vue` (modify) | вкладки, кнопка «Сбросить масштаб» |
-| `Wintime-Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js` (modify) | тесты вкладок |
+| `Control.Core/DTOs/Report/DailyReportDto.cs` (modify) | + `PeriodStart`, `PeriodEnd` |
+| `Control.Infrastructure/Reports/ReportService.cs` (modify) | заполнение полей из `DailyReportPeriod` |
+| `Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs` (modify) | проверка границ для суток и смены |
+| `Control-Frontend/src/utils/statusRows.js` (create) | чистые функции строк таблицы и форматирования |
+| `Control-Frontend/src/utils/__tests__/statusRows.spec.js` (create) | тесты функций |
+| `Control-Frontend/src/components/reports/StatusTimelineTable.vue` (create) | таблица статусов, группы по ТПА |
+| `Control-Frontend/src/components/reports/__tests__/StatusTimelineTable.spec.js` (create) | тесты компонента |
+| `Control-Frontend/src/components/reports/GanttChart.vue` (modify) | dataZoom, подписи оси, `resetZoom`/`resize`, фикс утечки resize |
+| `Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js` (modify) | тесты масштаба |
+| `Control-Frontend/src/views/reports/DailyReportView.vue` (modify) | вкладки, кнопка «Сбросить масштаб» |
+| `Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js` (modify) | тесты вкладок |
 | `docs/user-guide/manager.md` (modify), `VERSION` (modify) | документация, версия |
 
 ---
@@ -46,9 +46,9 @@
 ### Task 1: Бэкенд — границы периода в `DailyReportDto`
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Report/DailyReportDto.cs`
-- Modify: `Wintime.Control.Infrastructure/Reports/ReportService.cs:52-59`
-- Test: `Wintime.Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs`
+- Modify: `Control.Core/DTOs/Report/DailyReportDto.cs`
+- Modify: `Control.Infrastructure/Reports/ReportService.cs:52-59`
+- Test: `Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs`
 
 **Interfaces:**
 - Produces: JSON-поля `periodStart`, `periodEnd` (ISO-строки UTC с `Z`) в ответе `GET /api/reports/daily`.
@@ -70,7 +70,7 @@
 ```
 
 - [ ] **Step 2: Run test to verify it fails (compile error).**
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~DailyReport"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~DailyReport"`
 Expected: build error `'DailyReportDto' does not contain a definition for 'PeriodStart'`.
 
 - [ ] **Step 3: Implement.** В `DailyReportDto` после `ShiftEndTime`:
@@ -102,7 +102,7 @@ Expected: build error `'DailyReportDto' does not contain a definition for 'Perio
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Report/DailyReportDto.cs Wintime.Control.Infrastructure/Reports/ReportService.cs Wintime.Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs
+git add Control.Core/DTOs/Report/DailyReportDto.cs Control.Infrastructure/Reports/ReportService.cs Control.Tests.Integration/Reports/DailyReportEffectiveStatusTests.cs
 git commit -m "feat(reports): daily report exposes period bounds (PeriodStart/PeriodEnd)"
 ```
 
@@ -111,8 +111,8 @@ git commit -m "feat(reports): daily report exposes period bounds (PeriodStart/Pe
 ### Task 2: Фронт — чистые функции строк таблицы `statusRows.js`
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/statusRows.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/statusRows.spec.js`
+- Create: `Control-Frontend/src/utils/statusRows.js`
+- Test: `Control-Frontend/src/utils/__tests__/statusRows.spec.js`
 
 **Interfaces:**
 - Produces (все экспорты именованные):
@@ -217,7 +217,7 @@ describe('formatPoint', () => {
 ```
 
 - [ ] **Step 2: Run test to verify it fails.**
-Run (из `Wintime-Control-Frontend`): `npx vitest run src/utils/__tests__/statusRows.spec.js`
+Run (из `Control-Frontend`): `npx vitest run src/utils/__tests__/statusRows.spec.js`
 Expected: FAIL — `Failed to resolve import "../statusRows"`.
 
 - [ ] **Step 3: Implement** — `src/utils/statusRows.js`:
@@ -286,7 +286,7 @@ export function formatPoint(ms, periodStart) {
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/utils/statusRows.js Wintime-Control-Frontend/src/utils/__tests__/statusRows.spec.js
+git add Control-Frontend/src/utils/statusRows.js Control-Frontend/src/utils/__tests__/statusRows.spec.js
 git commit -m "feat(reports-ui): status rows builder for daily report status table"
 ```
 
@@ -295,8 +295,8 @@ git commit -m "feat(reports-ui): status rows builder for daily report status tab
 ### Task 3: Фронт — компонент `StatusTimelineTable.vue`
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/components/reports/StatusTimelineTable.vue`
-- Test: `Wintime-Control-Frontend/src/components/reports/__tests__/StatusTimelineTable.spec.js`
+- Create: `Control-Frontend/src/components/reports/StatusTimelineTable.vue`
+- Test: `Control-Frontend/src/components/reports/__tests__/StatusTimelineTable.spec.js`
 
 **Interfaces:**
 - Consumes: из `@/utils/statusRows` — `buildStatusRows`, `summarizeStatusRows`, `isCutAtNow`, `formatDuration`, `formatPoint` (см. Task 2).
@@ -462,7 +462,7 @@ watch(() => props.data, (data) => { expanded.value = data.map(i => i.immId) }, {
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/components/reports/StatusTimelineTable.vue Wintime-Control-Frontend/src/components/reports/__tests__/StatusTimelineTable.spec.js
+git add Control-Frontend/src/components/reports/StatusTimelineTable.vue Control-Frontend/src/components/reports/__tests__/StatusTimelineTable.spec.js
 git commit -m "feat(reports-ui): daily report status table grouped by IMM"
 ```
 
@@ -471,8 +471,8 @@ git commit -m "feat(reports-ui): daily report status table grouped by IMM"
 ### Task 4: Фронт — масштаб диаграммы в `GanttChart.vue`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/components/reports/GanttChart.vue`
-- Test: `Wintime-Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js`
+- Modify: `Control-Frontend/src/components/reports/GanttChart.vue`
+- Test: `Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js`
 
 **Interfaces:**
 - Produces: `defineExpose({ resetZoom, resize })` — `resetZoom()` возвращает полный период, `resize()` пересчитывает размер (нужно после показа скрытой вкладки).
@@ -619,7 +619,7 @@ onUnmounted(() => {
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/components/reports/GanttChart.vue Wintime-Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js
+git add Control-Frontend/src/components/reports/GanttChart.vue Control-Frontend/src/components/reports/__tests__/GanttChart.spec.js
 git commit -m "feat(reports-ui): zoomable daily report Gantt (slider + wheel), fix resize listener leak"
 ```
 
@@ -628,8 +628,8 @@ git commit -m "feat(reports-ui): zoomable daily report Gantt (slider + wheel), f
 ### Task 5: Фронт — вкладки в `DailyReportView.vue`, документация, версия
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/reports/DailyReportView.vue:56-62` (карточка графика) и `<script setup>`
-- Test: `Wintime-Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js`
+- Modify: `Control-Frontend/src/views/reports/DailyReportView.vue:56-62` (карточка графика) и `<script setup>`
+- Test: `Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js`
 - Modify: `docs/user-guide/manager.md` (§8.1), `VERSION`
 
 **Interfaces:**
@@ -742,7 +742,7 @@ const onTabChange = (name) => {
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/reports/DailyReportView.vue Wintime-Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js docs/user-guide/manager.md VERSION
+git add Control-Frontend/src/views/reports/DailyReportView.vue Control-Frontend/src/views/reports/__tests__/DailyReportView.spec.js docs/user-guide/manager.md VERSION
 git commit -m "feat(reports-ui): daily report tabs — zoomable chart and status table (0.16.0)"
 ```
 
@@ -755,8 +755,8 @@ Spec: раздел «Дополнение: клик по диаграмме → 
 ### Task 6: `findEpisodeIndex` и клик по сегменту в `GanttChart`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/utils/statusRows.js`, test `src/utils/__tests__/statusRows.spec.js`
-- Modify: `Wintime-Control-Frontend/src/components/reports/GanttChart.vue`, test `src/components/reports/__tests__/GanttChart.spec.js`
+- Modify: `Control-Frontend/src/utils/statusRows.js`, test `src/utils/__tests__/statusRows.spec.js`
+- Modify: `Control-Frontend/src/components/reports/GanttChart.vue`, test `src/components/reports/__tests__/GanttChart.spec.js`
 
 **Interfaces:**
 - Produces: `findEpisodeIndex(rows, start: number(ms), end: number(ms)) → number` — индекс первой строки, пересекающей `[start, end)`, иначе `-1`.
@@ -846,8 +846,8 @@ export function findEpisodeIndex(rows, start, end) {
 ### Task 7: `StatusTimelineTable.focusEpisode`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/components/reports/StatusTimelineTable.vue`
-- Test: `Wintime-Control-Frontend/src/components/reports/__tests__/StatusTimelineTable.spec.js`
+- Modify: `Control-Frontend/src/components/reports/StatusTimelineTable.vue`
+- Test: `Control-Frontend/src/components/reports/__tests__/StatusTimelineTable.spec.js`
 
 **Interfaces:**
 - Consumes: `findEpisodeIndex(rows, start, end)` из `@/utils/statusRows` (Task 6).
@@ -937,7 +937,7 @@ defineExpose({ focusEpisode })
 ### Task 8: связка в `DailyReportView` + руководство
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/reports/DailyReportView.vue`, test `src/views/reports/__tests__/DailyReportView.spec.js`
+- Modify: `Control-Frontend/src/views/reports/DailyReportView.vue`, test `src/views/reports/__tests__/DailyReportView.spec.js`
 - Modify: `docs/user-guide/manager.md` (§8.1)
 
 **Interfaces:**

@@ -7,7 +7,7 @@
 
 - **Commit:** `4fcfcd6e28926c46fb1d05c549d75bf650bba31b` (baseline, без изменений)
 - **Дата:** 2026-11-28
-- **Команда прогона:** `dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-baseline-N.trx"`
+- **Команда прогона:** `dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-baseline-N.trx"`
 - **Характер замера:** зелёная приёмка — предсуществующих падений нет (0 failed во всех трёх прогонах).
 
 Wall-clock — по TRX (`Times start` → `finish`), т.е. чистое время выполнения тестов
@@ -15,15 +15,15 @@ Wall-clock — по TRX (`Times start` → `finish`), т.е. чистое вре
 
 | Прогон | Wall-clock (TRX) | Passed | Failed | Skipped | TRX |
 |---|---|---|---|---|---|
-| 1 | 8 мин 52,4 с (8 m 51 s) | 767 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-baseline-1.trx` |
-| 2 | 8 мин 34,6 с (8 m 33 s) | 767 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-baseline-2.trx` |
-| 3 | 8 мин 28,2 с (8 m 26 s) | 767 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-baseline-3.trx` |
+| 1 | 8 мин 52,4 с (8 m 51 s) | 767 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-baseline-1.trx` |
+| 2 | 8 мин 34,6 с (8 m 33 s) | 767 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-baseline-2.trx` |
+| 3 | 8 мин 28,2 с (8 m 26 s) | 767 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-baseline-3.trx` |
 
 - **Медиана wall-clock:** **8 мин 34,6 с (~515 с)**
 - **Упавшие тесты:** нет.
 
 Условия: Windows 10, Docker Desktop, образ `postgres:16-alpine` предзагружен,
-сборка `dotnet build Wintime.Control.sln` выполнена один раз до замеров,
+сборка `dotnet build Control.sln` выполнена один раз до замеров,
 прогоны последовательные, параллельной нагрузки (Vitest и т.п.) не было.
 
 ## Приёмка 1A: инфраструктурные сценарии (UC-8, UC-9)
@@ -38,7 +38,7 @@ Wall-clock — по TRX (`Times start` → `finish`), т.е. чистое вре
 
 ```powershell
 $env:TESTCONTAINERS_RYUK_DISABLED = "true"
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"
 $env:TESTCONTAINERS_RYUK_DISABLED = $null
 ```
 
@@ -65,7 +65,7 @@ TRX: `TestResults/integration-cleanup-1.trx`, `TestResults/integration-cleanup-2
 ### Step 3: Migration-only testhost
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations|FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema" --logger "trx;LogFileName=integration-migration-only.trx"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations|FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema" --logger "trx;LogFileName=integration-migration-only.trx"
 ```
 
 Результат — **зелёный**: 37/37 passed за 20 с. В TRX-output теста
@@ -77,7 +77,7 @@ dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifie
 
 Детерминированный ручной сценарий невозможен без изменения production-пути; приёмка
 закрыта код-ревью `IntegrationPostgresServer.StartServerAsync`
-(`Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs`, строки 86–138):
+(`Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs`, строки 86–138):
 
 - проверка Resource Reaper — до создания контейнера (строки 89–93);
 - при исключении из `container.StartAsync()` выполняется явный `container.DisposeAsync()`
@@ -100,29 +100,29 @@ dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifie
 
 | Проверка | Команда | Результат |
 |---|---|---|
-| Unit-тесты | `dotnet test Wintime.Control.Tests.Unit` | 869/869 passed, 0 failed |
-| Полный Integration | `dotnet build Wintime.Control.sln` + `dotnet test Wintime.Control.Tests.Integration --no-build` | 777/777 passed, 0 failed (vstest: 2 мин 29 с) |
+| Unit-тесты | `dotnet test Control.Tests.Unit` | 869/869 passed, 0 failed |
+| Полный Integration | `dotnet build Control.sln` + `dotnet test Control.Tests.Integration --no-build` | 777/777 passed, 0 failed (vstest: 2 мин 29 с) |
 | Точечно: migration-метод | фильтр `AddProductsMigrationTests.AddProducts_MigratesExistingTypesOrdersAndTasks` | 1/1 passed |
 | Точечно: класс с `WithWebHostBuilder` | фильтр `AppInfoTests` | 2/2 passed |
 | Точечно: класс с `ControlledFactoryClock` | фильтр `ShiftStaffingDefaultLeadApiTests` | 15/15 passed |
 
 Команды CI не изменены: `--parallel` в `.github/workflows/ci.yml` и скриптах запуска
-отсутствует; diff ветки затрагивает только `Wintime.Control.Tests.Integration` и `docs/`.
+отсутствует; diff ветки затрагивает только `Control.Tests.Integration` и `docs/`.
 Предсуществующих падений в baseline не было; новых падений нет.
 
 ## Этап 1A: замер (Task 10, общий PostgreSQL-сервер + клонирование эталонной БД)
 
 - **Commit:** `0916a70` (этап 1A, после полной функциональной приёмки)
 - **Дата:** 2026-11-28
-- **Команда прогона:** `dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-N.trx"`
+- **Команда прогона:** `dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-N.trx"`
 - **Условия:** те же, что у этапа 0; прогоны строго последовательные, параллельной
   нагрузки не было. Сборка та же, что прошла приёмку Task 9.
 
 | Прогон | Wall-clock (TRX) | Passed | Failed | Skipped | TRX |
 |---|---|---|---|---|---|
-| 1 | 2 мин 16,8 с (2 m 16 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1a-1.trx` |
-| 2 | 2 мин 17,8 с (2 m 16 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1a-2.trx` |
-| 3 | 2 мин 15,2 с (2 m 14 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1a-3.trx` |
+| 1 | 2 мин 16,8 с (2 m 16 s) | 777 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-1a-1.trx` |
+| 2 | 2 мин 17,8 с (2 m 16 s) | 777 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-1a-2.trx` |
+| 3 | 2 мин 15,2 с (2 m 14 s) | 777 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-1a-3.trx` |
 
 - **Медиана wall-clock:** **2 мин 16,8 с (~137 с)**, разброс 135,2–137,8 с (2,6 с).
 - **Упавшие тесты:** нет во всех трёх прогонах; новых flaky-ошибок нет.
@@ -183,13 +183,13 @@ Migration-тесты, классы вне коллекции и новые ин�
 - **Дата:** 2026-11-28
 - **Изменение:** `.WithTmpfsMount("/var/lib/postgresql/data")` в единой точке конфигурации
   `IntegrationPostgresServer.StartServerAsync`; fallback на диск не добавлялся.
-- **Команда прогона:** `dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-N.trx"`
+- **Команда прогона:** `dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-N.trx"`
 - **Условия:** те же, что у этапа 0; функциональная приёмка и три замера выполнены строго
   последовательно после одной сборки, параллельной нагрузки не было.
 
 ### Подтверждение tmpfs и функциональная приёмка
 
-`dotnet build Wintime.Control.Tests.Integration` — успешно, 0 errors. Точечный тест
+`dotnet build Control.Tests.Integration` — успешно, 0 errors. Точечный тест
 `EmptyDatabases_StartWithoutApplicationSchema` — 1/1 passed, 0 failed. Во время полного
 функционального прогона `docker inspect daebcd57e199 --format "{{json .HostConfig.Tmpfs}}"`
 вернул `null`, однако непосредственно фактический mount подтверждён тем же Docker inspect:
@@ -204,7 +204,7 @@ Tmpfs=null Mounts=[{"Type":"tmpfs","Source":"","Destination":"/var/lib/postgresq
 Полный ContainerId контейнера проверки:
 `daebcd57e1993248cbad0828ab7ef9895c0ee54482178ac8a27a5ee5a1fca5b0`.
 
-Функциональная приёмка `dotnet test Wintime.Control.Tests.Integration --no-build` —
+Функциональная приёмка `dotnet test Control.Tests.Integration --no-build` —
 **777/777 passed, 0 failed** (vstest: 2 мин 8 с). Два замера `docker stats --no-stream`
 во время этого прогона показали 245,2 и 245,6 МиБ при лимите Docker VM 15,58 ГиБ
 (1,54 %), без роста к лимиту. OOM и ошибок записи нет ни в приёмке, ни в трёх замерах.
@@ -213,9 +213,9 @@ Tmpfs=null Mounts=[{"Type":"tmpfs","Source":"","Destination":"/var/lib/postgresq
 
 | Прогон | Wall-clock (TRX) | Passed | Failed | Skipped | TRX |
 |---|---|---|---|---|---|
-| 1 | 2 мин 9,8 с (2 m 9 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1b-1.trx` |
-| 2 | 2 мин 8,4 с (2 m 7 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1b-2.trx` |
-| 3 | 2 мин 9,0 с (2 m 8 s) | 777 | 0 | 0 | `Wintime.Control.Tests.Integration/TestResults/integration-1b-3.trx` |
+| 1 | 2 мин 9,8 с (2 m 9 s) | 777 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-1b-1.trx` |
+| 2 | 2 мин 8,4 с (2 m 7 s) | 777 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-1b-2.trx` |
+| 3 | 2 мин 9,0 с (2 m 8 s) | 777 | 0 | 0 | `Control.Tests.Integration/TestResults/integration-1b-3.trx` |
 
 - **Медиана wall-clock:** **2 мин 9,0 с (129,0 с)**, разброс 128,4–129,8 с (1,46 с;
   точные значения 129,834 / 128,374 / 129,001 с).
@@ -237,9 +237,9 @@ Tmpfs=null Mounts=[{"Type":"tmpfs","Source":"","Destination":"/var/lib/postgresq
 
 | Проверка | Результат | TRX |
 |---|---|---|
-| `dotnet build Wintime.Control.sln` | успешно, 0 errors; 2 предсуществующих nullable-warning в `UnplannedRunJournalTests` | — |
-| `dotnet test Wintime.Control.Tests.Unit --no-build` | **869/869 passed**, 0 failed | `Wintime.Control.Tests.Unit/TestResults/unit-review-fixes.trx` |
-| `dotnet test Wintime.Control.Tests.Integration --no-build` | **783/783 passed**, 0 failed (vstest: 2 мин 16 с) | `Wintime.Control.Tests.Integration/TestResults/integration-review-fixes.trx` |
+| `dotnet build Control.sln` | успешно, 0 errors; 2 предсуществующих nullable-warning в `UnplannedRunJournalTests` | — |
+| `dotnet test Control.Tests.Unit --no-build` | **869/869 passed**, 0 failed | `Control.Tests.Unit/TestResults/unit-review-fixes.trx` |
+| `dotnet test Control.Tests.Integration --no-build` | **783/783 passed**, 0 failed (vstest: 2 мин 16 с) | `Control.Tests.Integration/TestResults/integration-review-fixes.trx` |
 
 783 = 777 тестов предыдущей приёмки + 6 новых регрессионных тестов диагностики и очистки.
 Прогоны выполнены последовательно после одной сборки, без параллельной нагрузки.

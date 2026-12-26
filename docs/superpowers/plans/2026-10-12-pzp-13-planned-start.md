@@ -29,32 +29,32 @@
   - «Укажите активного наладчика»
   - «Задание не в статусе «Планируется»»
 - Команды тестов:
-  - backend: `dotnet test Wintime.Control.Tests.Unit` и `dotnet test Wintime.Control.Tests.Integration` (нужен Docker для Testcontainers);
-  - frontend: `cd Wintime-Control-Frontend && npx vitest run <путь>`.
+  - backend: `dotnet test Control.Tests.Unit` и `dotnet test Control.Tests.Integration` (нужен Docker для Testcontainers);
+  - frontend: `cd Control-Frontend && npx vitest run <путь>`.
 - Каждый коммит заканчивается строкой `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Карта файлов
 
 **Backend — создать:**
-- `Wintime.Control.Core/Policies/PlannedTaskStart.cs` — `PlannedTaskStart.Resolve` + record `FactorySchedule`.
-- `Wintime.Control.Core/Interfaces/IFactoryClock.cs`
-- `Wintime.Control.Infrastructure/Services/FactoryClock.cs`
-- `Wintime.Control.Core/DTOs/Tasks/SetTaskPersonnelRequestDto.cs`
-- `Wintime.Control.Core/DTOs/Tasks/IssueTaskRequestDto.cs`
-- `Wintime.Control.Infrastructure/Migrations/<ts>_PlannedStartDateTime.cs` (генерируется)
+- `Control.Core/Policies/PlannedTaskStart.cs` — `PlannedTaskStart.Resolve` + record `FactorySchedule`.
+- `Control.Core/Interfaces/IFactoryClock.cs`
+- `Control.Infrastructure/Services/FactoryClock.cs`
+- `Control.Core/DTOs/Tasks/SetTaskPersonnelRequestDto.cs`
+- `Control.Core/DTOs/Tasks/IssueTaskRequestDto.cs`
+- `Control.Infrastructure/Migrations/<ts>_PlannedStartDateTime.cs` (генерируется)
 - Тесты:
-  - `Wintime.Control.Tests.Unit/Policies/PlannedTaskStartTests.cs`
-  - `Wintime.Control.Tests.Unit/Entities/ShiftTaskPlanningTests.cs`
-  - `Wintime.Control.Tests.Integration/Tasks/TaskPlannedStartApiTests.cs`
-  - `Wintime.Control.Tests.Integration/Tasks/TaskPersonnelApiTests.cs`
-  - `Wintime.Control.Tests.Integration/Tasks/MyTasksApiTests.cs`
+  - `Control.Tests.Unit/Policies/PlannedTaskStartTests.cs`
+  - `Control.Tests.Unit/Entities/ShiftTaskPlanningTests.cs`
+  - `Control.Tests.Integration/Tasks/TaskPlannedStartApiTests.cs`
+  - `Control.Tests.Integration/Tasks/TaskPersonnelApiTests.cs`
+  - `Control.Tests.Integration/Tasks/MyTasksApiTests.cs`
 
 **Backend — изменить:**
-- `Wintime.Control.Core/Entities/ShiftTask.cs`
-- `Wintime.Control.Core/DTOs/Tasks/{TaskDto,CreateTaskRequestDto,UpdateTaskRequestDto,TaskMappingExtensions,MyTasksDto}.cs`
-- `Wintime.Control.API/Controllers/TasksController.cs`
-- `Wintime.Control.API/Controllers/UnplannedRunController.cs`
-- `Wintime.Control.API/Program.cs`
+- `Control.Core/Entities/ShiftTask.cs`
+- `Control.Core/DTOs/Tasks/{TaskDto,CreateTaskRequestDto,UpdateTaskRequestDto,TaskMappingExtensions,MyTasksDto}.cs`
+- `Control.API/Controllers/TasksController.cs`
+- `Control.API/Controllers/UnplannedRunController.cs`
+- `Control.API/Program.cs`
 - Тесты, которые создают или выдают задания (список — в задачах 2 и 4).
 
 **Frontend — создать:**
@@ -85,8 +85,8 @@
 ### Task 1: Политика `PlannedTaskStart` и `FactorySchedule`
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/PlannedTaskStart.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/PlannedTaskStartTests.cs`
+- Create: `Control.Core/Policies/PlannedTaskStart.cs`
+- Test: `Control.Tests.Unit/Policies/PlannedTaskStartTests.cs`
 
 **Interfaces:**
 - Produces:
@@ -97,10 +97,10 @@
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class PlannedTaskStartTests
 {
@@ -165,13 +165,13 @@ public class PlannedTaskStartTests
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~PlannedTaskStartTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~PlannedTaskStartTests`
 Expected: ошибка компиляции — `PlannedTaskStart` не найден.
 
 - [ ] **Step 3: Реализовать**
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Эффективное плановое начало задания (PZP-13): плановая дата + время начала наладки
@@ -212,13 +212,13 @@ public sealed record FactorySchedule(TimeZoneInfo TimeZone, int? FirstShiftStart
 
 - [ ] **Step 4: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~PlannedTaskStartTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~PlannedTaskStartTests`
 Expected: 6 passed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/PlannedTaskStart.cs Wintime.Control.Tests.Unit/Policies/PlannedTaskStartTests.cs
+git add Control.Core/Policies/PlannedTaskStart.cs Control.Tests.Unit/Policies/PlannedTaskStartTests.cs
 git commit -m "feat(tasks): PlannedTaskStart policy for effective planned start"
 ```
 
@@ -230,10 +230,10 @@ git commit -m "feat(tasks): PlannedTaskStart policy for effective planned start"
 
 **Files:**
 - Modify:
-  - `Wintime.Control.Core/Entities/ShiftTask.cs`;
-  - `Wintime.Control.Core/DTOs/Tasks/{TaskDto,CreateTaskRequestDto,UpdateTaskRequestDto,TaskMappingExtensions}.cs`;
-  - `Wintime.Control.API/Controllers/TasksController.cs` (CreateTask, UpdateTask);
-  - `Wintime.Control.API/Controllers/UnplannedRunController.cs` (строки с `taskDate`).
+  - `Control.Core/Entities/ShiftTask.cs`;
+  - `Control.Core/DTOs/Tasks/{TaskDto,CreateTaskRequestDto,UpdateTaskRequestDto,TaskMappingExtensions}.cs`;
+  - `Control.API/Controllers/TasksController.cs` (CreateTask, UpdateTask);
+  - `Control.API/Controllers/UnplannedRunController.cs` (строки с `taskDate`).
 - Create: миграция `PlannedStartDateTime`.
 - Modify tests:
   - `Tasks/TasksControllerTests.cs`, `Tasks/TaskCycleNormsApiTests.cs`, `Tasks/TaskProductTypeGuardTests.cs`, `Orders/TaskOrderBindingApiTests.cs`;
@@ -334,7 +334,7 @@ var taskDate = X.PlannedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
 - [ ] **Step 4: Сборка**
 
-Run: `dotnet build Wintime.Control.sln`
+Run: `dotnet build Control.sln`
 Expected: Build succeeded. Если есть ошибки — это прочие обращения к `PlannedDate` как к `DateTime?`; их нужно переписать так же.
 
 - [ ] **Step 5: Миграция**
@@ -342,7 +342,7 @@ Expected: Build succeeded. Если есть ошибки — это прочи�
 Run:
 
 ```powershell
-dotnet ef migrations add PlannedStartDateTime --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add PlannedStartDateTime --project Control.Infrastructure --startup-project Control.API
 ```
 
 Заменить тела `Up`/`Down` сгенерированного файла. Тип меняем SQL-ом, чтобы перевести UTC-полночь в дату завода и заполнить пустые значения. Snapshot оставить сгенерированным.
@@ -387,7 +387,7 @@ dotnet ef migrations add PlannedStartDateTime --project Wintime.Control.Infrastr
 
 - [ ] **Step 7: Починить тесты журнала работы без задания**
 
-Правило «задание задним числом» (`UnplannedRunAdjacency.SameDate`) раньше брало `IssuedAt`, теперь — `PlannedDate`. В каждом `new EntityTask { ... }` в `Wintime.Control.Tests.Integration/UnplannedRuns/*.cs`, где задан `IssuedAt = <expr>`, добавить рядом `PlannedDate = DateOnly.FromDateTime(<expr>),`, чтобы смысл теста сохранился. Пример (`AssignTaskTests.cs:33`):
+Правило «задание задним числом» (`UnplannedRunAdjacency.SameDate`) раньше брало `IssuedAt`, теперь — `PlannedDate`. В каждом `new EntityTask { ... }` в `Control.Tests.Integration/UnplannedRuns/*.cs`, где задан `IssuedAt = <expr>`, добавить рядом `PlannedDate = DateOnly.FromDateTime(<expr>),`, чтобы смысл теста сохранился. Пример (`AssignTaskTests.cs:33`):
 
 ```csharp
 var task = new EntityTask { ImmId = immId, MoldId = _factory.TestMoldId, PlanQuantity = 50, Status = TaskStatus.Setup,
@@ -396,13 +396,13 @@ var task = new EntityTask { ImmId = immId, MoldId = _factory.TestMoldId, PlanQua
 
 - [ ] **Step 8: Полный прогон**
 
-Run: `dotnet test Wintime.Control.Tests.Unit; dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Unit; dotnet test Control.Tests.Integration`
 Expected: все зелёные. Если упал тест, который проверял `IssuedAt` у черновика сразу после создания, — поправить ожидание на `null`: это и есть фикс из спеки.
 
 - [ ] **Step 9: Commit**
 
 ```bash
-git add -A Wintime.Control.Core Wintime.Control.API Wintime.Control.Infrastructure Wintime.Control.Tests.Integration
+git add -A Control.Core Control.API Control.Infrastructure Control.Tests.Integration
 git commit -m "feat(tasks): PlannedDate as DateOnly + optional PlannedSetupStartTime"
 ```
 
@@ -412,16 +412,16 @@ git commit -m "feat(tasks): PlannedDate as DateOnly + optional PlannedSetupStart
 
 **Files:**
 - Modify:
-  - `Wintime.Control.Core/Entities/ShiftTask.cs`;
-  - `Wintime.Control.Core/DTOs/Tasks/TaskDto.cs`, `TaskMappingExtensions.cs`;
-  - `Wintime.Control.API/Controllers/TasksController.cs`;
-  - `Wintime.Control.API/Program.cs`.
+  - `Control.Core/Entities/ShiftTask.cs`;
+  - `Control.Core/DTOs/Tasks/TaskDto.cs`, `TaskMappingExtensions.cs`;
+  - `Control.API/Controllers/TasksController.cs`;
+  - `Control.API/Program.cs`.
 - Create:
-  - `Wintime.Control.Core/Interfaces/IFactoryClock.cs`;
-  - `Wintime.Control.Infrastructure/Services/FactoryClock.cs`.
+  - `Control.Core/Interfaces/IFactoryClock.cs`;
+  - `Control.Infrastructure/Services/FactoryClock.cs`.
 - Test:
-  - `Wintime.Control.Tests.Unit/Entities/ShiftTaskPlanningTests.cs`;
-  - `Wintime.Control.Tests.Integration/Tasks/TaskPlannedStartApiTests.cs`.
+  - `Control.Tests.Unit/Entities/ShiftTaskPlanningTests.cs`;
+  - `Control.Tests.Integration/Tasks/TaskPlannedStartApiTests.cs`.
 
 **Interfaces:**
 - Consumes: `FactorySchedule` (Task 1); поля из Task 2.
@@ -435,12 +435,12 @@ git commit -m "feat(tasks): PlannedDate as DateOnly + optional PlannedSetupStart
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Exceptions;
+using Control.Core.Entities;
+using Control.Core.Exceptions;
 using Xunit;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Unit.Entities;
+namespace Control.Tests.Unit.Entities;
 
 public class ShiftTaskPlanningTests
 {
@@ -553,7 +553,7 @@ public class ShiftTaskPlanningTests
 
 - [ ] **Step 2: Убедиться, что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskPlanningTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskPlanningTests`
 Expected: ошибка компиляции — `SetPlannedStart` не найден.
 
 - [ ] **Step 3: Доменный метод**
@@ -590,17 +590,17 @@ Expected: ошибка компиляции — `SetPlannedStart` не найд�
 
 - [ ] **Step 4: Доменные тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskPlanningTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskPlanningTests`
 Expected: все passed.
 
 - [ ] **Step 5: `IFactoryClock`**
 
-`Wintime.Control.Core/Interfaces/IFactoryClock.cs`:
+`Control.Core/Interfaces/IFactoryClock.cs`:
 
 ```csharp
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 
-namespace Wintime.Control.Core.Interfaces;
+namespace Control.Core.Interfaces;
 
 /// <summary>Часы и расписание завода: текущее время и данные для планового начала заданий.</summary>
 public interface IFactoryClock
@@ -612,16 +612,16 @@ public interface IFactoryClock
 }
 ```
 
-`Wintime.Control.Infrastructure/Services/FactoryClock.cs`:
+`Control.Infrastructure/Services/FactoryClock.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Reports;
+using Control.Core.Interfaces;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Reports;
 
-namespace Wintime.Control.Infrastructure.Services;
+namespace Control.Infrastructure.Services;
 
 public class FactoryClock : IFactoryClock
 {
@@ -663,7 +663,7 @@ builder.Services.AddScoped<IFactoryClock, FactoryClock>();
     public DateTime PlannedStartAt { get; set; }
 ```
 
-`TaskMappingExtensions.cs`: сигнатура → `public static TaskDto ToDto(this ShiftTask t, FactorySchedule schedule) => new()`. Добавить `using Wintime.Control.Core.Policies;` и строку
+`TaskMappingExtensions.cs`: сигнатура → `public static TaskDto ToDto(this ShiftTask t, FactorySchedule schedule) => new()`. Добавить `using Control.Core.Policies;` и строку
 
 ```csharp
         PlannedStartAt = schedule.PlannedStartUtc(t.PlannedDate, t.PlannedSetupStartTime),
@@ -704,7 +704,7 @@ builder.Services.AddScoped<IFactoryClock, FactoryClock>();
 
 - [ ] **Step 8: Интеграционные тесты UC-1…UC-3**
 
-`Wintime.Control.Tests.Integration/Tasks/TaskPlannedStartApiTests.cs`:
+`Control.Tests.Integration/Tasks/TaskPlannedStartApiTests.cs`:
 
 ```csharp
 using System.Net;
@@ -712,14 +712,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 [Collection("Integration")]
 public class TaskPlannedStartApiTests : IClassFixture<IntegrationTestFactory>
@@ -877,13 +877,13 @@ public class TaskPlannedStartApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 9: Прогон**
 
-Run: `dotnet test Wintime.Control.Tests.Unit; dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Unit; dotnet test Control.Tests.Integration`
 Expected: всё зелёное.
 
 - [ ] **Step 10: Commit**
 
 ```bash
-git add -A Wintime.Control.Core Wintime.Control.Infrastructure Wintime.Control.API Wintime.Control.Tests.Unit Wintime.Control.Tests.Integration
+git add -A Control.Core Control.Infrastructure Control.API Control.Tests.Unit Control.Tests.Integration
 git commit -m "feat(tasks): planned start rules, IFactoryClock, PlannedStartAt in TaskDto"
 ```
 
@@ -893,16 +893,16 @@ git commit -m "feat(tasks): planned start rules, IFactoryClock, PlannedStartAt i
 
 **Files:**
 - Modify:
-  - `Wintime.Control.Core/Entities/ShiftTask.cs`;
-  - `Wintime.Control.API/Controllers/TasksController.cs`;
-  - `Wintime.Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs`;
-  - `Wintime.Control.Tests.Unit/Entities/ShiftTaskPlanningTests.cs`;
-  - `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`;
-  - `Wintime.Control.Tests.Integration/Tasks/TasksControllerTests.cs`.
+  - `Control.Core/Entities/ShiftTask.cs`;
+  - `Control.API/Controllers/TasksController.cs`;
+  - `Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs`;
+  - `Control.Tests.Unit/Entities/ShiftTaskPlanningTests.cs`;
+  - `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`;
+  - `Control.Tests.Integration/Tasks/TasksControllerTests.cs`.
 - Create:
-  - `Wintime.Control.Core/DTOs/Tasks/SetTaskPersonnelRequestDto.cs`;
-  - `Wintime.Control.Core/DTOs/Tasks/IssueTaskRequestDto.cs`;
-  - `Wintime.Control.Tests.Integration/Tasks/TaskPersonnelApiTests.cs`.
+  - `Control.Core/DTOs/Tasks/SetTaskPersonnelRequestDto.cs`;
+  - `Control.Core/DTOs/Tasks/IssueTaskRequestDto.cs`;
+  - `Control.Tests.Integration/Tasks/TaskPersonnelApiTests.cs`.
 
 **Interfaces:**
 - Produces:
@@ -985,7 +985,7 @@ git commit -m "feat(tasks): planned start rules, IFactoryClock, PlannedStartAt i
 
 - [ ] **Step 2: Убедиться, что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTask`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTask`
 Expected: ошибка компиляции (`AssignPersonnel` не найден).
 
 - [ ] **Step 3: Домен**
@@ -1032,7 +1032,7 @@ Expected: ошибка компиляции (`AssignPersonnel` не найден
 
 - [ ] **Step 4: Доменные тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTask`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTask`
 Expected: все passed.
 
 - [ ] **Step 5: DTO и контроллер**
@@ -1040,7 +1040,7 @@ Expected: все passed.
 `SetTaskPersonnelRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Tasks;
+namespace Control.Core.DTOs.Tasks;
 
 /// <summary>Назначить наладчика; <c>null</c> — снять (только в «Планируется»).</summary>
 public class SetTaskPersonnelRequestDto
@@ -1052,7 +1052,7 @@ public class SetTaskPersonnelRequestDto
 `IssueTaskRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Tasks;
+namespace Control.Core.DTOs.Tasks;
 
 /// <summary>Выдача задания; <see cref="PersonnelId"/> — назначить наладчика в той же операции.</summary>
 public class IssueTaskRequestDto
@@ -1140,11 +1140,11 @@ public class IssueTaskRequestDto
 - в `MakeCreateRequest` добавить `personnelId = _factory.TestAdjusterId,`;
 - хелпер `IssueTaskAsync` → `var response = await client.PostAsJsonAsync($"/api/tasks/{taskId}/issue", new { });`.
 
-Найти остальные выдачи: `grep -rn "/issue" Wintime.Control.Tests.Integration --include=*.cs`. Каждой выдаче нужен наладчик в задании или в теле.
+Найти остальные выдачи: `grep -rn "/issue" Control.Tests.Integration --include=*.cs`. Каждой выдаче нужен наладчик в задании или в теле.
 
 - [ ] **Step 7: Интеграционные тесты UC-4, UC-5**
 
-`Wintime.Control.Tests.Integration/Tasks/TaskPersonnelApiTests.cs`:
+`Control.Tests.Integration/Tasks/TaskPersonnelApiTests.cs`:
 
 ```csharp
 using System.Net;
@@ -1153,14 +1153,14 @@ using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 [Collection("Integration")]
 public class TaskPersonnelApiTests : IClassFixture<IntegrationTestFactory>
@@ -1309,13 +1309,13 @@ public class TaskPersonnelApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 8: Прогон**
 
-Run: `dotnet test Wintime.Control.Tests.Unit; dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Unit; dotnet test Control.Tests.Integration`
 Expected: всё зелёное.
 
 - [ ] **Step 9: Commit**
 
 ```bash
-git add -A Wintime.Control.Core Wintime.Control.API Wintime.Control.Tests.Unit Wintime.Control.Tests.Integration
+git add -A Control.Core Control.API Control.Tests.Unit Control.Tests.Integration
 git commit -m "feat(tasks): adjuster required to issue; assign/reassign personnel endpoint"
 ```
 
@@ -1325,9 +1325,9 @@ git commit -m "feat(tasks): adjuster required to issue; assign/reassign personne
 
 **Files:**
 - Modify:
-  - `Wintime.Control.Core/DTOs/Tasks/MyTasksDto.cs`;
-  - `Wintime.Control.API/Controllers/TasksController.cs` (`GetMyTasks`).
-- Test: `Wintime.Control.Tests.Integration/Tasks/MyTasksApiTests.cs`.
+  - `Control.Core/DTOs/Tasks/MyTasksDto.cs`;
+  - `Control.API/Controllers/TasksController.cs` (`GetMyTasks`).
+- Test: `Control.Tests.Integration/Tasks/MyTasksApiTests.cs`.
 
 **Interfaces:**
 - Produces: `MyTasksDto { List<TaskDto> Active; List<TaskDto> Queue; PagedTasksDto Archive }`. JSON: `active`, `queue`, `archive`. Параметр `boundary` удалён.
@@ -1339,13 +1339,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 [Collection("Integration")]
 public class MyTasksApiTests : IClassFixture<IntegrationTestFactory>
@@ -1453,7 +1453,7 @@ public class MyTasksApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Убедиться, что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~MyTasksApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~MyTasksApiTests`
 Expected: FAIL — в ответе нет свойства `queue`/`active` (`KeyNotFoundException`).
 
 - [ ] **Step 3: DTO**
@@ -1525,13 +1525,13 @@ public class MyTasksDto
 
 - [ ] **Step 5: Тесты проходят + полный прогон**
 
-Run: `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Integration`
 Expected: всё зелёное.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Tasks/MyTasksDto.cs Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/Tasks/MyTasksApiTests.cs
+git add Control.Core/DTOs/Tasks/MyTasksDto.cs Control.API/Controllers/TasksController.cs Control.Tests.Integration/Tasks/MyTasksApiTests.cs
 git commit -m "feat(tasks): adjuster tasks grouped as active / queue by planned start / archive"
 ```
 
@@ -1540,7 +1540,7 @@ git commit -m "feat(tasks): adjuster tasks grouped as active / queue by planned 
 ### Task 6: Фронт — утилиты планового начала, «Планируется», список заданий
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/plannedStart.js`, `src/utils/__tests__/plannedStart.spec.js`, `src/stores/__tests__/tasks.spec.js`.
+- Create: `Control-Frontend/src/utils/plannedStart.js`, `src/utils/__tests__/plannedStart.spec.js`, `src/stores/__tests__/tasks.spec.js`.
 - Modify:
   - `src/api/tasks.js`;
   - `src/stores/tasks.js`;
@@ -1605,7 +1605,7 @@ describe('plannedStart', () => {
 
 - [ ] **Step 2: Убедиться, что падают**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/utils/__tests__/plannedStart.spec.js`
+Run: `cd Control-Frontend; npx vitest run src/utils/__tests__/plannedStart.spec.js`
 Expected: FAIL — модуль `../plannedStart` не найден.
 
 - [ ] **Step 3: Утилиты**
@@ -1769,7 +1769,7 @@ Expected: зелёные, кроме тестов, завязанных на с�
 - [ ] **Step 10: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(tasks-ui): planned start column, overdue by planned start, Draft labelled «Планируется»"
 ```
 
@@ -1947,7 +1947,7 @@ Expected: все passed.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/tasks
+git add Control-Frontend/src/views/tasks
 git commit -m "feat(tasks-ui): planned date + optional setup time, optional adjuster, edit in Issued"
 ```
 
@@ -2153,7 +2153,7 @@ Expected: все passed. Если `TaskDetailModal.spec.js` проверял pop
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/tasks
+git add Control-Frontend/src/views/tasks
 git commit -m "feat(tasks-ui): issue dialog with mandatory adjuster selection"
 ```
 
@@ -2264,7 +2264,7 @@ Expected: всё зелёное.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src
+git add Control-Frontend/src
 git commit -m "feat(mobile): adjuster queue ordered by planned start with late/today marks"
 ```
 
@@ -2368,15 +2368,15 @@ git commit -m "feat(mobile): adjuster queue ordered by planned start with late/t
 - [ ] **Step 5: Финальная проверка**
 
 ```powershell
-dotnet build Wintime.Control.sln
-dotnet test Wintime.Control.Tests.Unit
-dotnet test Wintime.Control.Tests.Integration
-cd Wintime-Control-Frontend; npx vitest run; npm run build
+dotnet build Control.sln
+dotnet test Control.Tests.Unit
+dotnet test Control.Tests.Integration
+cd Control-Frontend; npx vitest run; npm run build
 ```
 
 Expected: сборка без ошибок, все тесты зелёные, фронт собирается.
 
-Ручной смоук (`dotnet run --project Wintime.Control.API` + `npm run dev`):
+Ручной смоук (`dotnet run --project Control.API` + `npm run dev`):
 1. Создать задание с датой без времени и без наладчика — статус «Планируется», плановое начало «ДД.ММ».
 2. «Выдать» → окно выбора наладчика → выбрать → «Выдано».
 3. Отредактировать выданное — доступны только дата, время, наладчик; задать время → колонка «ДД.ММ ЧЧ:мм».

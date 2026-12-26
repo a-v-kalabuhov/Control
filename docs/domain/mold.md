@@ -11,7 +11,7 @@
 
 ## Код
 
-- Сущность: `Wintime.Control.Core.Entities.Mold`
+- Сущность: `Control.Core.Entities.Mold`
 - Связанные: `ProductType` (тип изделия, [`product-type.md`](product-type.md)), `Imm` (совместимые ТПА), `ShiftTask`, `ImmCycle`
 
 ## Ключевые поля

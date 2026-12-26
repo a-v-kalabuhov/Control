@@ -3,7 +3,7 @@
 Публичное демо Control — `https://controldemo.ru`, VPS `deploy@195.208.2.44` (1 ГБ ОЗУ, 1 ядро, 8,6 ГБ).
 `DemoMode=true` намеренно: открытые демо-аккаунты всех ролей — `admin`, `manager`, `adjuster`,
 `shiftlead` (старший смены, `Shiftlead123!`), `emulator`. Живых данных нет (все ТПА «Нет связи»): история —
-из `seed/seed_demo.sql`, план смен, литейщики и сменные рапорты — от утилиты `Wintime.Control.DemoTools`
+из `seed/seed_demo.sql`, план смен, литейщики и сменные рапорты — от утилиты `Control.DemoTools`
 (ADR-0036); всё заканчивается моментом последнего сброса БД.
 
 Всё запускается с вашей машины: `.\deploy\demo\deploy.ps1` (PowerShell 7, Docker, OpenSSH, Node, .NET SDK).
@@ -61,6 +61,12 @@
 7. **Первый деплой:** `.\deploy\demo\deploy.ps1 -ResetDb`.
 
 ## Обновление версии
+
+> **Разово при переходе на 1.45.0** (БД `WintimeControlDb` переименована в `ControlDb`): перед первым
+> деплоем 1.45.0 на VPS выполнить
+> `cd ~/wtctrl-demo && docker compose stop api && docker exec wtctrl-demo-postgres psql -U postgres -d postgres -c 'ALTER DATABASE "WintimeControlDb" RENAME TO "ControlDb"'`.
+> Без этого `migrations` не найдёт БД. То же для любой установки, развёрнутой до 1.45.0 (пилот ПЗП,
+> smoke-стенды), с её именем контейнера PostgreSQL.
 
 1. Поднять `VERSION` (SemVer), закоммитить.
 2. `.\deploy\demo\deploy.ps1` — очистка `publish\api`, `publish\migrations`, `publish\demo-tools`, сборка
