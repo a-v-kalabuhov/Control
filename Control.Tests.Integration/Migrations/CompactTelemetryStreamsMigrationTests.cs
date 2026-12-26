@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using Testcontainers.PostgreSql;
 using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
 namespace Control.Tests.Integration.Migrations;
@@ -16,16 +16,20 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
     private static readonly Guid TemplateId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ImmId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
-        .Build();
+    private IntegrationTestDatabase? _db;
 
-    public Task InitializeAsync() => _pg.StartAsync();
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
+    public async Task InitializeAsync() =>
+        _db = await IntegrationPostgresServer.CreateEmptyDatabaseAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_db != null)
+            await _db.DisposeAsync();
+    }
 
     private ControlDbContext NewContext() =>
         new(new DbContextOptionsBuilder<ControlDbContext>()
-            .UseNpgsql(_pg.GetConnectionString())
+            .UseNpgsql(_db!.ConnectionString)
             .Options);
 
     private async Task<(IMigrator Migrator, string Target, string Previous)> MigrateToPreviousAsync(
@@ -44,7 +48,7 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
 
     private async Task ExecuteSqlAsync(string sql)
     {
-        await using var connection = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var connection = new NpgsqlConnection(_db!.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
@@ -52,7 +56,7 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
 
     private async Task<IReadOnlyDictionary<string, object?>> QuerySingleAsync(string sql)
     {
-        await using var connection = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var connection = new NpgsqlConnection(_db!.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
@@ -65,7 +69,7 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
 
     private async Task<List<IReadOnlyDictionary<string, object?>>> QueryAsync(string sql)
     {
-        await using var connection = new NpgsqlConnection(_pg.GetConnectionString());
+        await using var connection = new NpgsqlConnection(_db!.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
