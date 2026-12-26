@@ -1,4 +1,4 @@
-# Wintime Control
+# Control
 
 > **EN** — Web-based manufacturing management system for real-time monitoring and control of injection molding machines (IMM).
 >
@@ -25,11 +25,11 @@
 
 **EN**
 
-Wintime Control is a full-stack production management platform designed for injection molding workshops. It provides real-time telemetry collection over MQTT, task and shift management, mold tracking with QR-code verification, and automated PDF/Excel report generation.
+Control is a full-stack production management platform designed for injection molding workshops. It provides real-time telemetry collection over MQTT, task and shift management, mold tracking with QR-code verification, and automated PDF/Excel report generation.
 
 **RU**
 
-Wintime Control — полнофункциональная система управления производством для цехов литья под давлением. Обеспечивает сбор телеметрии в реальном времени через MQTT, управление заданиями и сменами, учёт пресс-форм с QR-верификацией и автоматическую генерацию отчётов в форматах PDF и Excel.
+Control — полнофункциональная система управления производством для цехов литья под давлением. Обеспечивает сбор телеметрии в реальном времени через MQTT, управление заданиями и сменами, учёт пресс-форм с QR-верификацией и автоматическую генерацию отчётов в форматах PDF и Excel.
 
 ---
 
@@ -55,15 +55,15 @@ Wintime Control — полнофункциональная система упр
 ### Solution Structure / Структура решения
 
 ```
-Wintime.Control.sln
-├── Wintime.Control.API          # ASP.NET Core 9 — HTTP API + SPA host
-├── Wintime.Control.Core         # Domain entities, DTOs, service interfaces
-├── Wintime.Control.Infrastructure  # EF Core, MQTT, JWT, PDF/Excel reports
-├── Wintime.Control.Shared       # Configuration POCOs, role constants
-├── Wintime.Control.Emulator     # Standalone MQTT equipment emulator
-├── Wintime.Control.Tests.Unit   # xUnit unit tests
-├── Wintime.Control.Tests.Integration  # xUnit integration tests
-└── Wintime-Control-Frontend     # Vue 3 + Vite SPA
+Control.sln
+├── Control.API          # ASP.NET Core 9 — HTTP API + SPA host
+├── Control.Core         # Domain entities, DTOs, service interfaces
+├── Control.Infrastructure  # EF Core, MQTT, JWT, PDF/Excel reports
+├── Control.Shared       # Configuration POCOs, role constants
+├── Control.Emulator     # Standalone MQTT equipment emulator
+├── Control.Tests.Unit   # xUnit unit tests
+├── Control.Tests.Integration  # xUnit integration tests
+└── Control-Frontend     # Vue 3 + Vite SPA
 ```
 
 ### Layered Architecture
@@ -189,19 +189,19 @@ dotnet restore
 dotnet build
 
 # Apply database migrations (required before starting API)
-dotnet run --project Wintime.Control.Migrations
+dotnet run --project Control.Migrations
 
 # Start API (https://localhost:7001)
-dotnet run --project Wintime.Control.API
+dotnet run --project Control.API
 
 # Start MQTT emulator (optional)
-dotnet run --project Wintime.Control.Emulator
+dotnet run --project Control.Emulator
 ```
 
 ### 2. Frontend
 
 ```powershell
-cd Wintime-Control-Frontend
+cd Control-Frontend
 npm install
 npm run dev      # Dev server → http://localhost:3000 (proxies /api to https://localhost:5001)
 ```
@@ -209,8 +209,8 @@ npm run dev      # Dev server → http://localhost:3000 (proxies /api to https:/
 ### 3. Production build / Продакшн-сборка
 
 ```powershell
-cd Wintime-Control-Frontend
-npm run build    # Outputs to Wintime.Control.API/wwwroot
+cd Control-Frontend
+npm run build    # Outputs to Control.API/wwwroot
 ```
 
 The frontend is served by the API as a SPA with fallback routing.
@@ -222,11 +222,11 @@ Frontend встраивается в API и раздаётся как стати
 ```powershell
 # Add new migration
 dotnet ef migrations add <MigrationName> `
-  --project Wintime.Control.Infrastructure `
-  --startup-project Wintime.Control.API
+  --project Control.Infrastructure `
+  --startup-project Control.API
 
 # Apply database migrations (required before starting API)
-dotnet run --project Wintime.Control.Migrations
+dotnet run --project Control.Migrations
 ```
 
 The API never applies schema migrations. Use the same migrator locally and in Docker;
@@ -237,15 +237,15 @@ them. API startup retains only application seeds.
 
 ## Configuration / Конфигурация
 
-Key settings are defined in `Wintime.Control.API/appsettings.json` and can be overridden in `appsettings.Development.json` or via environment variables.
+Key settings are defined in `Control.API/appsettings.json` and can be overridden in `appsettings.Development.json` or via environment variables.
 
-Основные настройки задаются в `Wintime.Control.API/appsettings.json` и могут быть переопределены в `appsettings.Development.json` или через переменные окружения.
+Основные настройки задаются в `Control.API/appsettings.json` и могут быть переопределены в `appsettings.Development.json` или через переменные окружения.
 
 ### Connection String
 
 ```json
 "ConnectionStrings": {
-  "DefaultConnection": "Host=localhost;Database=WintimeControlDb;Username=postgres;Password=password;"
+  "DefaultConnection": "Host=localhost;Database=ControlDb;Username=postgres;Password=password;"
 }
 ```
 
@@ -254,8 +254,8 @@ Key settings are defined in `Wintime.Control.API/appsettings.json` and can be ov
 ```json
 "JwtSettings": {
   "SecretKey": "YourSuperSecretKeyForJWTTokenGenerationMustBeLongEnough2026!",
-  "Issuer": "Wintime.Control.API",
-  "Audience": "Wintime.Control.Client",
+  "Issuer": "Control.API",
+  "Audience": "Control.Client",
   "ExpirationMinutes": 60,
   "RefreshTokenExpirationDays": 7
 }
@@ -338,10 +338,10 @@ Main tables / Основные таблицы:
 dotnet test
 
 # Unit tests only
-dotnet test Wintime.Control.Tests.Unit
+dotnet test Control.Tests.Unit
 
 # Integration tests only
-dotnet test Wintime.Control.Tests.Integration
+dotnet test Control.Tests.Integration
 ```
 
 Unit tests use mocked dependencies; integration tests hit a real PostgreSQL database.

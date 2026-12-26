@@ -85,7 +85,7 @@ if (noTaskImmIds.Count > 0)
 
 ## Тесты
 
-Интеграционные на `GET /api/imm` (по образцу существующих в `Wintime.Control.Tests.Integration`):
+Интеграционные на `GET /api/imm` (по образцу существующих в `Control.Tests.Integration`):
 
 1. ТПА без задания + открытый `UnplannedRun` + N сирот-циклов (`EndTime >= StartTime`) →
    `CycleCount == N`.
@@ -105,6 +105,6 @@ if (noTaskImmIds.Count > 0)
   переприсвоения.
 - **BL-17** (превентивное уведомление «работа без задания») — тот же сигнал, другой канал.
 
-[ImmController.cs]: ../../../Wintime.Control.API/Controllers/ImmController.cs
-[ImmController.cs:98-120]: ../../../Wintime.Control.API/Controllers/ImmController.cs
-[ImmCard.vue:55]: ../../../Wintime-Control-Frontend/src/components/dashboard/ImmCard.vue
+[ImmController.cs]: ../../../Control.API/Controllers/ImmController.cs
+[ImmController.cs:98-120]: ../../../Control.API/Controllers/ImmController.cs
+[ImmCard.vue:55]: ../../../Control-Frontend/src/components/dashboard/ImmCard.vue

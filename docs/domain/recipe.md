@@ -17,7 +17,7 @@
 
 ## Код
 
-- Сущности: `Wintime.Control.Core.Entities.ProductRecipeIngredient`, `ShiftTaskRecipeIngredient`
+- Сущности: `Control.Core.Entities.ProductRecipeIngredient`, `ShiftTaskRecipeIngredient`
 - Правила: `Core/Policies/RecipeRules` (`Validate`, `PlasticSum`, `IsSumOk`, `MaxIngredients`)
 - Поведение: `Product.SetRecipe`, `ShiftTask.ApplyRecipe`, `ShiftTask.ReplaceIngredient`, `ShiftTask.RecipeEdited`
 - API: `PUT /api/producttypes/{id}/products/{productId}/recipe`, `PUT /api/tasks/{id}/recipe/{ingredientId}`

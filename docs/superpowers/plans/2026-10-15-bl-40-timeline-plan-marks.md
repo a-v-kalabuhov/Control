@@ -20,17 +20,17 @@
 - В ряд «План» попадает задание, только если плановое окно пересекает смену; просроченные неначатые из прошлых смен — нет.
 - Формат длительностей: `1ч 10м`, `45м`, `2ч`.
 - Время отображается в поясе браузера (не переводить в пояс завода).
-- Тесты фронта: Vitest. Команды запускать из `Wintime-Control-Frontend`.
+- Тесты фронта: Vitest. Команды запускать из `Control-Frontend`.
 
 ---
 
 ## Файлы
 
-- Modify: `Wintime-Control-Frontend/src/utils/shiftTimeline.js` — чистые функции: план, отклонение, метки, дорожки, слияние, диапазон дат.
-- Modify: `Wintime-Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js` — тесты утилит.
-- Modify: `Wintime-Control-Frontend/src/components/dashboard/ShiftTimeline.vue` — ряд «План», дорожки, тултипы.
-- Create: `Wintime-Control-Frontend/src/components/dashboard/__tests__/ShiftTimeline.spec.js` — тест рендера.
-- Modify: `Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue` — второй запрос и слияние.
+- Modify: `Control-Frontend/src/utils/shiftTimeline.js` — чистые функции: план, отклонение, метки, дорожки, слияние, диапазон дат.
+- Modify: `Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js` — тесты утилит.
+- Modify: `Control-Frontend/src/components/dashboard/ShiftTimeline.vue` — ряд «План», дорожки, тултипы.
+- Create: `Control-Frontend/src/components/dashboard/__tests__/ShiftTimeline.spec.js` — тест рендера.
+- Modify: `Control-Frontend/src/views/dashboard/ImmDetailModal.vue` — второй запрос и слияние.
 - Modify: `docs/user-guide/manager.md` (раздел 2.5) — описание ряда «План».
 
 ---
@@ -38,8 +38,8 @@
 ### Task 1: Утилиты плана наладки (окно, отклонение, метки, тултип)
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/utils/shiftTimeline.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js`
+- Modify: `Control-Frontend/src/utils/shiftTimeline.js`
+- Test: `Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js`
 
 **Interfaces:**
 - Consumes: `TaskDto` поля `plannedStartAt` (ISO UTC), `plannedSetupMinutes` (int), `setupStartedAt`, `startedAt` (ISO | null).
@@ -314,8 +314,8 @@ git commit -m "feat(timeline): planned setup window and deviation utils (BL-40)"
 ### Task 2: Утилиты дорожек, слияния заданий и диапазона плановых дат
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/utils/shiftTimeline.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js`
+- Modify: `Control-Frontend/src/utils/shiftTimeline.js`
+- Test: `Control-Frontend/src/utils/__tests__/shiftTimeline.spec.js`
 
 **Interfaces:**
 - Produces:
@@ -459,8 +459,8 @@ git commit -m "feat(timeline): lane layout, task merge and planned date range ut
 ### Task 3: Ряд «План» и дорожки в `ShiftTimeline.vue`
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/components/dashboard/ShiftTimeline.vue` (полная замена файла)
-- Create: `Wintime-Control-Frontend/src/components/dashboard/__tests__/ShiftTimeline.spec.js`
+- Modify: `Control-Frontend/src/components/dashboard/ShiftTimeline.vue` (полная замена файла)
+- Create: `Control-Frontend/src/components/dashboard/__tests__/ShiftTimeline.spec.js`
 
 **Interfaces:**
 - Consumes (Task 1–2): `taskBarLayout`, `planBarLayout`, `planMarks`, `planTooltipLines`, `assignLanes`, `formatDuration`, `formatClock` из `@/utils/shiftTimeline`.
@@ -1021,7 +1021,7 @@ git commit -m "feat(timeline): plan row and overlap lanes on IMM card timeline (
 ### Task 4: Второй запрос в `ImmDetailModal`, руководство пользователя, полный прогон
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue:84-92` (импорты), `:181-187` (запросы)
+- Modify: `Control-Frontend/src/views/dashboard/ImmDetailModal.vue:84-92` (импорты), `:181-187` (запросы)
 - Modify: `docs/user-guide/manager.md:180-181`
 
 **Interfaces:**
@@ -1105,7 +1105,7 @@ Expected: сборка без ошибок
 
 - [ ] **Step 5: Ручная проверка (если поднят стенд)**
 
-`dotnet run --project Wintime.Control.API` + `npm run dev`; открыть дашборд, кликнуть плитку ТПА с заданием: ряд «План» с плановым баром, метки отклонения, тултипы; задание `Issued` с плановым началом в текущей смене видно только в ряду «План».
+`dotnet run --project Control.API` + `npm run dev`; открыть дашборд, кликнуть плитку ТПА с заданием: ряд «План» с плановым баром, метки отклонения, тултипы; задание `Issued` с плановым началом в текущей смене видно только в ряду «План».
 
 - [ ] **Step 6: Commit**
 

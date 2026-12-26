@@ -11,11 +11,11 @@
 ## Global Constraints
 
 - **UTC для Npgsql:** любые `DateTime` в EF-запросах/сущностях к Postgres — `Kind=Utc`. Даты из query/body сразу оборачивать `DateTime.SpecifyKind(value, DateTimeKind.Utc)` (как `PlannedDate` в `TasksController`). Колонки дат — `timestamp with time zone`.
-- **Роль — только `User.Role`:** авторизация через `[Authorize(Roles = ...)]` с константами из `Wintime.Control.Shared.Constants.Roles`. По заказам — `Roles.Admin,Roles.Manager`.
+- **Роль — только `User.Role`:** авторизация через `[Authorize(Roles = ...)]` с константами из `Control.Shared.Constants.Roles`. По заказам — `Roles.Admin,Roles.Manager`.
 - **`IsActive` — архивный флаг:** сущности не удаляем физически. Заказ «убирается» статусом `Cancelled`, не удалением.
 - **Прогресс derive-on-read:** на `Order` не хранить `produced/good/percent`. Считать запросом.
 - **Две семантики выполнения:** задание = выпуск `PlanQuantity` (независимо от брака); заказ = `Σ(Actual − Defect) ≥ Quantity`.
-- **Миграции — оба флага:** `dotnet ef ... --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`.
+- **Миграции — оба флага:** `dotnet ef ... --project Control.Infrastructure --startup-project Control.API`.
 - **Тесты:** backend xUnit + FluentAssertions; frontend Vitest. Новый код покрывать.
 - **Роли БД (напоминание):** Identity-роли не используем.
 
@@ -24,21 +24,21 @@
 ## Файловая структура
 
 **Создать (backend):**
-- `Wintime.Control.Core/Enums/OrderStatus.cs` — enum статусов заказа.
-- `Wintime.Control.Core/Entities/Order.cs` — сущность + конечный автомат.
-- `Wintime.Control.Core/Policies/OrderTaskBinding.cs` — чистый валидатор привязки.
-- `Wintime.Control.Core/DTOs/Order/OrderDto.cs`, `OrderDetailsDto.cs`, `OrderTaskSummaryDto.cs`, `CreateOrderRequestDto.cs`, `UpdateOrderRequestDto.cs`, `AttachTaskRequestDto.cs`.
-- `Wintime.Control.Core/DTOs/Tasks/SetOrderRequestDto.cs`.
-- `Wintime.Control.API/Controllers/OrdersController.cs`.
-- `Wintime.Control.Tests.Unit/Entities/OrderStateMachineTests.cs`, `Wintime.Control.Tests.Unit/Policies/OrderTaskBindingTests.cs`.
-- `Wintime.Control.Tests.Integration/Orders/OrdersCrudTests.cs`, `OrderProgressTests.cs`, `OrderTaskBindingApiTests.cs`, `TaskCompletionDefectTests.cs`.
+- `Control.Core/Enums/OrderStatus.cs` — enum статусов заказа.
+- `Control.Core/Entities/Order.cs` — сущность + конечный автомат.
+- `Control.Core/Policies/OrderTaskBinding.cs` — чистый валидатор привязки.
+- `Control.Core/DTOs/Order/OrderDto.cs`, `OrderDetailsDto.cs`, `OrderTaskSummaryDto.cs`, `CreateOrderRequestDto.cs`, `UpdateOrderRequestDto.cs`, `AttachTaskRequestDto.cs`.
+- `Control.Core/DTOs/Tasks/SetOrderRequestDto.cs`.
+- `Control.API/Controllers/OrdersController.cs`.
+- `Control.Tests.Unit/Entities/OrderStateMachineTests.cs`, `Control.Tests.Unit/Policies/OrderTaskBindingTests.cs`.
+- `Control.Tests.Integration/Orders/OrdersCrudTests.cs`, `OrderProgressTests.cs`, `OrderTaskBindingApiTests.cs`, `TaskCompletionDefectTests.cs`.
 
 **Изменить (backend):**
-- `Wintime.Control.Core/Entities/ShiftTask.cs` — `OrderId`, `Order`, `DefectQuantity`; расширить `Complete`.
-- `Wintime.Control.Core/DTOs/Tasks/TaskDto.cs`, `TaskMappingExtensions.cs`, `CreateTaskRequestDto.cs`, `CompleteTaskRequestDto.cs`.
-- `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` — `DbSet<Order>` + конфиг.
-- `Wintime.Control.API/Controllers/TasksController.cs` — `OrderId` при создании, `set-order`, брак при завершении.
-- `Wintime.Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs` — тесты брака.
+- `Control.Core/Entities/ShiftTask.cs` — `OrderId`, `Order`, `DefectQuantity`; расширить `Complete`.
+- `Control.Core/DTOs/Tasks/TaskDto.cs`, `TaskMappingExtensions.cs`, `CreateTaskRequestDto.cs`, `CompleteTaskRequestDto.cs`.
+- `Control.Infrastructure/Data/ControlDbContext.cs` — `DbSet<Order>` + конфиг.
+- `Control.API/Controllers/TasksController.cs` — `OrderId` при создании, `set-order`, брак при завершении.
+- `Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs` — тесты брака.
 
 **Создать/изменить (frontend):**
 - Создать: `src/api/orders.js`, `src/constants/orderStatus.js`, `src/views/OrdersView.vue`, `src/components/orders/OrderDetailModal.vue`.
@@ -52,9 +52,9 @@
 ## Task 1: Enum `OrderStatus` + сущность `Order` с конечным автоматом
 
 **Files:**
-- Create: `Wintime.Control.Core/Enums/OrderStatus.cs`
-- Create: `Wintime.Control.Core/Entities/Order.cs`
-- Test: `Wintime.Control.Tests.Unit/Entities/OrderStateMachineTests.cs`
+- Create: `Control.Core/Enums/OrderStatus.cs`
+- Create: `Control.Core/Entities/Order.cs`
+- Test: `Control.Tests.Unit/Entities/OrderStateMachineTests.cs`
 
 **Interfaces:**
 - Produces: `enum OrderStatus { Active, Completed, Cancelled }`; `class Order : BaseEntity` со свойствами `string Number`, `DateTime OrderDate`, `DateTime DueDate`, `Guid ProductTypeId`, `ProductType? ProductType`, `int Quantity`, `OrderStatus Status`, `string? Note`, `ICollection<ShiftTask> Tasks`; методы `void Complete(int goodQuantity)`, `void Cancel()`, `void Reopen()`.
@@ -62,14 +62,14 @@
 - [ ] **Step 1: Написать падающий тест**
 
 ```csharp
-// Wintime.Control.Tests.Unit/Entities/OrderStateMachineTests.cs
+// Control.Tests.Unit/Entities/OrderStateMachineTests.cs
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Exceptions;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Core.Exceptions;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Entities;
+namespace Control.Tests.Unit.Entities;
 
 public class OrderStateMachineTests
 {
@@ -143,14 +143,14 @@ public class OrderStateMachineTests
 
 - [ ] **Step 2: Запустить тест — убедиться, что не компилируется/падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~OrderStateMachineTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~OrderStateMachineTests`
 Expected: FAIL (типы `OrderStatus`/`Order` не существуют).
 
 - [ ] **Step 3: Создать enum**
 
 ```csharp
-// Wintime.Control.Core/Enums/OrderStatus.cs
-namespace Wintime.Control.Core.Enums;
+// Control.Core/Enums/OrderStatus.cs
+namespace Control.Core.Enums;
 
 public enum OrderStatus
 {
@@ -163,11 +163,11 @@ public enum OrderStatus
 - [ ] **Step 4: Создать сущность `Order`**
 
 ```csharp
-// Wintime.Control.Core/Entities/Order.cs
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Exceptions;
+// Control.Core/Entities/Order.cs
+using Control.Core.Enums;
+using Control.Core.Exceptions;
 
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 /// <summary>
 /// Заказ — одна номенклатурная позиция (ProductType + Quantity). Уровень над заданиями:
@@ -220,13 +220,13 @@ public class Order : BaseEntity
 
 - [ ] **Step 5: Запустить тест — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~OrderStateMachineTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~OrderStateMachineTests`
 Expected: PASS (все факты/теории зелёные).
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/Enums/OrderStatus.cs Wintime.Control.Core/Entities/Order.cs Wintime.Control.Tests.Unit/Entities/OrderStateMachineTests.cs
+git add Control.Core/Enums/OrderStatus.cs Control.Core/Entities/Order.cs Control.Tests.Unit/Entities/OrderStateMachineTests.cs
 git commit -m "feat(PZP-05): сущность Order + конечный автомат (Complete/Cancel/Reopen)"
 ```
 
@@ -235,8 +235,8 @@ git commit -m "feat(PZP-05): сущность Order + конечный авто�
 ## Task 2: Правки `ShiftTask` — `OrderId`, `DefectQuantity`, брак в `Complete`
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/ShiftTask.cs`
-- Test: `Wintime.Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs`
+- Modify: `Control.Core/Entities/ShiftTask.cs`
+- Test: `Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs`
 
 **Interfaces:**
 - Consumes: `Order` (Task 1).
@@ -245,7 +245,7 @@ git commit -m "feat(PZP-05): сущность Order + конечный авто�
 - [ ] **Step 1: Написать падающие тесты (добавить в конец класса, до закрывающей `}`)**
 
 ```csharp
-// Добавить в Wintime.Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs
+// Добавить в Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs
 
     // ── PZP-05: брак при завершении ──────────────────────────────────────────
 
@@ -284,11 +284,11 @@ git commit -m "feat(PZP-05): сущность Order + конечный авто�
     }
 ```
 
-> `DomainException` уже импортирован в этом файле (см. существующий `using Wintime.Control.Core.Exceptions;`).
+> `DomainException` уже импортирован в этом файле (см. существующий `using Control.Core.Exceptions;`).
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskStateMachineTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskStateMachineTests`
 Expected: FAIL (нет `DefectQuantity`; `Complete` без 3-го параметра).
 
 - [ ] **Step 3: Добавить поля в `ShiftTask` (после `public string? CloseReason`)**
@@ -333,13 +333,13 @@ Expected: FAIL (нет `DefectQuantity`; `Complete` без 3-го парамет
 
 - [ ] **Step 5: Запустить — убедиться, что проходит (включая старые тесты)**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskStateMachineTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskStateMachineTests`
 Expected: PASS (новые + все старые факты).
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/Entities/ShiftTask.cs Wintime.Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs
+git add Control.Core/Entities/ShiftTask.cs Control.Tests.Unit/Entities/ShiftTaskStateMachineTests.cs
 git commit -m "feat(PZP-05): ShiftTask.OrderId/DefectQuantity + брак в Complete"
 ```
 
@@ -348,8 +348,8 @@ git commit -m "feat(PZP-05): ShiftTask.OrderId/DefectQuantity + брак в Comp
 ## Task 3: Валидатор привязки `OrderTaskBinding`
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/OrderTaskBinding.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/OrderTaskBindingTests.cs`
+- Create: `Control.Core/Policies/OrderTaskBinding.cs`
+- Test: `Control.Tests.Unit/Policies/OrderTaskBindingTests.cs`
 
 **Interfaces:**
 - Consumes: `Order`, `OrderStatus` (Task 1).
@@ -358,15 +358,15 @@ git commit -m "feat(PZP-05): ShiftTask.OrderId/DefectQuantity + брак в Comp
 - [ ] **Step 1: Написать падающий тест**
 
 ```csharp
-// Wintime.Control.Tests.Unit/Policies/OrderTaskBindingTests.cs
+// Control.Tests.Unit/Policies/OrderTaskBindingTests.cs
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Exceptions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Core.Exceptions;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class OrderTaskBindingTests
 {
@@ -410,18 +410,18 @@ public class OrderTaskBindingTests
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~OrderTaskBindingTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~OrderTaskBindingTests`
 Expected: FAIL (`OrderTaskBinding` не существует).
 
 - [ ] **Step 3: Создать валидатор**
 
 ```csharp
-// Wintime.Control.Core/Policies/OrderTaskBinding.cs
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Exceptions;
+// Control.Core/Policies/OrderTaskBinding.cs
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Core.Exceptions;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Правило привязки задания к заказу (PZP-05, UC-6): заказ активен, у ПФ задания задан тип,
@@ -443,13 +443,13 @@ public static class OrderTaskBinding
 
 - [ ] **Step 4: Запустить — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~OrderTaskBindingTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~OrderTaskBindingTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/OrderTaskBinding.cs Wintime.Control.Tests.Unit/Policies/OrderTaskBindingTests.cs
+git add Control.Core/Policies/OrderTaskBinding.cs Control.Tests.Unit/Policies/OrderTaskBindingTests.cs
 git commit -m "feat(PZP-05): OrderTaskBinding — валидатор привязки задания к заказу"
 ```
 
@@ -458,8 +458,8 @@ git commit -m "feat(PZP-05): OrderTaskBinding — валидатор привя�
 ## Task 4: EF Core конфиг + миграция `AddOrders`
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
-- Create: миграция `Wintime.Control.Infrastructure/Migrations/*_AddOrders.cs` (генерируется)
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs`
+- Create: миграция `Control.Infrastructure/Migrations/*_AddOrders.cs` (генерируется)
 
 **Interfaces:**
 - Consumes: `Order` (Task 1), `ShiftTask.OrderId/DefectQuantity` (Task 2).
@@ -489,27 +489,27 @@ git commit -m "feat(PZP-05): OrderTaskBinding — валидатор привя�
         });
 
         // Связь ShiftTask → Order (1:N, OrderId nullable)
-        builder.Entity<Wintime.Control.Core.Entities.ShiftTask>()
+        builder.Entity<Control.Core.Entities.ShiftTask>()
             .HasOne(t => t.Order)
             .WithMany(o => o.Tasks)
             .HasForeignKey(t => t.OrderId)
             .OnDelete(DeleteBehavior.SetNull);
-        builder.Entity<Wintime.Control.Core.Entities.ShiftTask>()
+        builder.Entity<Control.Core.Entities.ShiftTask>()
             .HasIndex(t => t.OrderId);                   // под Σ-агрегацию прогресса
 ```
 
 - [ ] **Step 3: Собрать проект — убедиться, что компилируется**
 
-Run: `dotnet build Wintime.Control.API`
+Run: `dotnet build Control.API`
 Expected: Build succeeded.
 
 - [ ] **Step 4: Создать миграцию**
 
 Run:
 ```powershell
-dotnet ef migrations add AddOrders --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add AddOrders --project Control.Infrastructure --startup-project Control.API
 ```
-Expected: создан файл `*_AddOrders.cs` в `Wintime.Control.Infrastructure/Migrations`.
+Expected: создан файл `*_AddOrders.cs` в `Control.Infrastructure/Migrations`.
 
 - [ ] **Step 5: Проверить содержимое миграции**
 
@@ -523,14 +523,14 @@ Expected: создан файл `*_AddOrders.cs` в `Wintime.Control.Infrastruct
 
 Run:
 ```powershell
-dotnet ef database update --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef database update --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: `Done.` (или пропустить, если локальной БД нет — интеграционные тесты применяют миграции на Testcontainers сами).
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations/
+git add Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations/
 git commit -m "feat(PZP-05): EF-конфиг Order + миграция AddOrders"
 ```
 
@@ -539,9 +539,9 @@ git commit -m "feat(PZP-05): EF-конфиг Order + миграция AddOrders"
 ## Task 5: DTO заказа и правки DTO задания
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Order/OrderDto.cs`, `OrderDetailsDto.cs`, `OrderTaskSummaryDto.cs`, `CreateOrderRequestDto.cs`, `UpdateOrderRequestDto.cs`, `AttachTaskRequestDto.cs`
-- Create: `Wintime.Control.Core/DTOs/Tasks/SetOrderRequestDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Tasks/TaskDto.cs`, `TaskMappingExtensions.cs`, `CreateTaskRequestDto.cs`, `CompleteTaskRequestDto.cs`
+- Create: `Control.Core/DTOs/Order/OrderDto.cs`, `OrderDetailsDto.cs`, `OrderTaskSummaryDto.cs`, `CreateOrderRequestDto.cs`, `UpdateOrderRequestDto.cs`, `AttachTaskRequestDto.cs`
+- Create: `Control.Core/DTOs/Tasks/SetOrderRequestDto.cs`
+- Modify: `Control.Core/DTOs/Tasks/TaskDto.cs`, `TaskMappingExtensions.cs`, `CreateTaskRequestDto.cs`, `CompleteTaskRequestDto.cs`
 
 **Interfaces:**
 - Produces: `OrderDto` (реквизиты + агрегаты прогресса), `OrderDetailsDto : OrderDto` (+ `List<OrderTaskSummaryDto> Tasks`), `OrderTaskSummaryDto`, `CreateOrderRequestDto`, `UpdateOrderRequestDto`, `AttachTaskRequestDto { Guid TaskId }`, `SetOrderRequestDto { Guid OrderId }`; `TaskDto.OrderId/OrderNumber/DefectQuantity`; `CreateTaskRequestDto.OrderId`; `CompleteTaskRequestDto.DefectQuantity`.
@@ -549,10 +549,10 @@ git commit -m "feat(PZP-05): EF-конфиг Order + миграция AddOrders"
 - [ ] **Step 1: Создать DTO заказа**
 
 ```csharp
-// Wintime.Control.Core/DTOs/Order/OrderDto.cs
-using Wintime.Control.Core.Enums;
+// Control.Core/DTOs/Order/OrderDto.cs
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.DTOs.Order;
+namespace Control.Core.DTOs.Order;
 
 public class OrderDto
 {
@@ -577,10 +577,10 @@ public class OrderDto
 ```
 
 ```csharp
-// Wintime.Control.Core/DTOs/Order/OrderTaskSummaryDto.cs
-using Wintime.Control.Core.Enums;
+// Control.Core/DTOs/Order/OrderTaskSummaryDto.cs
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.DTOs.Order;
+namespace Control.Core.DTOs.Order;
 
 public class OrderTaskSummaryDto
 {
@@ -590,13 +590,13 @@ public class OrderTaskSummaryDto
     public int PlanQuantity { get; set; }
     public int ActualQuantity { get; set; }
     public int DefectQuantity { get; set; }
-    public Wintime.Control.Core.Enums.TaskStatus Status { get; set; }
+    public Control.Core.Enums.TaskStatus Status { get; set; }
 }
 ```
 
 ```csharp
-// Wintime.Control.Core/DTOs/Order/OrderDetailsDto.cs
-namespace Wintime.Control.Core.DTOs.Order;
+// Control.Core/DTOs/Order/OrderDetailsDto.cs
+namespace Control.Core.DTOs.Order;
 
 public class OrderDetailsDto : OrderDto
 {
@@ -605,8 +605,8 @@ public class OrderDetailsDto : OrderDto
 ```
 
 ```csharp
-// Wintime.Control.Core/DTOs/Order/CreateOrderRequestDto.cs
-namespace Wintime.Control.Core.DTOs.Order;
+// Control.Core/DTOs/Order/CreateOrderRequestDto.cs
+namespace Control.Core.DTOs.Order;
 
 public class CreateOrderRequestDto
 {
@@ -620,8 +620,8 @@ public class CreateOrderRequestDto
 ```
 
 ```csharp
-// Wintime.Control.Core/DTOs/Order/UpdateOrderRequestDto.cs
-namespace Wintime.Control.Core.DTOs.Order;
+// Control.Core/DTOs/Order/UpdateOrderRequestDto.cs
+namespace Control.Core.DTOs.Order;
 
 public class UpdateOrderRequestDto
 {
@@ -635,8 +635,8 @@ public class UpdateOrderRequestDto
 ```
 
 ```csharp
-// Wintime.Control.Core/DTOs/Order/AttachTaskRequestDto.cs
-namespace Wintime.Control.Core.DTOs.Order;
+// Control.Core/DTOs/Order/AttachTaskRequestDto.cs
+namespace Control.Core.DTOs.Order;
 
 public class AttachTaskRequestDto
 {
@@ -647,8 +647,8 @@ public class AttachTaskRequestDto
 - [ ] **Step 2: Создать `SetOrderRequestDto` (non-null OrderId — отвязка из формы задания недоступна, UC-7)**
 
 ```csharp
-// Wintime.Control.Core/DTOs/Tasks/SetOrderRequestDto.cs
-namespace Wintime.Control.Core.DTOs.Tasks;
+// Control.Core/DTOs/Tasks/SetOrderRequestDto.cs
+namespace Control.Core.DTOs.Tasks;
 
 public class SetOrderRequestDto
 {
@@ -687,13 +687,13 @@ public class SetOrderRequestDto
 
 - [ ] **Step 6: Собрать — убедиться, что компилируется**
 
-Run: `dotnet build Wintime.Control.API`
+Run: `dotnet build Control.API`
 Expected: Build succeeded.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/
+git add Control.Core/DTOs/
 git commit -m "feat(PZP-05): DTO заказа + правки DTO задания (OrderId/DefectQuantity)"
 ```
 
@@ -702,8 +702,8 @@ git commit -m "feat(PZP-05): DTO заказа + правки DTO задания 
 ## Task 6: `OrdersController` — CRUD, прогресс, переходы статуса
 
 **Files:**
-- Create: `Wintime.Control.API/Controllers/OrdersController.cs`
-- Test: `Wintime.Control.Tests.Integration/Orders/OrdersCrudTests.cs`, `Wintime.Control.Tests.Integration/Orders/OrderProgressTests.cs`
+- Create: `Control.API/Controllers/OrdersController.cs`
+- Test: `Control.Tests.Integration/Orders/OrdersCrudTests.cs`, `Control.Tests.Integration/Orders/OrderProgressTests.cs`
 
 **Interfaces:**
 - Consumes: `Order`, `OrderStatus`, DTO заказа (Tasks 1, 5), `ControlDbContext.Orders` (Task 4).
@@ -712,15 +712,15 @@ git commit -m "feat(PZP-05): DTO заказа + правки DTO задания 
 - [ ] **Step 1: Написать интеграционные тесты CRUD**
 
 ```csharp
-// Wintime.Control.Tests.Integration/Orders/OrdersCrudTests.cs
+// Control.Tests.Integration/Orders/OrdersCrudTests.cs
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
-using Wintime.Control.Core.DTOs.Order;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Order;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Orders;
+namespace Control.Tests.Integration.Orders;
 
 [Collection("Integration")]
 public class OrdersCrudTests : IClassFixture<IntegrationTestFactory>
@@ -818,23 +818,23 @@ public class OrdersCrudTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~OrdersCrudTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~OrdersCrudTests`
 Expected: FAIL (нет контроллера/маршрутов → 404).
 
 - [ ] **Step 3: Создать `OrdersController` (CRUD + переходы + агрегатор)**
 
 ```csharp
-// Wintime.Control.API/Controllers/OrdersController.cs
+// Control.API/Controllers/OrdersController.cs
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.DTOs.Order;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Shared.Constants;
+using Control.Core.DTOs.Order;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Shared.Constants;
 
-namespace Wintime.Control.API.Controllers;
+namespace Control.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -1049,25 +1049,25 @@ public class OrdersController : ControllerBase
 
 - [ ] **Step 4: Запустить CRUD-тесты — убедиться, что проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~OrdersCrudTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~OrdersCrudTests`
 Expected: PASS.
 
 - [ ] **Step 5: Написать тест прогресса (derive-on-read)**
 
 ```csharp
-// Wintime.Control.Tests.Integration/Orders/OrderProgressTests.cs
+// Control.Tests.Integration/Orders/OrderProgressTests.cs
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Order;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Order;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Orders;
+namespace Control.Tests.Integration.Orders;
 
 [Collection("Integration")]
 public class OrderProgressTests : IClassFixture<IntegrationTestFactory>
@@ -1141,13 +1141,13 @@ public class OrderProgressTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 6: Запустить тесты прогресса**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~OrderProgressTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~OrderProgressTests`
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.API/Controllers/OrdersController.cs Wintime.Control.Tests.Integration/Orders/OrdersCrudTests.cs Wintime.Control.Tests.Integration/Orders/OrderProgressTests.cs
+git add Control.API/Controllers/OrdersController.cs Control.Tests.Integration/Orders/OrdersCrudTests.cs Control.Tests.Integration/Orders/OrderProgressTests.cs
 git commit -m "feat(PZP-05): OrdersController — CRUD, прогресс по годным, переходы статуса"
 ```
 
@@ -1156,8 +1156,8 @@ git commit -m "feat(PZP-05): OrdersController — CRUD, прогресс по г
 ## Task 7: Привязка/отвязка заданий из карточки заказа
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/OrdersController.cs`
-- Test: `Wintime.Control.Tests.Integration/Orders/OrderTaskBindingApiTests.cs`
+- Modify: `Control.API/Controllers/OrdersController.cs`
+- Test: `Control.Tests.Integration/Orders/OrderTaskBindingApiTests.cs`
 
 **Interfaces:**
 - Consumes: `OrderTaskBinding.EnsureCanBind` (Task 3), `AttachTaskRequestDto` (Task 5).
@@ -1166,20 +1166,20 @@ git commit -m "feat(PZP-05): OrdersController — CRUD, прогресс по г
 - [ ] **Step 1: Написать интеграционные тесты**
 
 ```csharp
-// Wintime.Control.Tests.Integration/Orders/OrderTaskBindingApiTests.cs
+// Control.Tests.Integration/Orders/OrderTaskBindingApiTests.cs
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Order;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Order;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Orders;
+namespace Control.Tests.Integration.Orders;
 
 [Collection("Integration")]
 public class OrderTaskBindingApiTests : IClassFixture<IntegrationTestFactory>
@@ -1278,12 +1278,12 @@ public class OrderTaskBindingApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~OrderTaskBindingApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~OrderTaskBindingApiTests`
 Expected: FAIL (маршрутов нет → 404/405).
 
 - [ ] **Step 3: Добавить методы в `OrdersController` (перед закрывающей `}` класса)**
 
-Добавить `using Wintime.Control.Core.Policies;` в шапку файла, затем методы:
+Добавить `using Control.Core.Policies;` в шапку файла, затем методы:
 
 ```csharp
     [HttpPost("{id:guid}/tasks")]
@@ -1318,13 +1318,13 @@ Expected: FAIL (маршрутов нет → 404/405).
 
 - [ ] **Step 4: Запустить — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~OrderTaskBindingApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~OrderTaskBindingApiTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.API/Controllers/OrdersController.cs Wintime.Control.Tests.Integration/Orders/OrderTaskBindingApiTests.cs
+git add Control.API/Controllers/OrdersController.cs Control.Tests.Integration/Orders/OrderTaskBindingApiTests.cs
 git commit -m "feat(PZP-05): привязка/отвязка заданий из карточки заказа"
 ```
 
@@ -1333,8 +1333,8 @@ git commit -m "feat(PZP-05): привязка/отвязка заданий из
 ## Task 8: Правки `TasksController` — `OrderId` при создании, `set-order`, брак
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs`
-- Test: `Wintime.Control.Tests.Integration/Orders/TaskCompletionDefectTests.cs`
+- Modify: `Control.API/Controllers/TasksController.cs`
+- Test: `Control.Tests.Integration/Orders/TaskCompletionDefectTests.cs`
 
 **Interfaces:**
 - Consumes: `OrderTaskBinding` (Task 3), `SetOrderRequestDto`, `CreateTaskRequestDto.OrderId`, `CompleteTaskRequestDto.DefectQuantity` (Task 5).
@@ -1343,20 +1343,20 @@ git commit -m "feat(PZP-05): привязка/отвязка заданий из
 - [ ] **Step 1: Написать интеграционный тест брака при завершении**
 
 ```csharp
-// Wintime.Control.Tests.Integration/Orders/TaskCompletionDefectTests.cs
+// Control.Tests.Integration/Orders/TaskCompletionDefectTests.cs
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Tasks;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Tasks;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Orders;
+namespace Control.Tests.Integration.Orders;
 
 [Collection("Integration")]
 public class TaskCompletionDefectTests : IClassFixture<IntegrationTestFactory>
@@ -1409,7 +1409,7 @@ public class TaskCompletionDefectTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~TaskCompletionDefectTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~TaskCompletionDefectTests`
 Expected: FAIL (брак не сохраняется — `CompleteTask` не передаёт `DefectQuantity`).
 
 - [ ] **Step 3: Передать брак в `CompleteTask` (заменить вызов `task.Complete`)**
@@ -1432,7 +1432,7 @@ Expected: FAIL (брак не сохраняется — `CompleteTask` не п�
             var order = await _context.Orders.FindAsync(request.OrderId.Value);
             if (order == null)
                 return BadRequest("Указан несуществующий заказ.");
-            Wintime.Control.Core.Policies.OrderTaskBinding.EnsureCanBind(order, mold.ProductTypeId);
+            Control.Core.Policies.OrderTaskBinding.EnsureCanBind(order, mold.ProductTypeId);
             task.OrderId = request.OrderId.Value;
         }
 ```
@@ -1458,7 +1458,7 @@ Expected: FAIL (брак не сохраняется — `CompleteTask` не п�
         if (order == null)
             return BadRequest("Указан несуществующий заказ.");
 
-        Wintime.Control.Core.Policies.OrderTaskBinding.EnsureCanBind(order, task.Mold?.ProductTypeId);
+        Control.Core.Policies.OrderTaskBinding.EnsureCanBind(order, task.Mold?.ProductTypeId);
         task.OrderId = request.OrderId;
         await _context.SaveChangesAsync();
         return Ok(new { message = "Заказ задания обновлён" });
@@ -1471,19 +1471,19 @@ Expected: FAIL (брак не сохраняется — `CompleteTask` не п�
 
 - [ ] **Step 7: Запустить тесты брака + регрессию заданий**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~TaskCompletionDefectTests`
-Затем полная регрессия задач: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~Tasks`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~TaskCompletionDefectTests`
+Затем полная регрессия задач: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~Tasks`
 Expected: PASS (новые + существующие тесты заданий).
 
 - [ ] **Step 8: Полный прогон backend-тестов**
 
-Run: `dotnet test Wintime.Control.Tests.Unit && dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Unit && dotnet test Control.Tests.Integration`
 Expected: все зелёные.
 
 - [ ] **Step 9: Commit**
 
 ```bash
-git add Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/Orders/TaskCompletionDefectTests.cs
+git add Control.API/Controllers/TasksController.cs Control.Tests.Integration/Orders/TaskCompletionDefectTests.cs
 git commit -m "feat(PZP-05): TasksController — OrderId при создании, set-order, брак при завершении"
 ```
 
@@ -1492,8 +1492,8 @@ git commit -m "feat(PZP-05): TasksController — OrderId при создании
 ## Task 9: Frontend — API-клиент заказов + константы статусов
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/api/orders.js`
-- Create: `Wintime-Control-Frontend/src/constants/orderStatus.js`
+- Create: `Control-Frontend/src/api/orders.js`
+- Create: `Control-Frontend/src/constants/orderStatus.js`
 
 **Interfaces:**
 - Produces: `ordersApi` (list/get/create/update/complete/cancel/reopen/attachTask/detachTask/setOrder на задании); `ORDER_STATUS` (палитра/подписи) + `getOrderStatusMeta`.
@@ -1501,7 +1501,7 @@ git commit -m "feat(PZP-05): TasksController — OrderId при создании
 - [ ] **Step 1: Создать API-клиент (по образцу `src/api/productTypes.js`)**
 
 ```javascript
-// Wintime-Control-Frontend/src/api/orders.js
+// Control-Frontend/src/api/orders.js
 import apiClient from './client'
 
 export const ordersApi = {
@@ -1542,7 +1542,7 @@ export const ordersApi = {
 - [ ] **Step 2: Создать константы статусов (по образцу `src/constants/effectiveStatus.js`)**
 
 ```javascript
-// Wintime-Control-Frontend/src/constants/orderStatus.js
+// Control-Frontend/src/constants/orderStatus.js
 export const ORDER_STATUS = {
   Active:    { label: 'Активен',  bg: 'bg-blue-100',  text: 'text-blue-800',  dot: 'bg-blue-500',  hex: '#3b82f6' },
   Completed: { label: 'Выполнен', bg: 'bg-green-100', text: 'text-green-800', dot: 'bg-green-500', hex: '#22c55e' },
@@ -1558,13 +1558,13 @@ export function getOrderStatusMeta(key) {
 
 - [ ] **Step 3: Проверить сборку фронта**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: сборка без ошибок.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/api/orders.js Wintime-Control-Frontend/src/constants/orderStatus.js
+git add Control-Frontend/src/api/orders.js Control-Frontend/src/constants/orderStatus.js
 git commit -m "feat(PZP-05): фронт — API заказов + константы статусов"
 ```
 
@@ -1573,9 +1573,9 @@ git commit -m "feat(PZP-05): фронт — API заказов + констан�
 ## Task 10: Frontend — страница «Заказы» (список, фильтры, CRUD, статусы)
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/views/OrdersView.vue`
-- Modify: `Wintime-Control-Frontend/src/router/index.js` (роут + пункт меню)
-- Test: `Wintime-Control-Frontend/src/views/__tests__/OrdersView.spec.js`
+- Create: `Control-Frontend/src/views/OrdersView.vue`
+- Modify: `Control-Frontend/src/router/index.js` (роут + пункт меню)
+- Test: `Control-Frontend/src/views/__tests__/OrdersView.spec.js`
 
 **Interfaces:**
 - Consumes: `ordersApi` (Task 9), `productTypesApi` (существующий), `ORDER_STATUS` (Task 9).
@@ -1584,7 +1584,7 @@ git commit -m "feat(PZP-05): фронт — API заказов + констан�
 - [ ] **Step 1: Написать Vitest-тест**
 
 ```javascript
-// Wintime-Control-Frontend/src/views/__tests__/OrdersView.spec.js
+// Control-Frontend/src/views/__tests__/OrdersView.spec.js
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import OrdersView from '../OrdersView.vue'
@@ -1623,7 +1623,7 @@ describe('OrdersView', () => {
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/views/__tests__/OrdersView.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/views/__tests__/OrdersView.spec.js`
 Expected: FAIL (нет `OrdersView.vue`).
 
 - [ ] **Step 3: Создать `OrdersView.vue`**
@@ -1653,18 +1653,18 @@ Expected: FAIL (нет `OrdersView.vue`).
 
 - [ ] **Step 5: Запустить тест — убедиться, что проходит**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/views/__tests__/OrdersView.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/views/__tests__/OrdersView.spec.js`
 Expected: PASS.
 
 - [ ] **Step 6: Проверить сборку**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: без ошибок.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/OrdersView.vue Wintime-Control-Frontend/src/router/index.js Wintime-Control-Frontend/src/views/__tests__/OrdersView.spec.js
+git add Control-Frontend/src/views/OrdersView.vue Control-Frontend/src/router/index.js Control-Frontend/src/views/__tests__/OrdersView.spec.js
 git commit -m "feat(PZP-05): фронт — страница «Заказы» (список, фильтры, CRUD, статусы)"
 ```
 
@@ -1673,9 +1673,9 @@ git commit -m "feat(PZP-05): фронт — страница «Заказы» (�
 ## Task 11: Frontend — карточка заказа (детали, задания, привязка/отвязка)
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/components/orders/OrderDetailModal.vue`
-- Modify: `Wintime-Control-Frontend/src/views/OrdersView.vue` (открытие карточки)
-- Test: `Wintime-Control-Frontend/src/components/orders/__tests__/OrderDetailModal.spec.js`
+- Create: `Control-Frontend/src/components/orders/OrderDetailModal.vue`
+- Modify: `Control-Frontend/src/views/OrdersView.vue` (открытие карточки)
+- Test: `Control-Frontend/src/components/orders/__tests__/OrderDetailModal.spec.js`
 
 **Interfaces:**
 - Consumes: `ordersApi.getById/attachTask/detachTask` (Task 9).
@@ -1684,7 +1684,7 @@ git commit -m "feat(PZP-05): фронт — страница «Заказы» (�
 - [ ] **Step 1: Написать Vitest-тест**
 
 ```javascript
-// Wintime-Control-Frontend/src/components/orders/__tests__/OrderDetailModal.spec.js
+// Control-Frontend/src/components/orders/__tests__/OrderDetailModal.spec.js
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import OrderDetailModal from '../OrderDetailModal.vue'
@@ -1720,7 +1720,7 @@ describe('OrderDetailModal', () => {
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/components/orders/__tests__/OrderDetailModal.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/components/orders/__tests__/OrderDetailModal.spec.js`
 Expected: FAIL (нет компонента).
 
 - [ ] **Step 3: Создать `OrderDetailModal.vue`**
@@ -1736,18 +1736,18 @@ Expected: FAIL (нет компонента).
 
 - [ ] **Step 4: Запустить тест — убедиться, что проходит**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/components/orders/__tests__/OrderDetailModal.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/components/orders/__tests__/OrderDetailModal.spec.js`
 Expected: PASS.
 
 - [ ] **Step 5: Проверить сборку**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: без ошибок.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/components/orders/ Wintime-Control-Frontend/src/views/OrdersView.vue
+git add Control-Frontend/src/components/orders/ Control-Frontend/src/views/OrdersView.vue
 git commit -m "feat(PZP-05): фронт — карточка заказа (детали, задания, привязка/отвязка)"
 ```
 
@@ -1756,7 +1756,7 @@ git commit -m "feat(PZP-05): фронт — карточка заказа (де�
 ## Task 12: Frontend — селект «Заказ» в форме задания
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/TasksView.vue` (и `src/components/**/TaskDetailModal.vue` — если форма создания/редактирования там)
+- Modify: `Control-Frontend/src/views/TasksView.vue` (и `src/components/**/TaskDetailModal.vue` — если форма создания/редактирования там)
 - Test: расширить/создать Vitest-тест формы задания
 
 **Interfaces:**
@@ -1765,7 +1765,7 @@ git commit -m "feat(PZP-05): фронт — карточка заказа (де�
 
 - [ ] **Step 1: Найти форму задания**
 
-Run: `cd Wintime-Control-Frontend && grep -rl "moldId" src/views src/components | grep -i task`
+Run: `cd Control-Frontend && grep -rl "moldId" src/views src/components | grep -i task`
 Определить, где рендерится форма создания/редактирования задания (селект ПФ). Открыть этот файл.
 
 - [ ] **Step 2: Написать/расширить Vitest-тест (фильтрация заказов по изделию ПФ)**
@@ -1783,7 +1783,7 @@ expect(ordersApi.getList).toHaveBeenCalledWith(
 
 - [ ] **Step 3: Запустить — убедиться, что падает**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run <путь к тесту формы>`
+Run: `cd Control-Frontend && npx vitest run <путь к тесту формы>`
 Expected: FAIL.
 
 - [ ] **Step 4: Добавить селект «Заказ» в форму**
@@ -1798,18 +1798,18 @@ Expected: FAIL.
 
 - [ ] **Step 5: Запустить тест — убедиться, что проходит**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run <путь к тесту формы>`
+Run: `cd Control-Frontend && npx vitest run <путь к тесту формы>`
 Expected: PASS.
 
 - [ ] **Step 6: Проверить сборку**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: без ошибок.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/
+git add Control-Frontend/src/
 git commit -m "feat(PZP-05): фронт — селект «Заказ» в форме задания (фильтр по изделию)"
 ```
 
@@ -1818,7 +1818,7 @@ git commit -m "feat(PZP-05): фронт — селект «Заказ» в фо�
 ## Task 13: Frontend — поле «Брак» в мобильном завершении задания
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/mobile/MobileTaskDetailView.vue` (проверить точный путь)
+- Modify: `Control-Frontend/src/views/mobile/MobileTaskDetailView.vue` (проверить точный путь)
 - Test: Vitest-тест диалога завершения
 
 **Interfaces:**
@@ -1827,7 +1827,7 @@ git commit -m "feat(PZP-05): фронт — селект «Заказ» в фо�
 
 - [ ] **Step 1: Найти диалог завершения задания**
 
-Run: `cd Wintime-Control-Frontend && grep -rln "complete" src/views/mobile src/components`
+Run: `cd Control-Frontend && grep -rln "complete" src/views/mobile src/components`
 Открыть файл мобильной карточки задания с кнопкой/диалогом «Завершить задание».
 
 - [ ] **Step 2: Написать Vitest-тест**
@@ -1844,7 +1844,7 @@ expect(completeSpy).toHaveBeenCalledWith(
 
 - [ ] **Step 3: Запустить — убедиться, что падает**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run <путь к тесту>`
+Run: `cd Control-Frontend && npx vitest run <путь к тесту>`
 Expected: FAIL.
 
 - [ ] **Step 4: Добавить поле «Брак» в диалог**
@@ -1854,18 +1854,18 @@ Expected: FAIL.
 
 - [ ] **Step 5: Запустить тест — убедиться, что проходит**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run <путь к тесту>`
+Run: `cd Control-Frontend && npx vitest run <путь к тесту>`
 Expected: PASS.
 
 - [ ] **Step 6: Полный прогон Vitest + сборка**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run && npm run build`
+Run: `cd Control-Frontend && npx vitest run && npm run build`
 Expected: все тесты зелёные, сборка ок.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/
+git add Control-Frontend/src/
 git commit -m "feat(PZP-05): фронт — поле «Брак» в мобильном завершении задания"
 ```
 
@@ -1888,9 +1888,9 @@ git commit -m "feat(PZP-05): фронт — поле «Брак» в мобил�
 
 Run:
 ```powershell
-dotnet test Wintime.Control.Tests.Unit
-dotnet test Wintime.Control.Tests.Integration
-cd Wintime-Control-Frontend; npx vitest run; npm run build
+dotnet test Control.Tests.Unit
+dotnet test Control.Tests.Integration
+cd Control-Frontend; npx vitest run; npm run build
 ```
 Expected: всё зелёное.
 

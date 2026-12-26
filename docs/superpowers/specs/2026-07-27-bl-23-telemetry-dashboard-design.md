@@ -75,7 +75,7 @@ ImmStatusHistory + ShiftTask + Event ──┘        │ (EffectiveStatusTimeli
 
 Единый агрегирующий read-эндпоинт собирает окно `[from, to]` из трёх источников. Логику сбора статус-рядов
 (`raw` / `tasks` / `downtimes`), сейчас встроенную в `GET .../effective-status-history`
-([`ImmController.cs`](../../Wintime.Control.API/Controllers/ImmController.cs) строки ~413–451),
+([`ImmController.cs`](../../Control.API/Controllers/ImmController.cs) строки ~413–451),
 выносим в приватный хелпер контроллера и переиспользуем в новом эндпоинте — без дублирования. Сборка
 окна серверная и покрывается интеграционными тестами.
 
@@ -129,7 +129,7 @@ GET /api/imm/{id:guid}/telemetry-dashboard?from={iso}&to={iso}&parameters={a}&pa
 
 ### Удаляемый эндпоинт
 
-`GET /api/imm/{id}/telemetry` ([`ImmController.cs:334`](../../Wintime.Control.API/Controllers/ImmController.cs))
+`GET /api/imm/{id}/telemetry` ([`ImmController.cs:334`](../../Control.API/Controllers/ImmController.cs))
 **удаляется** вместе с `TelemetryDto` и двумя мёртвыми фронт-обёртками
 (`dashboard.js:getImmTelemetry`, `imm.js:getTelemetry`). Обоснование: единственных потребителей нет
 (обёртки нигде не вызываются), плюс у эндпоинта баг UTC-Kind (`from`/`to` уходят в `.Where()` без
@@ -163,7 +163,7 @@ GET /api/imm/{id:guid}/telemetry-dashboard?from={iso}&to={iso}&parameters={a}&pa
   циклы (`cycles`) и сегменты статуса (`statusSegments`) считаются за весь видимый диапазон `from..to`,
   иначе при дельта-подгрузке они схлопнулись бы до узкого среза.
 - **Палитра/подписи статусов** — существующая
-  [`src/constants/effectiveStatus.js`](../../Wintime-Control-Frontend/src/constants/effectiveStatus.js).
+  [`src/constants/effectiveStatus.js`](../../Control-Frontend/src/constants/effectiveStatus.js).
 
 ## 7. Отрисовка на диаграмме
 

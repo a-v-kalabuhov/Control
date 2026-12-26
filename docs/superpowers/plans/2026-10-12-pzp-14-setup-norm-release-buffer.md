@@ -31,40 +31,40 @@
   - «Буфер выпуска можно изменить только до завершения выпуска»
 - Все `DateTime` в EF-запросах — `Kind=Utc`.
 - Команды тестов:
-  - backend: `dotnet test Wintime.Control.Tests.Unit` и `dotnet test Wintime.Control.Tests.Integration` (нужен Docker для Testcontainers);
-  - frontend: `cd Wintime-Control-Frontend && npx vitest run <путь>`.
+  - backend: `dotnet test Control.Tests.Unit` и `dotnet test Control.Tests.Integration` (нужен Docker для Testcontainers);
+  - frontend: `cd Control-Frontend && npx vitest run <путь>`.
 - Каждый коммит заканчивается строкой `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Карта файлов
 
 **Backend — создать:**
-- `Wintime.Control.Core/Policies/PlanningNormLimits.cs` — пределы и их проверка.
-- `Wintime.Control.Core/Policies/TaskPlan.cs` — record `TaskPlan` + `TaskPlanCalculator`.
-- `Wintime.Control.Core/Entities/PlanningDefaults.cs`
-- `Wintime.Control.Core/Interfaces/IPlanningDefaultsService.cs`
-- `Wintime.Control.Core/DTOs/Settings/PlanningDefaultsDto.cs`
-- `Wintime.Control.Core/DTOs/Settings/UpdatePlanningDefaultsRequestDto.cs`
-- `Wintime.Control.Infrastructure/Services/PlanningDefaultsService.cs`
-- `Wintime.Control.API/Controllers/SettingsController.cs`
-- `Wintime.Control.Infrastructure/Migrations/<ts>_Pzp14SetupNormReleaseBuffer.cs` (генерируется)
+- `Control.Core/Policies/PlanningNormLimits.cs` — пределы и их проверка.
+- `Control.Core/Policies/TaskPlan.cs` — record `TaskPlan` + `TaskPlanCalculator`.
+- `Control.Core/Entities/PlanningDefaults.cs`
+- `Control.Core/Interfaces/IPlanningDefaultsService.cs`
+- `Control.Core/DTOs/Settings/PlanningDefaultsDto.cs`
+- `Control.Core/DTOs/Settings/UpdatePlanningDefaultsRequestDto.cs`
+- `Control.Infrastructure/Services/PlanningDefaultsService.cs`
+- `Control.API/Controllers/SettingsController.cs`
+- `Control.Infrastructure/Migrations/<ts>_Pzp14SetupNormReleaseBuffer.cs` (генерируется)
 - Тесты:
-  - `Wintime.Control.Tests.Unit/Policies/TaskPlanCalculatorTests.cs`
-  - `Wintime.Control.Tests.Unit/Entities/ShiftTaskPlanningNormsTests.cs`
-  - `Wintime.Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`
-  - `Wintime.Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs`
-  - `Wintime.Control.Tests.Integration/Settings/PlanningDefaultsInitialStateTests.cs`
-  - `Wintime.Control.Tests.Integration/Tasks/TaskPlanningNormsApiTests.cs`
+  - `Control.Tests.Unit/Policies/TaskPlanCalculatorTests.cs`
+  - `Control.Tests.Unit/Entities/ShiftTaskPlanningNormsTests.cs`
+  - `Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`
+  - `Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs`
+  - `Control.Tests.Integration/Settings/PlanningDefaultsInitialStateTests.cs`
+  - `Control.Tests.Integration/Tasks/TaskPlanningNormsApiTests.cs`
 
 **Backend — изменить:**
-- `Wintime.Control.Core/Entities/ShiftTask.cs`
-- `Wintime.Control.Core/DTOs/Tasks/{TaskDto,CreateTaskRequestDto,UpdateTaskRequestDto,TaskMappingExtensions}.cs`
-- `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
-- `Wintime.Control.API/Controllers/TasksController.cs`
-- `Wintime.Control.API/Program.cs`
+- `Control.Core/Entities/ShiftTask.cs`
+- `Control.Core/DTOs/Tasks/{TaskDto,CreateTaskRequestDto,UpdateTaskRequestDto,TaskMappingExtensions}.cs`
+- `Control.Infrastructure/Data/ControlDbContext.cs`
+- `Control.API/Controllers/TasksController.cs`
+- `Control.API/Program.cs`
 
 **Backend — удалить:**
-- `Wintime.Control.API/Controllers/AdminController.cs`
-- `Wintime.Control.Core/DTOs/Admin/` (`SystemSettingsDto.cs`, `UpdateSystemSettingsRequestDto.cs`, `MqttTestRequestDto.cs`)
+- `Control.API/Controllers/AdminController.cs`
+- `Control.Core/DTOs/Admin/` (`SystemSettingsDto.cs`, `UpdateSystemSettingsRequestDto.cs`, `MqttTestRequestDto.cs`)
 
 **Frontend — создать:**
 - `src/utils/taskPlan.js` + `src/utils/__tests__/taskPlan.spec.js`
@@ -89,9 +89,9 @@
 ### Task 1: Политика `TaskPlanCalculator` и пределы `PlanningNormLimits`
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/PlanningNormLimits.cs`
-- Create: `Wintime.Control.Core/Policies/TaskPlan.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/TaskPlanCalculatorTests.cs`
+- Create: `Control.Core/Policies/PlanningNormLimits.cs`
+- Create: `Control.Core/Policies/TaskPlan.cs`
+- Test: `Control.Tests.Unit/Policies/TaskPlanCalculatorTests.cs`
 
 **Interfaces:**
 - Produces:
@@ -102,15 +102,15 @@
 
 - [ ] **Step 1: Написать падающие тесты**
 
-`Wintime.Control.Tests.Unit/Policies/TaskPlanCalculatorTests.cs`:
+`Control.Tests.Unit/Policies/TaskPlanCalculatorTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Exceptions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Exceptions;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class TaskPlanCalculatorTests
 {
@@ -247,17 +247,17 @@ public class TaskPlanCalculatorTests
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~TaskPlanCalculatorTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~TaskPlanCalculatorTests"`
 Expected: ошибка компиляции — `TaskPlanCalculator`/`PlanningNormLimits` не существуют.
 
 - [ ] **Step 3: Реализовать**
 
-`Wintime.Control.Core/Policies/PlanningNormLimits.cs`:
+`Control.Core/Policies/PlanningNormLimits.cs`:
 
 ```csharp
-using Wintime.Control.Core.Exceptions;
+using Control.Core.Exceptions;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Пределы норматива наладки и буфера выпуска (PZP-14). Общие для умолчаний
@@ -284,10 +284,10 @@ public static class PlanningNormLimits
 }
 ```
 
-`Wintime.Control.Core/Policies/TaskPlan.cs`:
+`Control.Core/Policies/TaskPlan.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Плановые длительности задания (PZP-14), секунды. <c>null</c> — выпуск не посчитать
@@ -324,13 +324,13 @@ public static class TaskPlanCalculator
 
 - [ ] **Step 4: Убедиться, что тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~TaskPlanCalculatorTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~TaskPlanCalculatorTests"`
 Expected: PASS (все тесты).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/PlanningNormLimits.cs Wintime.Control.Core/Policies/TaskPlan.cs Wintime.Control.Tests.Unit/Policies/TaskPlanCalculatorTests.cs
+git add Control.Core/Policies/PlanningNormLimits.cs Control.Core/Policies/TaskPlan.cs Control.Tests.Unit/Policies/TaskPlanCalculatorTests.cs
 git commit -m "feat(pzp-14): TaskPlanCalculator and planning norm limits
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -341,12 +341,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: Домен — поля норматива и буфера в задании, сущность `PlanningDefaults`, схема и миграция
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/ShiftTask.cs`
-- Create: `Wintime.Control.Core/Entities/PlanningDefaults.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
-- Create: `Wintime.Control.Infrastructure/Migrations/<ts>_Pzp14SetupNormReleaseBuffer.cs` (генерируется)
-- Test: `Wintime.Control.Tests.Unit/Entities/ShiftTaskPlanningNormsTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`
+- Modify: `Control.Core/Entities/ShiftTask.cs`
+- Create: `Control.Core/Entities/PlanningDefaults.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs`
+- Create: `Control.Infrastructure/Migrations/<ts>_Pzp14SetupNormReleaseBuffer.cs` (генерируется)
+- Test: `Control.Tests.Unit/Entities/ShiftTaskPlanningNormsTests.cs`
+- Test: `Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`
 
 **Interfaces:**
 - Consumes: `PlanningNormLimits` (Task 1).
@@ -358,16 +358,16 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Написать падающие тесты задания**
 
-`Wintime.Control.Tests.Unit/Entities/ShiftTaskPlanningNormsTests.cs`:
+`Control.Tests.Unit/Entities/ShiftTaskPlanningNormsTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Exceptions;
+using Control.Core.Entities;
+using Control.Core.Exceptions;
 using Xunit;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Unit.Entities;
+namespace Control.Tests.Unit.Entities;
 
 public class ShiftTaskPlanningNormsTests
 {
@@ -473,15 +473,15 @@ public class ShiftTaskPlanningNormsTests
 }
 ```
 
-`Wintime.Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`:
+`Control.Tests.Unit/Entities/PlanningDefaultsTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Exceptions;
+using Control.Core.Entities;
+using Control.Core.Exceptions;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Entities;
+namespace Control.Tests.Unit.Entities;
 
 public class PlanningDefaultsTests
 {
@@ -528,14 +528,14 @@ public class PlanningDefaultsTests
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ShiftTaskPlanningNormsTests|FullyQualifiedName~PlanningDefaultsTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ShiftTaskPlanningNormsTests|FullyQualifiedName~PlanningDefaultsTests"`
 Expected: ошибка компиляции — нет `SetSetupNorm`, `PlannedSetupMinutes`, `PlanningDefaults`.
 
 - [ ] **Step 3: Реализовать в `ShiftTask`**
 
-В `Wintime.Control.Core/Entities/ShiftTask.cs`:
+В `Control.Core/Entities/ShiftTask.cs`:
 
-1. Добавить `using Wintime.Control.Core.Policies;` в начало файла.
+1. Добавить `using Control.Core.Policies;` в начало файла.
 2. После свойства `PlannedSetupStartTime` добавить:
 
 ```csharp
@@ -594,12 +594,12 @@ Expected: ошибка компиляции — нет `SetSetupNorm`, `PlannedS
 
 - [ ] **Step 4: Создать сущность `PlanningDefaults`**
 
-`Wintime.Control.Core/Entities/PlanningDefaults.cs`:
+`Control.Core/Entities/PlanningDefaults.cs`:
 
 ```csharp
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 /// <summary>
 /// Умолчания планирования (PZP-14, ADR-0015): одна строка, <c>Id = 1</c>. Копируются в
@@ -633,12 +633,12 @@ public class PlanningDefaults
 
 - [ ] **Step 5: Убедиться, что юнит-тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ShiftTaskPlanningNormsTests|FullyQualifiedName~PlanningDefaultsTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ShiftTaskPlanningNormsTests|FullyQualifiedName~PlanningDefaultsTests"`
 Expected: PASS.
 
 - [ ] **Step 6: Схема в `ControlDbContext`**
 
-В `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`:
+В `Control.Infrastructure/Data/ControlDbContext.cs`:
 
 1. После `public DbSet<Order> Orders { get; set; }` добавить:
 
@@ -649,13 +649,13 @@ Expected: PASS.
 2. Заменить строку
 
 ```csharp
-        builder.Entity<Wintime.Control.Core.Entities.ShiftTask>().ToTable("ShiftTasks");
+        builder.Entity<Control.Core.Entities.ShiftTask>().ToTable("ShiftTasks");
 ```
 
 на
 
 ```csharp
-        builder.Entity<Wintime.Control.Core.Entities.ShiftTask>().ToTable("ShiftTasks", t =>
+        builder.Entity<Control.Core.Entities.ShiftTask>().ToTable("ShiftTasks", t =>
         {
             // PZP-14: пределы норматива и буфера (дублируют PlanningNormLimits на уровне БД)
             t.HasCheckConstraint("CK_ShiftTasks_PlannedSetupMinutes", "\"PlannedSetupMinutes\" BETWEEN 0 AND 1440");
@@ -691,9 +691,9 @@ Expected: PASS.
 
 Run:
 ```powershell
-dotnet ef migrations add Pzp14SetupNormReleaseBuffer --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add Pzp14SetupNormReleaseBuffer --project Control.Infrastructure --startup-project Control.API
 ```
-Expected: создан `Wintime.Control.Infrastructure/Migrations/<ts>_Pzp14SetupNormReleaseBuffer.cs`. Открой его и проверь, что `Up` содержит:
+Expected: создан `Control.Infrastructure/Migrations/<ts>_Pzp14SetupNormReleaseBuffer.cs`. Открой его и проверь, что `Up` содержит:
 - `AddColumn<int>` ×3 на `ShiftTasks` (`PlannedSetupMinutes`, `ReleaseBufferFixedMinutes`, `ReleaseBufferPercent`) с `nullable: false, defaultValue: 0`;
 - `CreateTable("PlanningDefaults", …)` с FK на `Users` (`onDelete: ReferentialAction.SetNull`) и четырьмя check-ограничениями;
 - `InsertData("PlanningDefaults", …)` со строкой `Id = 1` и нулями;
@@ -701,19 +701,19 @@ Expected: создан `Wintime.Control.Infrastructure/Migrations/<ts>_Pzp14Setu
 
 Других изменений в миграции быть не должно. Если есть — значит, модель разошлась со снапшотом ещё до этой задачи: остановись и сообщи.
 
-Run: `dotnet ef migrations has-pending-model-changes --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API`
+Run: `dotnet ef migrations has-pending-model-changes --project Control.Infrastructure --startup-project Control.API`
 Expected: «No changes have been made to the model since the last migration.»
 
 - [ ] **Step 8: Сборка и полный прогон тестов**
 
-Run: `dotnet build Wintime.Control.sln` — Expected: Build succeeded.
-Run: `dotnet test Wintime.Control.Tests.Unit` — Expected: PASS.
-Run: `dotnet test Wintime.Control.Tests.Integration` — Expected: PASS (миграция применяется при старте хоста в Testcontainers; существующие задания получают нули).
+Run: `dotnet build Control.sln` — Expected: Build succeeded.
+Run: `dotnet test Control.Tests.Unit` — Expected: PASS.
+Run: `dotnet test Control.Tests.Integration` — Expected: PASS (миграция применяется при старте хоста в Testcontainers; существующие задания получают нули).
 
 - [ ] **Step 9: Commit**
 
 ```bash
-git add Wintime.Control.Core/Entities/ShiftTask.cs Wintime.Control.Core/Entities/PlanningDefaults.cs Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations Wintime.Control.Tests.Unit/Entities/ShiftTaskPlanningNormsTests.cs Wintime.Control.Tests.Unit/Entities/PlanningDefaultsTests.cs
+git add Control.Core/Entities/ShiftTask.cs Control.Core/Entities/PlanningDefaults.cs Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations Control.Tests.Unit/Entities/ShiftTaskPlanningNormsTests.cs Control.Tests.Unit/Entities/PlanningDefaultsTests.cs
 git commit -m "feat(pzp-14): setup norm and release buffer on task, PlanningDefaults table
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -724,15 +724,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: API умолчаний — `IPlanningDefaultsService`, `SettingsController`, удаление `AdminController`
 
 **Files:**
-- Create: `Wintime.Control.Core/Interfaces/IPlanningDefaultsService.cs`
-- Create: `Wintime.Control.Infrastructure/Services/PlanningDefaultsService.cs`
-- Create: `Wintime.Control.Core/DTOs/Settings/PlanningDefaultsDto.cs`
-- Create: `Wintime.Control.Core/DTOs/Settings/UpdatePlanningDefaultsRequestDto.cs`
-- Create: `Wintime.Control.API/Controllers/SettingsController.cs`
-- Modify: `Wintime.Control.API/Program.cs` (регистрация сервиса)
-- Delete: `Wintime.Control.API/Controllers/AdminController.cs`, `Wintime.Control.Core/DTOs/Admin/` (3 файла)
-- Test: `Wintime.Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs`
-- Test: `Wintime.Control.Tests.Integration/Settings/PlanningDefaultsInitialStateTests.cs`
+- Create: `Control.Core/Interfaces/IPlanningDefaultsService.cs`
+- Create: `Control.Infrastructure/Services/PlanningDefaultsService.cs`
+- Create: `Control.Core/DTOs/Settings/PlanningDefaultsDto.cs`
+- Create: `Control.Core/DTOs/Settings/UpdatePlanningDefaultsRequestDto.cs`
+- Create: `Control.API/Controllers/SettingsController.cs`
+- Modify: `Control.API/Program.cs` (регистрация сервиса)
+- Delete: `Control.API/Controllers/AdminController.cs`, `Control.Core/DTOs/Admin/` (3 файла)
+- Test: `Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs`
+- Test: `Control.Tests.Integration/Settings/PlanningDefaultsInitialStateTests.cs`
 
 **Interfaces:**
 - Consumes: `PlanningDefaults`, `ControlDbContext.PlanningDefaults` (Task 2).
@@ -743,17 +743,17 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Написать падающие интеграционные тесты**
 
-`Wintime.Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs`:
+`Control.Tests.Integration/Settings/PlanningDefaultsApiTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Settings;
+namespace Control.Tests.Integration.Settings;
 
 /// <summary>PZP-14: GET/PUT /api/settings/planning-defaults — сохранение, пределы, права.</summary>
 [Collection("Integration")]
@@ -829,16 +829,16 @@ public class PlanningDefaultsApiTests : IClassFixture<IntegrationTestFactory>
 }
 ```
 
-`Wintime.Control.Tests.Integration/Settings/PlanningDefaultsInitialStateTests.cs` (отдельный класс — своя БД, в ней умолчания никто не менял):
+`Control.Tests.Integration/Settings/PlanningDefaultsInitialStateTests.cs` (отдельный класс — своя БД, в ней умолчания никто не менял):
 
 ```csharp
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Settings;
+namespace Control.Tests.Integration.Settings;
 
 /// <summary>PZP-14: миграция создаёт строку умолчаний с нулями.</summary>
 [Collection("Integration")]
@@ -867,17 +867,17 @@ public class PlanningDefaultsInitialStateTests : IClassFixture<IntegrationTestFa
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~PlanningDefaults"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~PlanningDefaults"`
 Expected: FAIL — `/api/settings/planning-defaults` не существует (404 или HTML SPA-fallback вместо JSON).
 
 - [ ] **Step 3: Реализовать сервис и DTO**
 
-`Wintime.Control.Core/Interfaces/IPlanningDefaultsService.cs`:
+`Control.Core/Interfaces/IPlanningDefaultsService.cs`:
 
 ```csharp
-using Wintime.Control.Core.Entities;
+using Control.Core.Entities;
 
-namespace Wintime.Control.Core.Interfaces;
+namespace Control.Core.Interfaces;
 
 /// <summary>Умолчания планирования (PZP-14, ADR-0015). Без кеша: читаются редко.</summary>
 public interface IPlanningDefaultsService
@@ -889,15 +889,15 @@ public interface IPlanningDefaultsService
 }
 ```
 
-`Wintime.Control.Infrastructure/Services/PlanningDefaultsService.cs`:
+`Control.Infrastructure/Services/PlanningDefaultsService.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.Entities;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
 
-namespace Wintime.Control.Infrastructure.Services;
+namespace Control.Infrastructure.Services;
 
 public class PlanningDefaultsService : IPlanningDefaultsService
 {
@@ -919,10 +919,10 @@ public class PlanningDefaultsService : IPlanningDefaultsService
 }
 ```
 
-`Wintime.Control.Core/DTOs/Settings/PlanningDefaultsDto.cs`:
+`Control.Core/DTOs/Settings/PlanningDefaultsDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Settings;
+namespace Control.Core.DTOs.Settings;
 
 public class PlanningDefaultsDto
 {
@@ -933,10 +933,10 @@ public class PlanningDefaultsDto
 }
 ```
 
-`Wintime.Control.Core/DTOs/Settings/UpdatePlanningDefaultsRequestDto.cs`:
+`Control.Core/DTOs/Settings/UpdatePlanningDefaultsRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Settings;
+namespace Control.Core.DTOs.Settings;
 
 public class UpdatePlanningDefaultsRequestDto
 {
@@ -948,17 +948,17 @@ public class UpdatePlanningDefaultsRequestDto
 
 - [ ] **Step 4: Контроллер и регистрация**
 
-`Wintime.Control.API/Controllers/SettingsController.cs`:
+`Control.API/Controllers/SettingsController.cs`:
 
 ```csharp
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Wintime.Control.Core.DTOs.Settings;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Interfaces;
+using Control.Core.DTOs.Settings;
+using Control.Core.Entities;
+using Control.Core.Interfaces;
 
-namespace Wintime.Control.API.Controllers;
+namespace Control.API.Controllers;
 
 /// <summary>Настройки приложения (ADR-0015). Сейчас — только умолчания планирования (PZP-14).</summary>
 [ApiController]
@@ -996,32 +996,32 @@ public class SettingsController : ControllerBase
 }
 ```
 
-В `Wintime.Control.API/Program.cs` после строки `builder.Services.AddScoped<IFactoryClock, FactoryClock>();` добавить:
+В `Control.API/Program.cs` после строки `builder.Services.AddScoped<IFactoryClock, FactoryClock>();` добавить:
 
 ```csharp
 builder.Services.AddScoped<IPlanningDefaultsService, PlanningDefaultsService>();
 ```
 
-(`using` для `Wintime.Control.Core.Interfaces` и `Wintime.Control.Infrastructure.Services` в `Program.cs` уже есть — их использует `FactoryClock`; если сборка скажет иначе, добавь.)
+(`using` для `Control.Core.Interfaces` и `Control.Infrastructure.Services` в `Program.cs` уже есть — их использует `FactoryClock`; если сборка скажет иначе, добавь.)
 
 - [ ] **Step 5: Удалить заглушку настроек (BL-31)**
 
 ```bash
-git rm Wintime.Control.API/Controllers/AdminController.cs Wintime.Control.Core/DTOs/Admin/SystemSettingsDto.cs Wintime.Control.Core/DTOs/Admin/UpdateSystemSettingsRequestDto.cs Wintime.Control.Core/DTOs/Admin/MqttTestRequestDto.cs
+git rm Control.API/Controllers/AdminController.cs Control.Core/DTOs/Admin/SystemSettingsDto.cs Control.Core/DTOs/Admin/UpdateSystemSettingsRequestDto.cs Control.Core/DTOs/Admin/MqttTestRequestDto.cs
 ```
 
-Run: `dotnet build Wintime.Control.sln`
-Expected: Build succeeded. Если что-то ссылается на `Wintime.Control.Core.DTOs.Admin` — это мёртвые ссылки на удалённые DTO, удали их.
+Run: `dotnet build Control.sln`
+Expected: Build succeeded. Если что-то ссылается на `Control.Core.DTOs.Admin` — это мёртвые ссылки на удалённые DTO, удали их.
 
 - [ ] **Step 6: Убедиться, что тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~PlanningDefaults"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~PlanningDefaults"`
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Core/Interfaces/IPlanningDefaultsService.cs Wintime.Control.Infrastructure/Services/PlanningDefaultsService.cs Wintime.Control.Core/DTOs/Settings Wintime.Control.API/Controllers/SettingsController.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Integration/Settings
+git add Control.Core/Interfaces/IPlanningDefaultsService.cs Control.Infrastructure/Services/PlanningDefaultsService.cs Control.Core/DTOs/Settings Control.API/Controllers/SettingsController.cs Control.API/Program.cs Control.Tests.Integration/Settings
 git commit -m "feat(pzp-14): planning defaults API; remove fake admin settings (BL-31)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1032,12 +1032,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: API заданий — умолчания при создании, правка норматива и буфера, план в `TaskDto`
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Tasks/CreateTaskRequestDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Tasks/UpdateTaskRequestDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Tasks/TaskDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Tasks/TaskMappingExtensions.cs`
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs`
-- Test: `Wintime.Control.Tests.Integration/Tasks/TaskPlanningNormsApiTests.cs`
+- Modify: `Control.Core/DTOs/Tasks/CreateTaskRequestDto.cs`
+- Modify: `Control.Core/DTOs/Tasks/UpdateTaskRequestDto.cs`
+- Modify: `Control.Core/DTOs/Tasks/TaskDto.cs`
+- Modify: `Control.Core/DTOs/Tasks/TaskMappingExtensions.cs`
+- Modify: `Control.API/Controllers/TasksController.cs`
+- Test: `Control.Tests.Integration/Tasks/TaskPlanningNormsApiTests.cs`
 
 **Interfaces:**
 - Consumes: `TaskPlanCalculator` (Task 1); `ShiftTask.SetSetupNorm/SetReleaseBuffer` (Task 2); `IPlanningDefaultsService` (Task 3).
@@ -1045,7 +1045,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Написать падающие интеграционные тесты**
 
-`Wintime.Control.Tests.Integration/Tasks/TaskPlanningNormsApiTests.cs`:
+`Control.Tests.Integration/Tasks/TaskPlanningNormsApiTests.cs`:
 
 ```csharp
 using System.Net;
@@ -1053,13 +1053,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 /// <summary>
 /// PZP-14: норматив наладки и буфер выпуска в задании — копирование умолчаний,
@@ -1282,7 +1282,7 @@ public class TaskPlanningNormsApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TaskPlanningNormsApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TaskPlanningNormsApiTests"`
 Expected: FAIL — в ответе нет `plannedSetupMinutes` (`KeyNotFoundException`), PUT игнорирует новые поля.
 
 - [ ] **Step 3: DTO запросов**
@@ -1405,16 +1405,16 @@ Expected: FAIL — в ответе нет `plannedSetupMinutes` (`KeyNotFoundExc
 
 - [ ] **Step 6: Убедиться, что тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TaskPlanningNormsApiTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TaskPlanningNormsApiTests"`
 Expected: PASS.
 
-Run: `dotnet test Wintime.Control.Tests.Unit` и `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Unit` и `dotnet test Control.Tests.Integration`
 Expected: PASS (регрессия: старые тесты заданий не сломались).
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Tasks Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/Tasks/TaskPlanningNormsApiTests.cs
+git add Control.Core/DTOs/Tasks Control.API/Controllers/TasksController.cs Control.Tests.Integration/Tasks/TaskPlanningNormsApiTests.cs
 git commit -m "feat(pzp-14): task API copies planning defaults, edits norms, returns plan
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1425,14 +1425,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: Фронт — `utils/taskPlan.js`, `api/settings.js`, страница «Настройки»
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/taskPlan.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/taskPlan.spec.js`
-- Create: `Wintime-Control-Frontend/src/api/settings.js`
-- Create: `Wintime-Control-Frontend/src/views/settings/SettingsView.vue`
-- Test: `Wintime-Control-Frontend/src/views/settings/__tests__/SettingsView.spec.js`
-- Modify: `Wintime-Control-Frontend/src/router/index.js`
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue`
-- Delete: `Wintime-Control-Frontend/src/api/admin.js`, `Wintime-Control-Frontend/src/views/admin/SettingsView.vue`
+- Create: `Control-Frontend/src/utils/taskPlan.js`
+- Test: `Control-Frontend/src/utils/__tests__/taskPlan.spec.js`
+- Create: `Control-Frontend/src/api/settings.js`
+- Create: `Control-Frontend/src/views/settings/SettingsView.vue`
+- Test: `Control-Frontend/src/views/settings/__tests__/SettingsView.spec.js`
+- Modify: `Control-Frontend/src/router/index.js`
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue`
+- Delete: `Control-Frontend/src/api/admin.js`, `Control-Frontend/src/views/admin/SettingsView.vue`
 
 **Interfaces:**
 - Consumes: `GET/PUT /api/settings/planning-defaults` (Task 3).
@@ -1494,7 +1494,7 @@ describe('formatDuration', () => {
 })
 ```
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/taskPlan.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/taskPlan.spec.js`
 Expected: FAIL — модуль `../taskPlan` не найден.
 
 - [ ] **Step 2: Реализовать утилиту**
@@ -1760,10 +1760,10 @@ Run: `npx vitest run src/views/settings/__tests__/SettingsView.spec.js` — Expe
 Удалить старое:
 
 ```bash
-git rm Wintime-Control-Frontend/src/api/admin.js Wintime-Control-Frontend/src/views/admin/SettingsView.vue
+git rm Control-Frontend/src/api/admin.js Control-Frontend/src/views/admin/SettingsView.vue
 ```
 
-Run: `git grep -n -E "admin/settings|api/admin|AdminSettings" -- Wintime-Control-Frontend/src`
+Run: `git grep -n -E "admin/settings|api/admin|AdminSettings" -- Control-Frontend/src`
 Expected: совпадений нет.
 
 - [ ] **Step 7: Полный прогон фронта и сборка**
@@ -1774,7 +1774,7 @@ Run: `npm run build` — Expected: сборка без ошибок.
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/utils/taskPlan.js Wintime-Control-Frontend/src/utils/__tests__/taskPlan.spec.js Wintime-Control-Frontend/src/api/settings.js Wintime-Control-Frontend/src/views/settings Wintime-Control-Frontend/src/router/index.js Wintime-Control-Frontend/src/layouts/DefaultLayout.vue
+git add Control-Frontend/src/utils/taskPlan.js Control-Frontend/src/utils/__tests__/taskPlan.spec.js Control-Frontend/src/api/settings.js Control-Frontend/src/views/settings Control-Frontend/src/router/index.js Control-Frontend/src/layouts/DefaultLayout.vue
 git commit -m "feat(pzp-14): settings page with planning defaults; drop fake MQTT settings
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1785,11 +1785,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 6: Фронт — форма задания (поля, предзаполнение, предпросмотр, режим «только буфер»), карточка и список
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue`
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskDetailModal.vue`
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TasksView.vue`
-- Test: `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js`
+- Modify: `Control-Frontend/src/views/tasks/TaskFormModal.vue`
+- Modify: `Control-Frontend/src/views/tasks/TaskDetailModal.vue`
+- Modify: `Control-Frontend/src/views/tasks/TasksView.vue`
+- Test: `Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
+- Test: `Control-Frontend/src/views/tasks/__tests__/TaskDetailModal.spec.js`
 
 **Interfaces:**
 - Consumes: `calcTaskPlan`, `formatDuration` (`@/utils/taskPlan`, Task 5); `settingsApi.getPlanningDefaults` (Task 5); поля `TaskDto` из Task 4.
@@ -2153,7 +2153,7 @@ Run: `npm run build` — Expected: без ошибок.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/tasks
+git add Control-Frontend/src/views/tasks
 git commit -m "feat(pzp-14): task form norms with defaults and preview, buffer-only edit, plan in card
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -2312,10 +2312,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 5: Финальная проверка**
 
-Run: `dotnet build Wintime.Control.sln` — Expected: Build succeeded, без новых предупреждений.
-Run: `dotnet test Wintime.Control.Tests.Unit` — Expected: PASS.
-Run: `dotnet test Wintime.Control.Tests.Integration` — Expected: PASS.
-Run: `cd Wintime-Control-Frontend && npx vitest run && npm run build` — Expected: PASS, сборка без ошибок.
+Run: `dotnet build Control.sln` — Expected: Build succeeded, без новых предупреждений.
+Run: `dotnet test Control.Tests.Unit` — Expected: PASS.
+Run: `dotnet test Control.Tests.Integration` — Expected: PASS.
+Run: `cd Control-Frontend && npx vitest run && npm run build` — Expected: PASS, сборка без ошибок.
 
 - [ ] **Step 6: Commit**
 

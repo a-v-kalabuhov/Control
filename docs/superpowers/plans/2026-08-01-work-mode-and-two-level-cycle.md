@@ -26,12 +26,12 @@
 ### Task 1: enum `WorkMode` и поля задания с доменной валидацией
 
 **Files:**
-- Create: `Wintime.Control.Core/Enums/WorkMode.cs`
-- Modify: `Wintime.Control.Core/Entities/ShiftTask.cs`
-- Test: `Wintime.Control.Tests.Unit/Entities/ShiftTaskCycleNormsTests.cs`
+- Create: `Control.Core/Enums/WorkMode.cs`
+- Modify: `Control.Core/Entities/ShiftTask.cs`
+- Test: `Control.Tests.Unit/Entities/ShiftTaskCycleNormsTests.cs`
 
 **Interfaces:**
-- Consumes: `DomainException` из `Wintime.Control.Core.Exceptions` (маппится в HTTP 400 через ADR-0003).
+- Consumes: `DomainException` из `Control.Core.Exceptions` (маппится в HTTP 400 через ADR-0003).
 - Produces:
   - `enum WorkMode { Auto = 0, SemiAuto = 1 }`
   - `ShiftTask.WorkMode` (тип `WorkMode`, default `Auto`), `ShiftTask.PlannedFullCycleSeconds` (`int?`), `ShiftTask.PlannedInjectionCycleSeconds` (`int?`)
@@ -39,16 +39,16 @@
 
 - [ ] **Step 1: Написать падающие тесты**
 
-Создать `Wintime.Control.Tests.Unit/Entities/ShiftTaskCycleNormsTests.cs`:
+Создать `Control.Tests.Unit/Entities/ShiftTaskCycleNormsTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Exceptions;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Core.Exceptions;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Entities;
+namespace Control.Tests.Unit.Entities;
 
 public class ShiftTaskCycleNormsTests
 {
@@ -153,20 +153,20 @@ public class ShiftTaskCycleNormsTests
 
 - [ ] **Step 2: Запустить тесты и убедиться, что они падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskCycleNormsTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskCycleNormsTests`
 Expected: FAIL — компиляция не проходит, `WorkMode` и `SetCycleNorms` не существуют.
 
 - [ ] **Step 3: Создать enum**
 
-Создать `Wintime.Control.Core/Enums/WorkMode.cs`:
+Создать `Control.Core/Enums/WorkMode.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Enums;
+namespace Control.Core.Enums;
 
 /// <summary>
 /// Рабочий режим ТПА при выпуске партии — как технолог назначил работать.
 /// <para>
-/// НЕ путать с <see cref="Wintime.Control.Core.Constants.ImmMode"/>: тот описывает
+/// НЕ путать с <see cref="Control.Core.Constants.ImmMode"/>: тот описывает
 /// текущее состояние ТПА, приходящее из телеметрии (auto/manual/idle/alarm).
 /// Здесь — намерение, заданное в задании и не зависящее от телеметрии.
 /// </para>
@@ -185,7 +185,7 @@ public enum WorkMode
 
 - [ ] **Step 4: Добавить поля и доменный метод в `ShiftTask`**
 
-В `Wintime.Control.Core/Entities/ShiftTask.cs` после `public int DefectQuantity { get; set; }` добавить поля:
+В `Control.Core/Entities/ShiftTask.cs` после `public int DefectQuantity { get; set; }` добавить поля:
 
 ```csharp
     // Рабочий режим и эталонные длительности цикла (спека 2026-08-01).
@@ -244,18 +244,18 @@ public enum WorkMode
 
 - [ ] **Step 5: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskCycleNormsTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~ShiftTaskCycleNormsTests`
 Expected: PASS, 10 тестов.
 
 - [ ] **Step 6: Прогнать весь unit-проект**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Unit`
 Expected: PASS, регрессий нет.
 
 - [ ] **Step 7: Коммит**
 
 ```bash
-git add Wintime.Control.Core/Enums/WorkMode.cs Wintime.Control.Core/Entities/ShiftTask.cs Wintime.Control.Tests.Unit/Entities/ShiftTaskCycleNormsTests.cs
+git add Control.Core/Enums/WorkMode.cs Control.Core/Entities/ShiftTask.cs Control.Tests.Unit/Entities/ShiftTaskCycleNormsTests.cs
 git commit -m "feat(tasks): рабочий режим и эталонные длительности цикла в задании"
 ```
 
@@ -264,9 +264,9 @@ git commit -m "feat(tasks): рабочий режим и эталонные дл
 ### Task 2: Поля `ImmCycle` и миграция БД
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/ImmCycle.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs:75-118`
-- Create: миграция в `Wintime.Control.Infrastructure/Migrations/` (имя генерируется)
+- Modify: `Control.Core/Entities/ImmCycle.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs:75-118`
+- Create: миграция в `Control.Infrastructure/Migrations/` (имя генерируется)
 
 **Interfaces:**
 - Consumes: `ShiftTask.WorkMode` / `PlannedFullCycleSeconds` / `PlannedInjectionCycleSeconds` (Task 1).
@@ -274,7 +274,7 @@ git commit -m "feat(tasks): рабочий режим и эталонные дл
 
 - [ ] **Step 1: Добавить поля в `ImmCycle`**
 
-В `Wintime.Control.Core/Entities/ImmCycle.cs` после свойства `Cavities` добавить:
+В `Control.Core/Entities/ImmCycle.cs` после свойства `Cavities` добавить:
 
 ```csharp
     /// <summary>
@@ -295,7 +295,7 @@ git commit -m "feat(tasks): рабочий режим и эталонные дл
 
 - [ ] **Step 2: Убедиться, что EF видит новые свойства без явной конфигурации**
 
-Открыть `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`, блок `builder.Entity<ImmCycle>(...)` (строки 109-118) и блок `ShiftTask` (строки 75-105). Дополнительная конфигурация **не требуется**: все пять полей — примитивные типы, EF выведет колонки по соглашению (`int?` → nullable integer, `WorkMode` → integer NOT NULL).
+Открыть `Control.Infrastructure/Data/ControlDbContext.cs`, блок `builder.Entity<ImmCycle>(...)` (строки 109-118) и блок `ShiftTask` (строки 75-105). Дополнительная конфигурация **не требуется**: все пять полей — примитивные типы, EF выведет колонки по соглашению (`int?` → nullable integer, `WorkMode` → integer NOT NULL).
 
 Никаких правок в этом файле делать не нужно — шаг проверочный.
 
@@ -303,9 +303,9 @@ git commit -m "feat(tasks): рабочий режим и эталонные дл
 
 Run:
 ```powershell
-dotnet ef migrations add AddWorkModeAndCycleDurations --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add AddWorkModeAndCycleDurations --project Control.Infrastructure --startup-project Control.API
 ```
-Expected: создан файл `Wintime.Control.Infrastructure/Migrations/<timestamp>_AddWorkModeAndCycleDurations.cs`.
+Expected: создан файл `Control.Infrastructure/Migrations/<timestamp>_AddWorkModeAndCycleDurations.cs`.
 
 - [ ] **Step 4: Проверить содержимое миграции**
 
@@ -333,19 +333,19 @@ migrationBuilder.AddColumn<int>(
 
 Run:
 ```powershell
-dotnet ef database update --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef database update --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: `Done.` без ошибок.
 
 - [ ] **Step 6: Прогнать интеграционные тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Integration`
 Expected: PASS. Схема поменялась, но новые поля пока никем не заполняются — существующие тесты должны остаться зелёными.
 
 - [ ] **Step 7: Коммит**
 
 ```bash
-git add Wintime.Control.Core/Entities/ImmCycle.cs Wintime.Control.Infrastructure/Migrations/
+git add Control.Core/Entities/ImmCycle.cs Control.Infrastructure/Migrations/
 git commit -m "feat(cycles): поля длительности цикла литья и паузы в ImmCycle + миграция"
 ```
 
@@ -354,15 +354,15 @@ git commit -m "feat(cycles): поля длительности цикла лит
 ### Task 3: API — DTO, создание и редактирование задания
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Tasks/CreateTaskRequestDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Tasks/UpdateTaskRequestDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Tasks/TaskDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Tasks/TaskMappingExtensions.cs:11-39`
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs:200-234` (CreateTask), `:241-266` (UpdateTask)
-- Modify: `Wintime.Control.Tests.Integration/Tasks/TasksControllerTests.cs:287-293`
-- Modify: `Wintime.Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs:41-57`
-- Modify: `Wintime.Control.Tests.Integration/Orders/TaskOrderBindingApiTests.cs:125-162`
-- Test: `Wintime.Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs`
+- Modify: `Control.Core/DTOs/Tasks/CreateTaskRequestDto.cs`
+- Modify: `Control.Core/DTOs/Tasks/UpdateTaskRequestDto.cs`
+- Modify: `Control.Core/DTOs/Tasks/TaskDto.cs`
+- Modify: `Control.Core/DTOs/Tasks/TaskMappingExtensions.cs:11-39`
+- Modify: `Control.API/Controllers/TasksController.cs:200-234` (CreateTask), `:241-266` (UpdateTask)
+- Modify: `Control.Tests.Integration/Tasks/TasksControllerTests.cs:287-293`
+- Modify: `Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs:41-57`
+- Modify: `Control.Tests.Integration/Orders/TaskOrderBindingApiTests.cs:125-162`
+- Test: `Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs`
 
 **Interfaces:**
 - Consumes: `ShiftTask.SetCycleNorms(WorkMode, int?, int?, bool)` (Task 1), `WorkMode` (Task 1).
@@ -370,17 +370,17 @@ git commit -m "feat(cycles): поля длительности цикла лит
 
 - [ ] **Step 1: Написать падающие интеграционные тесты**
 
-Создать `Wintime.Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs`:
+Создать `Control.Tests.Integration/Tasks/TaskCycleNormsApiTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 [Collection("Integration")]
 public class TaskCycleNormsApiTests : IClassFixture<IntegrationTestFactory>
@@ -507,17 +507,17 @@ public class TaskCycleNormsApiTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Запустить тесты и убедиться, что они падают**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~TaskCycleNormsApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~TaskCycleNormsApiTests`
 Expected: FAIL — в ответе нет свойств `workMode` / `plannedFullCycleSeconds`, создание без эталона возвращает 201 вместо 400.
 
 - [ ] **Step 3: Расширить DTO запросов**
 
-`Wintime.Control.Core/DTOs/Tasks/CreateTaskRequestDto.cs` — заменить целиком:
+`Control.Core/DTOs/Tasks/CreateTaskRequestDto.cs` — заменить целиком:
 
 ```csharp
-using Wintime.Control.Core.Enums;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.DTOs.Tasks;
+namespace Control.Core.DTOs.Tasks;
 
 public class CreateTaskRequestDto
 {
@@ -540,12 +540,12 @@ public class CreateTaskRequestDto
 }
 ```
 
-`Wintime.Control.Core/DTOs/Tasks/UpdateTaskRequestDto.cs` — заменить целиком:
+`Control.Core/DTOs/Tasks/UpdateTaskRequestDto.cs` — заменить целиком:
 
 ```csharp
-using Wintime.Control.Core.Enums;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Core.DTOs.Tasks;
+namespace Control.Core.DTOs.Tasks;
 
 public class UpdateTaskRequestDto
 {
@@ -567,7 +567,7 @@ public class UpdateTaskRequestDto
 
 - [ ] **Step 4: Расширить `TaskDto` и маппинг**
 
-В `Wintime.Control.Core/DTOs/Tasks/TaskDto.cs` перед `public DateTime CreatedAt { get; set; }` добавить:
+В `Control.Core/DTOs/Tasks/TaskDto.cs` перед `public DateTime CreatedAt { get; set; }` добавить:
 
 ```csharp
     // Рабочий режим и эталоны цикла (спека 2026-08-01)
@@ -576,7 +576,7 @@ public class UpdateTaskRequestDto
     public int? PlannedInjectionCycleSeconds { get; set; }
 ```
 
-В `Wintime.Control.Core/DTOs/Tasks/TaskMappingExtensions.cs` в инициализатор перед `CreatedAt = t.CreatedAt,` добавить:
+В `Control.Core/DTOs/Tasks/TaskMappingExtensions.cs` в инициализатор перед `CreatedAt = t.CreatedAt,` добавить:
 
 ```csharp
         WorkMode = t.WorkMode,
@@ -586,7 +586,7 @@ public class UpdateTaskRequestDto
 
 - [ ] **Step 5: Заполнять поля при создании задания**
 
-В `Wintime.Control.API/Controllers/TasksController.cs`, метод `CreateTask`, сразу после блока инициализации `var task = new Core.Entities.ShiftTask { ... };` (перед `if (request.OrderId.HasValue)`) добавить:
+В `Control.API/Controllers/TasksController.cs`, метод `CreateTask`, сразу после блока инициализации `var task = new Core.Entities.ShiftTask { ... };` (перед `if (request.OrderId.HasValue)`) добавить:
 
 ```csharp
         task.SetCycleNorms(
@@ -600,7 +600,7 @@ public class UpdateTaskRequestDto
 
 - [ ] **Step 6: Обрабатывать поля при редактировании**
 
-В `Wintime.Control.API/Controllers/TasksController.cs`, метод `UpdateTask`, перед `if (request.Status.HasValue)` добавить:
+В `Control.API/Controllers/TasksController.cs`, метод `UpdateTask`, перед `if (request.Status.HasValue)` добавить:
 
 ```csharp
         bool cycleFieldsTouched = request.WorkMode.HasValue
@@ -623,7 +623,7 @@ public class UpdateTaskRequestDto
 
 Эталон полного цикла стал обязательным, поэтому все существующие вызовы `POST /api/tasks` без него начнут получать 400. Правки:
 
-`Wintime.Control.Tests.Integration/Tasks/TasksControllerTests.cs:287-293` — заменить хелпер:
+`Control.Tests.Integration/Tasks/TasksControllerTests.cs:287-293` — заменить хелпер:
 
 ```csharp
     private object MakeCreateRequest(Guid? immId = null) => new
@@ -636,7 +636,7 @@ public class UpdateTaskRequestDto
     };
 ```
 
-`Wintime.Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs` — в обоих телах запроса добавить поле:
+`Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs` — в обоих телах запроса добавить поле:
 
 ```csharp
             immId = _factory.TestImmId, moldId, planQuantity = 10, note = "x",
@@ -650,7 +650,7 @@ public class UpdateTaskRequestDto
             plannedFullCycleSeconds = 30
 ```
 
-`Wintime.Control.Tests.Integration/Orders/TaskOrderBindingApiTests.cs:125-162` — во всех трёх литералах `new CreateTaskRequestDto { ... }` добавить `PlannedFullCycleSeconds = 30`, например:
+`Control.Tests.Integration/Orders/TaskOrderBindingApiTests.cs:125-162` — во всех трёх литералах `new CreateTaskRequestDto { ... }` добавить `PlannedFullCycleSeconds = 30`, например:
 
 ```csharp
         var response = await client.PostAsJsonAsync("/api/tasks", new CreateTaskRequestDto
@@ -662,23 +662,23 @@ public class UpdateTaskRequestDto
 
 - [ ] **Step 8: Найти оставшиеся места создания заданий через API**
 
-Run: `git grep -n "api/tasks\"" -- Wintime.Control.Tests.Integration`
+Run: `git grep -n "api/tasks\"" -- Control.Tests.Integration`
 Ожидается: все найденные `PostAsJsonAsync` содержат `plannedFullCycleSeconds` либо `PlannedFullCycleSeconds`. Если попался пропущенный — добавить туда `= 30` по образцу выше.
 
 - [ ] **Step 9: Запустить новые тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~TaskCycleNormsApiTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~TaskCycleNormsApiTests`
 Expected: PASS, 6 тестов.
 
 - [ ] **Step 10: Прогнать весь интеграционный проект**
 
-Run: `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Integration`
 Expected: PASS полностью.
 
 - [ ] **Step 11: Коммит**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Tasks/ Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/
+git add Control.Core/DTOs/Tasks/ Control.API/Controllers/TasksController.cs Control.Tests.Integration/
 git commit -m "feat(api): рабочий режим и эталоны цикла в создании и редактировании задания"
 ```
 
@@ -687,12 +687,12 @@ git commit -m "feat(api): рабочий режим и эталоны цикла
 ### Task 4: Приём длительностей от коннектора
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:144-152`
-- Modify: `Wintime.Control.Infrastructure/Cache/TemplateCache.cs:46-60`
-- Modify: `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs:88-105`
-- Test: `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` (дополнить)
-- Test: `Wintime.Control.Tests.Unit/Cache/TemplateCacheTests.cs` (дополнить)
-- Test: `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` (дополнить)
+- Modify: `Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs:144-152`
+- Modify: `Control.Infrastructure/Cache/TemplateCache.cs:46-60`
+- Modify: `Control.Infrastructure/Handlers/CycleProcessingHandler.cs:88-105`
+- Test: `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` (дополнить)
+- Test: `Control.Tests.Unit/Cache/TemplateCacheTests.cs` (дополнить)
+- Test: `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` (дополнить)
 
 **Interfaces:**
 - Consumes: `ImmCycle.InjectionDurationMs`, `ImmCycle.PauseDurationMs` (Task 2); `SensorTemplate(Name, ParameterName, ParameterType, Threshold, AllowedValues, Required)`.
@@ -700,7 +700,7 @@ git commit -m "feat(api): рабочий режим и эталоны цикла
 
 - [ ] **Step 1: Написать падающий тест валидации типов**
 
-В `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` добавить строки к существующим `[Theory]`. Найти атрибут `[InlineData("cycleCounter", "100")]` и добавить рядом:
+В `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` добавить строки к существующим `[Theory]`. Найти атрибут `[InlineData("cycleCounter", "100")]` и добавить рядом:
 
 ```csharp
     [InlineData("injectionDuration", "12500")]
@@ -716,7 +716,7 @@ git commit -m "feat(api): рабочий режим и эталоны цикла
 
 - [ ] **Step 2: Написать падающий тест принудительного `Threshold = 0`**
 
-В `Wintime.Control.Tests.Unit/Cache/TemplateCacheTests.cs` добавить тест:
+В `Control.Tests.Unit/Cache/TemplateCacheTests.cs` добавить тест:
 
 Рядом с `Upsert_SensorWithType_ParsesParameterType` (строки 245-265) добавить два теста, используя тот же хелпер `MakeTemplate` и тот же безаргументный конструктор `new TemplateCache()`:
 
@@ -791,7 +791,7 @@ git commit -m "feat(api): рабочий режим и эталоны цикла
 
 - [ ] **Step 3: Написать падающий тест записи длительностей в цикл**
 
-В `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` рядом с существующим приватным хелпером `MakeCycleContext` (строки 46-54) добавить второй, с сенсорами длительностей:
+В `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` рядом с существующим приватным хелпером `MakeCycleContext` (строки 46-54) добавить второй, с сенсорами длительностей:
 
 ```csharp
     /// <summary>
@@ -866,12 +866,12 @@ git commit -m "feat(api): рабочий режим и эталоны цикла
 
 - [ ] **Step 4: Запустить тесты и убедиться, что они падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests|FullyQualifiedName~TemplateCacheTests|FullyQualifiedName~CycleProcessingHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests|FullyQualifiedName~TemplateCacheTests|FullyQualifiedName~CycleProcessingHandlerTests"`
 Expected: FAIL — новые типы не проходят валидацию, `Threshold` остаётся 50, полей длительности у цикла нет.
 
 - [ ] **Step 5: Разрешить новые типы в валидации**
 
-В `Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs`, метод `TryValidateSensorValue`, в `switch` после строки `"cycleCounter" => int.TryParse(...)` добавить:
+В `Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs`, метод `TryValidateSensorValue`, в `switch` после строки `"cycleCounter" => int.TryParse(...)` добавить:
 
 ```csharp
             "injectionDuration" => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _),
@@ -886,7 +886,7 @@ Expected: FAIL — новые типы не проходят валидацию,
 
 - [ ] **Step 6: Принудительно обнулить `Threshold` для новых типов**
 
-В `Wintime.Control.Infrastructure/Cache/TemplateCache.cs`, метод `Parse`, заменить строку разбора порога:
+В `Control.Infrastructure/Cache/TemplateCache.cs`, метод `Parse`, заменить строку разбора порога:
 
 ```csharp
                     var threshold = s.TryGetProperty("threshold", out var th) && th.TryGetDecimal(out var thVal) ? thVal : 0m;
@@ -907,7 +907,7 @@ Expected: FAIL — новые типы не проходят валидацию,
 
 - [ ] **Step 7: Читать длительности при сборке цикла**
 
-В `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs`, метод `ProcessAsync`, внутри блока `if (cycleEnded)` перед созданием `var cycle = new ImmCycle {...}` добавить:
+В `Control.Infrastructure/Handlers/CycleProcessingHandler.cs`, метод `ProcessAsync`, внутри блока `if (cycleEnded)` перед созданием `var cycle = new ImmCycle {...}` добавить:
 
 ```csharp
             // Длительности приходят защёлкнутыми: коннектор обновляет их на событиях
@@ -945,22 +945,22 @@ Expected: FAIL — новые типы не проходят валидацию,
     }
 ```
 
-Типы взяты из `MqttProcessingContext`: `Template` имеет тип `CachedTemplate?`, `Data` — `MqttTelemetryMessage?`. Оба уже используются в методе, дополнительных `using` не требуется — `System.Globalization` и `Wintime.Control.Core.DTOs.Mqtt` в файле есть.
+Типы взяты из `MqttProcessingContext`: `Template` имеет тип `CachedTemplate?`, `Data` — `MqttTelemetryMessage?`. Оба уже используются в методе, дополнительных `using` не требуется — `System.Globalization` и `Control.Core.DTOs.Mqtt` в файле есть.
 
 - [ ] **Step 8: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests|FullyQualifiedName~TemplateCacheTests|FullyQualifiedName~CycleProcessingHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests|FullyQualifiedName~TemplateCacheTests|FullyQualifiedName~CycleProcessingHandlerTests"`
 Expected: PASS.
 
 - [ ] **Step 9: Прогнать весь unit-проект**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Unit`
 Expected: PASS.
 
 - [ ] **Step 10: Коммит**
 
 ```bash
-git add Wintime.Control.Infrastructure/ Wintime.Control.Tests.Unit/
+git add Control.Infrastructure/ Control.Tests.Unit/
 git commit -m "feat(telemetry): приём длительности цикла литья и паузы от коннектора"
 ```
 
@@ -969,9 +969,9 @@ git commit -m "feat(telemetry): приём длительности цикла �
 ### Task 5: Учёт выпуска в полуавтомате
 
 **Files:**
-- Modify: `Wintime.Control.Core/Policies/CycleProcessingPolicy.cs:23-30`
-- Modify: `Wintime.Control.Infrastructure/Handlers/TaskOutputHandler.cs:40`
-- Test: `Wintime.Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs`
+- Modify: `Control.Core/Policies/CycleProcessingPolicy.cs:23-30`
+- Modify: `Control.Infrastructure/Handlers/TaskOutputHandler.cs:40`
+- Test: `Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs`
 
 **Interfaces:**
 - Consumes: `WorkMode` (Task 1), `ShiftTask.WorkMode` (Task 1).
@@ -979,14 +979,14 @@ git commit -m "feat(telemetry): приём длительности цикла �
 
 - [ ] **Step 1: Дописать падающие тесты**
 
-В `Wintime.Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs` существующий `Matrix_MatchesSpecDocument` вызывает `ShouldCountOutput` с тремя аргументами. Обновить его вызов, добавив режим «автомат» (матрица описывает именно автоматический режим):
+В `Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs` существующий `Matrix_MatchesSpecDocument` вызывает `ShouldCountOutput` с тремя аргументами. Обновить его вызов, добавив режим «автомат» (матрица описывает именно автоматический режим):
 
 ```csharp
         CycleProcessingPolicy.ShouldCountOutput(signal, task, hasOpenDowntime, WorkMode.Auto)
             .Should().Be(expectedOutput);
 ```
 
-и добавить `using Wintime.Control.Core.Enums;` если его нет.
+и добавить `using Control.Core.Enums;` если его нет.
 
 Затем добавить новый тест полуавтомата:
 
@@ -1013,12 +1013,12 @@ git commit -m "feat(telemetry): приём длительности цикла �
 
 - [ ] **Step 2: Запустить тесты и убедиться, что они падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~CycleProcessingPolicyTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~CycleProcessingPolicyTests`
 Expected: FAIL — компиляция не проходит, у `ShouldCountOutput` три параметра.
 
 - [ ] **Step 3: Изменить политику**
 
-В `Wintime.Control.Core/Policies/CycleProcessingPolicy.cs` заменить метод `ShouldCountOutput`:
+В `Control.Core/Policies/CycleProcessingPolicy.cs` заменить метод `ShouldCountOutput`:
 
 ```csharp
     /// <summary>
@@ -1039,11 +1039,11 @@ Expected: FAIL — компиляция не проходит, у `ShouldCountOu
     }
 ```
 
-Убедиться, что `using Wintime.Control.Core.Enums;` в файле есть (он уже используется для `ActiveTaskStatus`).
+Убедиться, что `using Control.Core.Enums;` в файле есть (он уже используется для `ActiveTaskStatus`).
 
 - [ ] **Step 4: Передать режим из хендлера**
 
-В `Wintime.Control.Infrastructure/Handlers/TaskOutputHandler.cs` заменить строку 40:
+В `Control.Infrastructure/Handlers/TaskOutputHandler.cs` заменить строку 40:
 
 ```csharp
         if (!CycleProcessingPolicy.ShouldCountOutput(completed.Mode, taskStatus, hasOpenDowntime, task.WorkMode))
@@ -1059,19 +1059,19 @@ Expected: FAIL — компиляция не проходит, у `ShouldCountOu
 
 - [ ] **Step 5: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~CycleProcessingPolicyTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~CycleProcessingPolicyTests`
 Expected: PASS.
 
 - [ ] **Step 6: Прогнать оба тестовых проекта**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
-Run: `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Integration`
 Expected: PASS оба.
 
 - [ ] **Step 7: Коммит**
 
 ```bash
-git add Wintime.Control.Core/Policies/CycleProcessingPolicy.cs Wintime.Control.Infrastructure/Handlers/TaskOutputHandler.cs Wintime.Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs
+git add Control.Core/Policies/CycleProcessingPolicy.cs Control.Infrastructure/Handlers/TaskOutputHandler.cs Control.Tests.Unit/Policies/CycleProcessingPolicyTests.cs
 git commit -m "feat(cycles): засчитывать выпуск в полуавтомате независимо от режима телеметрии"
 ```
 
@@ -1080,8 +1080,8 @@ git commit -m "feat(cycles): засчитывать выпуск в полуав
 ### Task 6: Единый высокий порог простоя
 
 **Files:**
-- Modify: `Wintime.Control.Shared/Settings/DowntimeSettings.cs:8`
-- Modify: `Wintime.Control.API/appsettings.json:42-45`
+- Modify: `Control.Shared/Settings/DowntimeSettings.cs:8`
+- Modify: `Control.API/appsettings.json:42-45`
 
 **Interfaces:**
 - Consumes: ничего из предыдущих задач.
@@ -1089,7 +1089,7 @@ git commit -m "feat(cycles): засчитывать выпуск в полуав
 
 - [ ] **Step 1: Поднять значение по умолчанию и объяснить его**
 
-В `Wintime.Control.Shared/Settings/DowntimeSettings.cs` заменить свойство:
+В `Control.Shared/Settings/DowntimeSettings.cs` заменить свойство:
 
 ```csharp
     /// <summary>
@@ -1107,7 +1107,7 @@ git commit -m "feat(cycles): засчитывать выпуск в полуав
 
 - [ ] **Step 2: Обновить конфигурацию API**
 
-В `Wintime.Control.API/appsettings.json` в секции `"Downtime"` заменить значение:
+В `Control.API/appsettings.json` в секции `"Downtime"` заменить значение:
 
 ```json
   "Downtime": {
@@ -1118,19 +1118,19 @@ git commit -m "feat(cycles): засчитывать выпуск в полуав
 
 - [ ] **Step 3: Проверить, что тесты простоев не зависят от значения по умолчанию**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~Downtime"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~Downtime"`
 Expected: PASS. Тесты задают порог явно (`IdleThresholdSeconds = threshold` в `DowntimeDetectionWorkerTests`, параметр `thresholdSeconds` в `DowntimeDecisionTests`), поэтому смена значения по умолчанию их не затрагивает. Если какой-то тест всё же покраснел — он полагался на дефолт неявно; исправить его, задав порог явно, а не подгонять новое значение.
 
 - [ ] **Step 4: Прогнать оба тестовых проекта**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
-Run: `dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet test Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Integration`
 Expected: PASS оба.
 
 - [ ] **Step 5: Коммит**
 
 ```bash
-git add Wintime.Control.Shared/Settings/DowntimeSettings.cs Wintime.Control.API/appsettings.json
+git add Control.Shared/Settings/DowntimeSettings.cs Control.API/appsettings.json
 git commit -m "feat(downtime): единый порог простоя 15 минут вместо 2"
 ```
 
@@ -1139,9 +1139,9 @@ git commit -m "feat(downtime): единый порог простоя 15 мин�
 ### Task 7: Форма задания и карточка на фронтенде
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue`
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskDetailModal.vue`
-- Test: `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
+- Modify: `Control-Frontend/src/views/tasks/TaskFormModal.vue`
+- Modify: `Control-Frontend/src/views/tasks/TaskDetailModal.vue`
+- Test: `Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
 
 **Interfaces:**
 - Consumes: поля `workMode` / `plannedFullCycleSeconds` / `plannedInjectionCycleSeconds` в теле `tasksApi.create` и `tasksApi.update`, и те же поля в объекте задания из API (Task 3).
@@ -1149,7 +1149,7 @@ git commit -m "feat(downtime): единый порог простоя 15 мин�
 
 - [ ] **Step 1: Написать падающие тесты**
 
-В `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js` добавить новый блок в конец файла:
+В `Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js` добавить новый блок в конец файла:
 
 ```javascript
 describe('TaskFormModal — рабочий режим и эталоны цикла', () => {
@@ -1235,12 +1235,12 @@ describe('TaskFormModal — рабочий режим и эталоны цикл
 
 - [ ] **Step 2: Запустить тесты и убедиться, что они падают**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/views/tasks/__tests__/TaskFormModal.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/views/tasks/__tests__/TaskFormModal.spec.js`
 Expected: FAIL — `form.workMode` равен `undefined`, форма отправляется без эталона.
 
 - [ ] **Step 3: Добавить поля в состояние формы**
 
-В `Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue` в объекте `form` (реактивный `reactive({...})`) добавить три поля:
+В `Control-Frontend/src/views/tasks/TaskFormModal.vue` в объекте `form` (реактивный `reactive({...})`) добавить три поля:
 
 ```javascript
 const form = reactive({
@@ -1346,7 +1346,7 @@ const resetForm = () => {
 
 - [ ] **Step 6: Показать поля в карточке задания**
 
-В `Wintime-Control-Frontend/src/views/tasks/TaskDetailModal.vue` в блоке `<el-descriptions>` после элемента `<el-descriptions-item label="Наладчик">…</el-descriptions-item>` (строки 23-25) вставить три элемента:
+В `Control-Frontend/src/views/tasks/TaskDetailModal.vue` в блоке `<el-descriptions>` после элемента `<el-descriptions-item label="Наладчик">…</el-descriptions-item>` (строки 23-25) вставить три элемента:
 
 ```vue
         <el-descriptions-item label="Рабочий режим">
@@ -1362,21 +1362,21 @@ const resetForm = () => {
 
 - [ ] **Step 7: Запустить тесты**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/views/tasks/__tests__/TaskFormModal.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/views/tasks/__tests__/TaskFormModal.spec.js`
 Expected: PASS.
 
 - [ ] **Step 8: Прогнать весь Vitest и сборку**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run`
+Run: `cd Control-Frontend && npx vitest run`
 Expected: PASS полностью.
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: сборка проходит без ошибок.
 
 - [ ] **Step 9: Коммит**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/tasks/
+git add Control-Frontend/src/views/tasks/
 git commit -m "feat(ui): рабочий режим и эталоны цикла в форме и карточке задания"
 ```
 
@@ -1480,10 +1480,10 @@ git commit -m "feat(ui): рабочий режим и эталоны цикла 
 
 - [ ] **Step 3: Проверить, что документация не разошлась с кодом**
 
-Run: `git grep -n "IdleThresholdSeconds" -- Wintime.Control.Shared Wintime.Control.API/appsettings.json`
+Run: `git grep -n "IdleThresholdSeconds" -- Control.Shared Control.API/appsettings.json`
 Expected: значение 900 в обоих местах, как и написано в ADR.
 
-Run: `git grep -n "ShouldCountOutput" -- Wintime.Control.Core Wintime.Control.Infrastructure`
+Run: `git grep -n "ShouldCountOutput" -- Control.Core Control.Infrastructure`
 Expected: сигнатура с четырьмя параметрами во всех местах.
 
 - [ ] **Step 4: Коммит**
@@ -1499,16 +1499,16 @@ git commit -m "docs: ADR-0010 о едином пороге простоя + ин
 
 - [ ] **Step 1: Полный прогон тестов**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
-Run: `dotnet test Wintime.Control.Tests.Integration`
-Run: `cd Wintime-Control-Frontend && npx vitest run`
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `dotnet test Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Integration`
+Run: `cd Control-Frontend && npx vitest run`
+Run: `cd Control-Frontend && npm run build`
 
 Expected: всё зелёное. Записать фактические числа тестов — они пойдут в описание PR.
 
 - [ ] **Step 2: Ручной smoke в браузере**
 
-1. Поднять API (`dotnet run --project Wintime.Control.API`) и фронт (`npm run dev`).
+1. Поднять API (`dotnet run --project Control.API`) и фронт (`npm run dev`).
 2. Создать задание: убедиться, что без «Полный цикл (сек.)» форма не отправляется, а с ним задание создаётся.
 3. Выбрать «Полуавтомат», сохранить, открыть карточку — режим и эталоны отображаются.
 4. Отредактировать задание, поменять режим на «Автомат» — значение сохраняется.

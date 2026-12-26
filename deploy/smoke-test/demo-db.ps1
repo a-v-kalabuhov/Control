@@ -20,8 +20,8 @@ $SeedFile   = Join-Path $PSScriptRoot "..\demo\seed\seed_demo.sql"
 $Compose    = Join-Path $PackageDir "docker-compose.test-demo.yml"
 $Volume     = "wtctrl-smoke-demo_postgres_demo_data"
 $Pg         = "wtctrl-smoke-postgres"
-$Db         = "WintimeControlDb"
-$Snapshot   = "WintimeControlDb_seed"
+$Db         = "ControlDb"
+$Snapshot   = "ControlDb_seed"
 
 # Коннектор берёт список ТПА из Control. В сиде ТПА без типа коннектора: публичному демо он не нужен.
 # Поэтому свободный ТПА-06 получает здесь копию своего шаблона с типом usr-modbus и псевдоним machine-01.
@@ -68,8 +68,8 @@ if (-not (Select-String -Quiet -Path (Join-Path $PackageDir ".env") -Pattern '^I
 }
 if ($Fresh) {
     foreach ($name in 'api', 'migrations', 'demo-tools', 'connector') {
-        if (-not (docker images -q "wintime/${name}:smoke-test")) {
-            throw "Нет образа wintime/${name}:smoke-test — сначала .\build-and-save.ps1"
+        if (-not (docker images -q "control/${name}:smoke-test")) {
+            throw "Нет образа control/${name}:smoke-test — сначала .\build-and-save.ps1"
         }
     }
 } elseif ((docker volume ls -q) -notcontains $Volume) {

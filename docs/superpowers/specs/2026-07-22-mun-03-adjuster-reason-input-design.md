@@ -33,7 +33,7 @@
 ## Решение
 
 Изменение точечное, целиком в одном файле:
-`Wintime-Control-Frontend/src/views/mobile/MobileDowntimeView.vue`.
+`Control-Frontend/src/views/mobile/MobileDowntimeView.vue`.
 
 1. **Действие на карточке события** (под блоком причины; и для активных, и для
    завершённых простоев — как в десктопном журнале, где причину активного тоже можно

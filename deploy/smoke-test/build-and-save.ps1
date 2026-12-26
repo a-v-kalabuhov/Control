@@ -47,27 +47,27 @@ if ($ConnectorRef -eq "HEAD" -and (git -C $ConnRoot status --porcelain)) {
 }
 
 Write-Host "==> 1/8 Сборка фронта API..."
-Push-Location (Join-Path $ControlRoot "Wintime-Control-Frontend")
+Push-Location (Join-Path $ControlRoot "Control-Frontend")
 npm ci
 npm run build
 Pop-Location
 
 Write-Host "==> 2/8 Publish + образ API..."
 Push-Location $ControlRoot
-dotnet publish Wintime.Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
-docker build -f Wintime.Control.API\Dockerfile.prod -t wintime/api:smoke-test .
+dotnet publish Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
+docker build -f Control.API\Dockerfile.prod -t control/api:smoke-test .
 Pop-Location
 
 Write-Host "==> 3/8 Publish + образ migrations..."
 Push-Location $ControlRoot
-dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
-docker build -f Wintime.Control.Migrations\Dockerfile.prod -t wintime/migrations:smoke-test .
+dotnet publish Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
+docker build -f Control.Migrations\Dockerfile.prod -t control/migrations:smoke-test .
 Pop-Location
 
 Write-Host "==> 4/8 Publish + образ demo-tools (только для demo-db.ps1, в dist не сохраняется)..."
 Push-Location $ControlRoot
-dotnet publish Wintime.Control.DemoTools -c Release -o .\publish\demo-tools /p:UseAppHost=false
-docker build -f Wintime.Control.DemoTools\Dockerfile.prod -t wintime/demo-tools:smoke-test .
+dotnet publish Control.DemoTools -c Release -o .\publish\demo-tools /p:UseAppHost=false
+docker build -f Control.DemoTools\Dockerfile.prod -t control/demo-tools:smoke-test .
 Pop-Location
 
 # Коннектор и эмулятор — из коммита, чтобы образ соответствовал известной версии.
@@ -79,10 +79,10 @@ try {
     Expand-Archive "$connSrc.zip" $connSrc -Force
 
     Write-Host "==> 5/8 Образ коннектора ($connName, $connCommit)..."
-    docker build -f (Join-Path $connSrc "Dockerfile") -t wintime/connector:smoke-test $connSrc
+    docker build -f (Join-Path $connSrc "Dockerfile") -t control/connector:smoke-test $connSrc
 
     Write-Host "==> 6/8 Образ эмулятора Borche ($connName, $connCommit)..."
-    docker build -f (Join-Path $connSrc "Dockerfile.emulator") -t wintime/emulator:smoke-test $connSrc
+    docker build -f (Join-Path $connSrc "Dockerfile.emulator") -t control/emulator:smoke-test $connSrc
 }
 finally {
     Remove-Item $connSrc, "$connSrc.zip" -Recurse -Force -ErrorAction SilentlyContinue
@@ -95,10 +95,10 @@ docker pull eclipse-mosquitto:2.0
 Write-Host "==> 8/8 docker save -> dist\images ..."
 $imgDir = Join-Path $ScriptDir "dist\images"
 New-Item -ItemType Directory -Force $imgDir | Out-Null
-docker save wintime/api:smoke-test        -o (Join-Path $imgDir "api.tar")
-docker save wintime/migrations:smoke-test  -o (Join-Path $imgDir "migrations.tar")
-docker save wintime/connector:smoke-test  -o (Join-Path $imgDir "connector.tar")
-docker save wintime/emulator:smoke-test   -o (Join-Path $imgDir "emulator.tar")
+docker save control/api:smoke-test        -o (Join-Path $imgDir "api.tar")
+docker save control/migrations:smoke-test  -o (Join-Path $imgDir "migrations.tar")
+docker save control/connector:smoke-test  -o (Join-Path $imgDir "connector.tar")
+docker save control/emulator:smoke-test   -o (Join-Path $imgDir "emulator.tar")
 docker save postgres:16-alpine            -o (Join-Path $imgDir "postgres.tar")
 docker save eclipse-mosquitto:2.0         -o (Join-Path $imgDir "mosquitto.tar")
 

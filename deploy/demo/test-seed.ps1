@@ -1,7 +1,7 @@
 #Requires -Version 7.3
 # Локальная проверка демо-данных: временный postgres -> схема из миграций текущих исходников ->
 # демо-аккаунты manager, adjuster, shiftlead (как их создаёт API в DemoMode) -> seed\seed_demo.sql ->
-# утилита Wintime.Control.DemoTools (план смен, литейщики, рапорты) -> seed\check_seed.sql.
+# утилита Control.DemoTools (план смен, литейщики, рапорты) -> seed\check_seed.sql.
 # Каждая проверка должна дать 0 нарушений. Контейнер удаляется в любом случае.
 $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
@@ -9,7 +9,7 @@ $ScriptDir   = $PSScriptRoot
 $ControlRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 $SeedDir     = Join-Path $ScriptDir "seed"
 $Container   = "wtctrl-demo-seed-test"
-$Db          = "WintimeControlDb"
+$Db          = "ControlDb"
 $Tmp         = Join-Path ([IO.Path]::GetTempPath()) "wtctrl-demo-seed-test"
 
 # Свободный локальный порт для утилиты: 5432 может быть занят локальным postgres
@@ -24,7 +24,7 @@ New-Item -ItemType Directory -Force $Tmp | Out-Null
 Write-Host "==> 1/6 SQL-скрипт миграций..."
 Push-Location $ControlRoot
 try {
-    dotnet ef migrations script --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API `
+    dotnet ef migrations script --project Control.Infrastructure --startup-project Control.API `
         -o (Join-Path $Tmp "schema.sql")
 }
 finally {
@@ -81,7 +81,7 @@ try {
     $env:ConnectionStrings__DefaultConnection = "Host=127.0.0.1;Port=$Port;Database=$Db;Username=postgres;Password=test"
     try {
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        dotnet run --project (Join-Path $ControlRoot "Wintime.Control.DemoTools") -c Release
+        dotnet run --project (Join-Path $ControlRoot "Control.DemoTools") -c Release
         Write-Host ("    утилита за {0:mm\:ss}" -f $sw.Elapsed)
     }
     finally {

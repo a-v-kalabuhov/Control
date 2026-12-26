@@ -10,7 +10,7 @@
 
 ## Код
 
-- Сущность/enum: `Wintime.Control.Core.Entities.Material`, `Wintime.Control.Core.Enums.MaterialType`
+- Сущность/enum: `Control.Core.Entities.Material`, `Control.Core.Enums.MaterialType`
 - Правила: `Core/Policies/MaterialRules` (нормализация, обязательные поля, длины)
 - API: `MaterialsController` (`/api/materials`, подсказки — `/api/materials/suggestions/*`)
 - UI: `views/dictionary/MaterialDictionary.vue` (меню «Справочники → Пластики / Красители»)

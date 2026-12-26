@@ -1,5 +1,5 @@
 -- ============================================================
--- Wintime Control — данные публичного демо (controldemo.ru), BL-51
+-- Control — данные публичного демо (controldemo.ru), BL-51
 -- Период   : история от p_start (08:00 МСК, 30 заводских суток назад) до t0 = момента загрузки.
 --            После t0 — только плановые задания (Planned/Issued с началом после t0) и сроки заказов.
 -- Состав   : 2 шаблона, 6 ТПА, 12 материалов (1 в архиве), 8 типов изделий (1 в архиве) с изделиями и
@@ -9,10 +9,10 @@
 --            создаёт, а ищет manager, adjuster, shiftlead по UserName. Сотрудники сида — без логина.
 -- Бригады  : бригада shiftlead (демо shiftlead + демо adjuster + Л-011…013) закреплена за позицией
 --            смены, которая последней завершилась к t0; вторая (С-001 + Н-002 + Л-021…023) — за другой.
--- Порядок  : сид → утилита Wintime.Control.DemoTools (план смен, литейщики, сменные рапорты) → API.
+-- Порядок  : сид → утилита Control.DemoTools (план смен, литейщики, сменные рапорты) → API.
 --            Сид пишет ShiftDefaultLeads, но не ShiftPlanDays/Items, назначения литейщиков и рапорты.
 -- Запуск   : свежая БД после первого старта API (миграции + демо-аккаунты), API остановлен — reset-db.sh:
---   docker exec -i wtctrl-demo-postgres psql -U postgres -d WintimeControlDb -v ON_ERROR_STOP=1 -q < seed_demo.sql
+--   docker exec -i wtctrl-demo-postgres psql -U postgres -d ControlDb -v ON_ERROR_STOP=1 -q < seed_demo.sql
 -- Параметры: _cfg ниже — days (история, сутки), ppc (точек телеметрии на датчик на цикл, 1..6).
 --            Время загрузки и размер БД печатает deploy/demo/test-seed.ps1.
 -- ============================================================
@@ -47,7 +47,7 @@ END $$;
 -- Справочники
 -- ============================================================
 INSERT INTO "Templates" ("Id","Name","Manufacturer","Model","Version","Author","JsonConfig","IsActive","CreatedAt","UpdatedAt")
-SELECT v.id::uuid, v.name, v.maker, v.model, '1.0', 'Wintime',
+SELECT v.id::uuid, v.name, v.maker, v.model, '1.0', 'Control',
        -- Сигналы — как у коннектора USR-Modbus (роли MoldClosed/Injection/MoldOpened/InjectionPosition,
        -- сырые мВ, scale 1.0); подушка (Cushion) приходит не датчиком, а в блоке цикла — ImmCycles.Cushion
        '{"device_timeout_seconds":30,"sensors":['

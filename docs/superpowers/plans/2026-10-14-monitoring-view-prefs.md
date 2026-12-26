@@ -12,14 +12,14 @@
 
 ## Global Constraints
 
-- Только frontend (`Wintime-Control-Frontend`), backend не меняется.
+- Только frontend (`Control-Frontend`), backend не меняется.
 - Ключ: `wtctrl.monitoring.view.v1.<userId>.<templateId>`; значение — JSON-массив строк (`parameterName` в порядке диаграмм сверху вниз).
 - `userId` = `authStore.user?.id`, иначе клейм `sub` access-токена (`authStore.accessToken`).
 - Нет `userId` или `templateId` — вид не читается и не пишется.
 - Ошибки хранилища и мусор в значении никогда не выбрасывают исключение наружу; страница работает как раньше (первый датчик).
 - Сохранять только явно — в `onSelectionChange` и `move`; **не** через `watch(order)`.
 - Режим, период, частота опроса не сохраняются.
-- Все команды — из каталога `Wintime-Control-Frontend`.
+- Все команды — из каталога `Control-Frontend`.
 - Commit message заканчивается пустой строкой и `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ---
@@ -27,10 +27,10 @@
 ### Task 1: Чистые функции `jwtSubject` и `monitoringViewPrefs`
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/jwt.js`
-- Create: `Wintime-Control-Frontend/src/utils/monitoringViewPrefs.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/jwt.spec.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/monitoringViewPrefs.spec.js`
+- Create: `Control-Frontend/src/utils/jwt.js`
+- Create: `Control-Frontend/src/utils/monitoringViewPrefs.js`
+- Test: `Control-Frontend/src/utils/__tests__/jwt.spec.js`
+- Test: `Control-Frontend/src/utils/__tests__/monitoringViewPrefs.spec.js`
 
 **Interfaces:**
 - Produces:
@@ -279,7 +279,7 @@ git commit -m "feat(monitoring): view prefs storage helpers and jwtSubject"
 ### Task 2: Применение и сохранение вида на странице мониторинга
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue` (только `<script setup>`)
+- Modify: `Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue` (только `<script setup>`)
 
 **Interfaces:**
 - Consumes (Task 1): `jwtSubject(token)` из `@/utils/jwt`; `viewPrefsKey`, `browserStorage`, `readViewPrefs`, `writeViewPrefs`, `resolveSignalOrder` из `@/utils/monitoringViewPrefs`. `useAuthStore` из `@/stores/auth` (state `user` с полем `id`, state `accessToken`).
@@ -383,6 +383,6 @@ git commit -m "feat(monitoring): remember selected signals and chart order per u
 
 **Files:** —
 
-- [ ] **Step 1: Стенд** — dev Postgres/Mosquitto (`docker compose -f docker-compose.dev.yml start postgres mosquitto`), API, `Wintime.Control.Emulator`, `npm run dev`; в БД уже есть два ТПА шаблона «Borche Emu».
+- [ ] **Step 1: Стенд** — dev Postgres/Mosquitto (`docker compose -f docker-compose.dev.yml start postgres mosquitto`), API, `Control.Emulator`, `npm run dev`; в БД уже есть два ТПА шаблона «Borche Emu».
 - [ ] **Step 2: Сценарии спеки** — 1) отметить 3 датчика, переставить, уйти на дашборд, вернуться и выбрать тот же ТПА → тот же вид; F5 → тот же вид; 2) другой ТПА того же шаблона → тот же вид; 3) нет сохранения → первый датчик; 4) войти другим пользователем → свой (дефолтный) вид.
 - [ ] **Step 3:** Остановить всё, что запускалось.

@@ -31,8 +31,8 @@
 ### Task 1: Политика паузы `CyclePause`
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/CyclePause.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/CyclePauseTests.cs`
+- Create: `Control.Core/Policies/CyclePause.cs`
+- Test: `Control.Tests.Unit/Policies/CyclePauseTests.cs`
 
 **Interfaces:**
 - Produces:
@@ -43,11 +43,11 @@
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Policies;
+using Control.Core.Constants;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class CyclePauseTests
 {
@@ -129,15 +129,15 @@ public class CyclePauseTests
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~CyclePauseTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~CyclePauseTests"`
 Expected: ошибка компиляции — `CyclePause` не существует.
 
 - [ ] **Step 3: Реализация**
 
 ```csharp
-using Wintime.Control.Core.Constants;
+using Control.Core.Constants;
 
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Пауза перед циклом литья (<c>ImmCycle.PauseDurationMs</c>): от раскрытия формы предыдущего
@@ -169,13 +169,13 @@ public static class CyclePause
 
 - [ ] **Step 4: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~CyclePauseTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~CyclePauseTests"`
 Expected: PASS (14 тестов).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/CyclePause.cs Wintime.Control.Tests.Unit/Policies/CyclePauseTests.cs
+git add Control.Core/Policies/CyclePause.cs Control.Tests.Unit/Policies/CyclePauseTests.cs
 git commit -m "feat(cycles): CyclePause policy for pause before a cycle (BL-32)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -186,9 +186,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: `CycleProcessingHandler` пишет паузу
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs` (конструктор; открытие строки ~стр. 69–85; создание на закрытии ~стр. 119–127; новый приватный метод)
-- Modify: `Wintime.Control.Core/Entities/ImmCycle.cs:35-41` (doc-комментарий `PauseDurationMs`)
-- Test: `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
+- Modify: `Control.Infrastructure/Handlers/CycleProcessingHandler.cs` (конструктор; открытие строки ~стр. 69–85; создание на закрытии ~стр. 119–127; новый приватный метод)
+- Modify: `Control.Core/Entities/ImmCycle.cs:35-41` (doc-комментарий `PauseDurationMs`)
+- Test: `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
 
 **Interfaces:**
 - Consumes: `CyclePause.Resolve`, `CyclePause.IsPauseStatus` (Task 1).
@@ -200,16 +200,16 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 `NullLogger<CycleProcessingHandler>.Instance)` → `NullLogger<CycleProcessingHandler>.Instance, Downtime)`:
 
 ```bash
-sed -i 's/NullLogger<CycleProcessingHandler>\.Instance)/NullLogger<CycleProcessingHandler>.Instance, Downtime)/g' Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
+sed -i 's/NullLogger<CycleProcessingHandler>\.Instance)/NullLogger<CycleProcessingHandler>.Instance, Downtime)/g' Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
 ```
 
 Добавить using-и и поле в класс:
 
 ```csharp
 using Microsoft.Extensions.Options;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Shared.Settings;
+using Control.Core.Constants;
+using Control.Core.Entities;
+using Control.Shared.Settings;
 ```
 
 ```csharp
@@ -217,7 +217,7 @@ using Wintime.Control.Shared.Settings;
         Options.Create(new DowntimeSettings { IdleThresholdSeconds = 900 });
 ```
 
-Если `using Wintime.Control.Core.Entities;` конфликтует с алиасами `Imm`/`Mold`/`EntityTask` — вместо него писать `Core.Entities.ImmStatusHistory` / `Core.Entities.ImmCycle` полностью.
+Если `using Control.Core.Entities;` конфликтует с алиасами `Imm`/`Mold`/`EntityTask` — вместо него писать `Core.Entities.ImmStatusHistory` / `Core.Entities.ImmCycle` полностью.
 
 - [ ] **Step 2: Написать падающие тесты**
 
@@ -243,7 +243,7 @@ using Wintime.Control.Shared.Settings;
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         db.ImmStatusHistory.Add(new ImmStatusHistory { ImmId = immId, Status = ImmStatus.Auto, ChangedAt = T0.AddMinutes(-1) });
         await db.SaveChangesAsync();
-        var sut = new CycleProcessingHandler(db, new Wintime.Control.Infrastructure.Services.CycleTracker(), [],
+        var sut = new CycleProcessingHandler(db, new Control.Infrastructure.Services.CycleTracker(), [],
             NullLogger<CycleProcessingHandler>.Instance, Downtime);
 
         await RunTwoCyclesAsync(sut, immId, start2: T0.AddSeconds(17));
@@ -265,7 +265,7 @@ using Wintime.Control.Shared.Settings;
             new ImmStatusHistory { ImmId = immId, Status = ImmStatus.Idle, ChangedAt = T0.AddSeconds(20), EndedAt = T0.AddSeconds(40) },
             new ImmStatusHistory { ImmId = immId, Status = ImmStatus.Auto, ChangedAt = T0.AddSeconds(40) });
         await db.SaveChangesAsync();
-        var sut = new CycleProcessingHandler(db, new Wintime.Control.Infrastructure.Services.CycleTracker(), [],
+        var sut = new CycleProcessingHandler(db, new Control.Infrastructure.Services.CycleTracker(), [],
             NullLogger<CycleProcessingHandler>.Instance, Downtime);
 
         await RunTwoCyclesAsync(sut, immId, start2: T0.AddSeconds(60));
@@ -284,7 +284,7 @@ using Wintime.Control.Shared.Settings;
             new ImmStatusHistory { ImmId = immId, Status = ImmStatus.Manual, ChangedAt = T0.AddMinutes(-10), EndedAt = T0.AddSeconds(5) },
             new ImmStatusHistory { ImmId = immId, Status = ImmStatus.Auto, ChangedAt = T0.AddSeconds(5) });
         await db.SaveChangesAsync();
-        var sut = new CycleProcessingHandler(db, new Wintime.Control.Infrastructure.Services.CycleTracker(), [],
+        var sut = new CycleProcessingHandler(db, new Control.Infrastructure.Services.CycleTracker(), [],
             NullLogger<CycleProcessingHandler>.Instance, Downtime);
 
         await RunTwoCyclesAsync(sut, immId, start2: T0.AddSeconds(17));
@@ -299,7 +299,7 @@ using Wintime.Control.Shared.Settings;
         using var db = CreateDb();
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         await db.SaveChangesAsync();
-        var sut = new CycleProcessingHandler(db, new Wintime.Control.Infrastructure.Services.CycleTracker(), [],
+        var sut = new CycleProcessingHandler(db, new Control.Infrastructure.Services.CycleTracker(), [],
             NullLogger<CycleProcessingHandler>.Instance, Downtime);
 
         await sut.ProcessAsync(MakeContext(immId, "auto", currentCycle: new CycleSnapshot(1, T0, null, null)));
@@ -314,12 +314,12 @@ using Wintime.Control.Shared.Settings;
 ```
 
 Если у `CycleSnapshot`/`CompletedCycleSnapshot` позиционные параметры называются иначе — свериться с
-`Wintime.Control.Core/DTOs/Mqtt` (`CycleSnapshot(int Number, DateTime StartTime, DateTime? InjectionStartTime, decimal? Cushion)`,
+`Control.Core/DTOs/Mqtt` (`CycleSnapshot(int Number, DateTime StartTime, DateTime? InjectionStartTime, decimal? Cushion)`,
 `CompletedCycleSnapshot(int Number, DateTime StartTime, DateTime EndTime, DateTime? InjectionStartTime, decimal? Cushion)`).
 
 - [ ] **Step 3: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
 Expected: ошибка компиляции — конструктор не принимает 5-й аргумент.
 
 - [ ] **Step 4: Реализация в хендлере**
@@ -328,7 +328,7 @@ Using-и:
 
 ```csharp
 using Microsoft.Extensions.Options;
-using Wintime.Control.Shared.Settings;
+using Control.Shared.Settings;
 ```
 
 Поле и конструктор:
@@ -413,11 +413,11 @@ using Wintime.Control.Shared.Settings;
     }
 ```
 
-(`ImmStatus` — `Wintime.Control.Core.Constants`, using уже есть. `Task<int?>` — `System.Threading.Tasks.Task`; в файле есть алиас `SystemTask`, поэтому писать `System.Threading.Tasks.Task<int?>`, если `Task` неоднозначен.)
+(`ImmStatus` — `Control.Core.Constants`, using уже есть. `Task<int?>` — `System.Threading.Tasks.Task`; в файле есть алиас `SystemTask`, поэтому писать `System.Threading.Tasks.Task<int?>`, если `Task` неоднозначен.)
 
 - [ ] **Step 5: Doc-комментарий `ImmCycle.PauseDurationMs`**
 
-Заменить в `Wintime.Control.Core/Entities/ImmCycle.cs`:
+Заменить в `Control.Core/Entities/ImmCycle.cs`:
 
 ```csharp
     /// <summary>
@@ -431,13 +431,13 @@ using Wintime.Control.Shared.Settings;
 
 - [ ] **Step 6: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Unit`
 Expected: PASS, все тесты проекта (включая старые тесты хендлера).
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs Wintime.Control.Core/Entities/ImmCycle.cs Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
+git add Control.Infrastructure/Handlers/CycleProcessingHandler.cs Control.Core/Entities/ImmCycle.cs Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
 git commit -m "feat(cycles): store pause before cycle in ImmCycle.PauseDurationMs (BL-32)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -448,8 +448,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: Политика прогноза `ReleaseForecast`
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/ReleaseForecast.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/ReleaseForecastTests.cs`
+- Create: `Control.Core/Policies/ReleaseForecast.cs`
+- Test: `Control.Tests.Unit/Policies/ReleaseForecastTests.cs`
 
 **Interfaces:**
 - Produces:
@@ -461,10 +461,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class ReleaseForecastTests
 {
@@ -566,13 +566,13 @@ public class ReleaseForecastTests
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ReleaseForecastTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ReleaseForecastTests"`
 Expected: ошибка компиляции — `ReleaseForecast` не существует.
 
 - [ ] **Step 3: Реализация**
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Темп (шт/ч) и прогноз окончания выпуска (UTC). <c>null</c> — не посчитать (нет гнёзд, нет
@@ -621,14 +621,14 @@ public static class ReleaseForecast
 
 - [ ] **Step 4: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ReleaseForecastTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ReleaseForecastTests"`
 Expected: PASS (9 тестов). Если `RatePerHour` в тестах на точное равенство расходится из-за double→decimal
 (например, 240.00000000000003) — округлять в реализации: `Math.Round((decimal)(cavities * 3600 / p), 2)`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/Policies/ReleaseForecast.cs Wintime.Control.Tests.Unit/Policies/ReleaseForecastTests.cs
+git add Control.Core/Policies/ReleaseForecast.cs Control.Tests.Unit/Policies/ReleaseForecastTests.cs
 git commit -m "feat(dashboard): ReleaseForecast policy — rate and release end by mean cycle period (BL-32)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -639,9 +639,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: `GET /api/imm` отдаёт темп и прогноз
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Imm/ImmDto.cs` (два новых поля)
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs:101-127` (блок `if (currentTaskIds.Count > 0)`)
-- Test: `Wintime.Control.Tests.Integration/Imm/ImmListReleaseForecastTests.cs`
+- Modify: `Control.Core/DTOs/Imm/ImmDto.cs` (два новых поля)
+- Modify: `Control.API/Controllers/ImmController.cs:101-127` (блок `if (currentTaskIds.Count > 0)`)
+- Test: `Control.Tests.Integration/Imm/ImmListReleaseForecastTests.cs`
 
 **Interfaces:**
 - Consumes: `ReleaseForecast.Calculate`, `ReleaseForecastResult` (Task 3); `ImmCycle.PauseDurationMs` (Task 2).
@@ -666,14 +666,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Imm;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Imm;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Imm;
+namespace Control.Tests.Integration.Imm;
 
 /// <summary>BL-32: плитка ТПА — темп и прогноз окончания выпуска по среднему периоду цикла.</summary>
 [Collection("Integration")]
@@ -761,7 +761,7 @@ public class ImmListReleaseForecastTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 3: Убедиться, что тесты падают**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ImmListReleaseForecastTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ImmListReleaseForecastTests"`
 Expected: FAIL — `ReleaseRatePerHour` = null (первый тест); второй может пройти — это нормально.
 
 - [ ] **Step 4: Реализация в контроллере**
@@ -818,17 +818,17 @@ Expected: FAIL — `ReleaseRatePerHour` = null (первый тест); втор
         }
 ```
 
-`ReleaseForecast` — `Wintime.Control.Core.Policies`; `using` уже есть (контроллер использует `ImmEffectiveStatus`). Проверить, иначе добавить.
+`ReleaseForecast` — `Control.Core.Policies`; `using` уже есть (контроллер использует `ImmEffectiveStatus`). Проверить, иначе добавить.
 
 - [ ] **Step 5: Тесты проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Imm"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Imm"`
 Expected: PASS, включая существующие `ImmListUnplannedCycleCountTests`, `EffectiveStatusTests`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Imm/ImmDto.cs Wintime.Control.API/Controllers/ImmController.cs Wintime.Control.Tests.Integration/Imm/ImmListReleaseForecastTests.cs
+git add Control.Core/DTOs/Imm/ImmDto.cs Control.API/Controllers/ImmController.cs Control.Tests.Integration/Imm/ImmListReleaseForecastTests.cs
 git commit -m "feat(dashboard): release rate and forecast in GET /api/imm (BL-32)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -839,8 +839,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: Плитка ТПА показывает поля API
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/components/dashboard/ImmCard.vue:119-143`
-- Test: `Wintime-Control-Frontend/src/components/dashboard/__tests__/ImmCard.spec.js` (новый)
+- Modify: `Control-Frontend/src/components/dashboard/ImmCard.vue:119-143`
+- Test: `Control-Frontend/src/components/dashboard/__tests__/ImmCard.spec.js` (новый)
 
 **Interfaces:**
 - Consumes: `imm.releaseRatePerHour` (число | null), `imm.releaseForecastAt` (ISO-строка UTC | null) — приходят из `GET /api/imm` через spread в `stores/dashboard.js` (`...imm`), правка стора не нужна; `formatForecastMoment(eta, now)` из `@/utils/releaseForecast`.
@@ -893,7 +893,7 @@ describe('ImmCard — темп и прогноз (BL-32)', () => {
 
 - [ ] **Step 2: Убедиться, что тест падает**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/components/dashboard/__tests__/ImmCard.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/components/dashboard/__tests__/ImmCard.spec.js`
 Expected: FAIL — первый тест видит «40 шт/ч», а не «240 шт/ч».
 
 - [ ] **Step 3: Реализация**
@@ -916,13 +916,13 @@ const etaLabel = computed(() => {
 
 - [ ] **Step 4: Тесты проходят**
 
-Run: `cd Wintime-Control-Frontend && npm test`
+Run: `cd Control-Frontend && npm test`
 Expected: PASS, все тесты фронта (включая `releaseForecast.spec.js`, `dashboard.spec.js`).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/components/dashboard/ImmCard.vue Wintime-Control-Frontend/src/components/dashboard/__tests__/ImmCard.spec.js
+git add Control-Frontend/src/components/dashboard/ImmCard.vue Control-Frontend/src/components/dashboard/__tests__/ImmCard.spec.js
 git commit -m "feat(dashboard): IMM card shows backend release rate and forecast (BL-32)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1047,9 +1047,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 Run:
 ```bash
 dotnet build
-dotnet test Wintime.Control.Tests.Unit
-dotnet test Wintime.Control.Tests.Integration
-cd Wintime-Control-Frontend && npm test
+dotnet test Control.Tests.Unit
+dotnet test Control.Tests.Integration
+cd Control-Frontend && npm test
 ```
 Expected: сборка без ошибок, все тесты PASS.
 

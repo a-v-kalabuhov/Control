@@ -96,7 +96,7 @@ PZP-05 вводит сущность **`Order`** и связь `Order → ShiftT
 Новая сущность:
 
 ```csharp
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 public class Order : BaseEntity              // Id (Guid) — суррогатный ключ / FK-цель
 {

@@ -24,7 +24,7 @@
 - Старая миграция PZP-39 (`OptimizeTelemetryIndexes`) ни в одном окружении не применялась — она удаляется и заменяется новой `CompactTelemetryStreams`; вторая миграция поверх не добавляется.
 - Миграция `Up`/`Down` — одна транзакция, обычные (не concurrent) операции, `ANALYZE` внутри транзакции в конце.
 - Коммиты — conventional commits на русском, в конце сообщения строка `Co-Authored-By: Claude Code <noreply@anthropic.com>`.
-- Команды тестов: `dotnet test Wintime.Control.Tests.Unit` и `dotnet test Wintime.Control.Tests.Integration` (нужен Docker для Testcontainers).
+- Команды тестов: `dotnet test Control.Tests.Unit` и `dotnet test Control.Tests.Integration` (нужен Docker для Testcontainers).
 
 ---
 
@@ -36,19 +36,19 @@
 в задачах 3–5 заменяются финальными.
 
 **Files:**
-- Create: `Wintime.Control.Core/Entities/TelemetryStream.cs`
-- Modify: `Wintime.Control.Core/Entities/Telemetry.cs` (полностью)
-- Modify: `Wintime.Control.Core/Entities/Imm.cs:22`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` (DbSet + конфигурация Telemetry)
-- Modify: `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` (промежуточная версия)
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs:440-485` (промежуточная версия)
-- Delete: `Wintime.Control.Infrastructure/Migrations/20261127193453_OptimizeTelemetryIndexes.cs`
-- Delete: `Wintime.Control.Infrastructure/Migrations/20261127193453_OptimizeTelemetryIndexes.Designer.cs`
-- Delete: `Wintime.Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs`
-- Create (scaffold + ручная переработка): `Wintime.Control.Infrastructure/Migrations/<timestamp>_CompactTelemetryStreams.cs` (+ `.Designer.cs`, обновлённый `ControlDbContextModelSnapshot.cs`)
-- Modify: `Wintime.Control.Tests.Integration/Imm/TelemetryDashboardTests.cs` (сидирование)
-- Modify: `Wintime.Control.Tests.Integration/Telemetry/TelemetryAdministrationApiTests.cs` (хелперы сидов)
-- Modify: `Wintime.Control.Tests.Integration/Pipeline/MqttPipelineTests.cs` (проверки через `Stream`)
+- Create: `Control.Core/Entities/TelemetryStream.cs`
+- Modify: `Control.Core/Entities/Telemetry.cs` (полностью)
+- Modify: `Control.Core/Entities/Imm.cs:22`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs` (DbSet + конфигурация Telemetry)
+- Modify: `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` (промежуточная версия)
+- Modify: `Control.API/Controllers/ImmController.cs:440-485` (промежуточная версия)
+- Delete: `Control.Infrastructure/Migrations/20261127193453_OptimizeTelemetryIndexes.cs`
+- Delete: `Control.Infrastructure/Migrations/20261127193453_OptimizeTelemetryIndexes.Designer.cs`
+- Delete: `Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs`
+- Create (scaffold + ручная переработка): `Control.Infrastructure/Migrations/<timestamp>_CompactTelemetryStreams.cs` (+ `.Designer.cs`, обновлённый `ControlDbContextModelSnapshot.cs`)
+- Modify: `Control.Tests.Integration/Imm/TelemetryDashboardTests.cs` (сидирование)
+- Modify: `Control.Tests.Integration/Telemetry/TelemetryAdministrationApiTests.cs` (хелперы сидов)
+- Modify: `Control.Tests.Integration/Pipeline/MqttPipelineTests.cs` (проверки через `Stream`)
 
 **Interfaces:**
 - Produces: `TelemetryStream { int Id; Guid ImmId; string ParameterName; Imm Imm; ICollection<Telemetry> Telemetry }`
@@ -58,10 +58,10 @@
 
 - [ ] **Step 1: Новая сущность `TelemetryStream`**
 
-Создать `Wintime.Control.Core/Entities/TelemetryStream.cs`:
+Создать `Control.Core/Entities/TelemetryStream.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 /// <summary>
 /// Поток телеметрии: пара «ТПА + сигнал» (PZP-39). Неизменяем и не удаляется
@@ -81,10 +81,10 @@ public class TelemetryStream
 
 - [ ] **Step 2: Компактная сущность `Telemetry`**
 
-Полностью заменить содержимое `Wintime.Control.Core/Entities/Telemetry.cs`:
+Полностью заменить содержимое `Control.Core/Entities/Telemetry.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 // Таблица для телеметрии (COV-фильтрация применяется перед записью).
 // PZP-39: повторяющиеся (ImmId, ParameterName) вынесены в справочник TelemetryStreams.
@@ -103,7 +103,7 @@ public class Telemetry
 
 - [ ] **Step 3: Навигация в `Imm`**
 
-В `Wintime.Control.Core/Entities/Imm.cs` заменить строку 22:
+В `Control.Core/Entities/Imm.cs` заменить строку 22:
 
 ```csharp
 public ICollection<Telemetry> Telemetry { get; set; } = new List<Telemetry>();
@@ -117,7 +117,7 @@ public ICollection<TelemetryStream> TelemetryStreams { get; set; } = new List<Te
 
 - [ ] **Step 4: Конфигурация в `ControlDbContext`**
 
-В `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` после строки `public DbSet<Telemetry> Telemetry { get; set; }` (строка 22) добавить:
+В `Control.Infrastructure/Data/ControlDbContext.cs` после строки `public DbSet<Telemetry> Telemetry { get; set; }` (строка 22) добавить:
 
 ```csharp
 public DbSet<TelemetryStream> TelemetryStreams { get; set; }
@@ -154,16 +154,16 @@ public DbSet<TelemetryStream> TelemetryStreams { get; set; }
 
 - [ ] **Step 5: Промежуточная версия `StoreTelemetryDataHandler` (компиляция и корректность)**
 
-Полностью заменить `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs`:
+Полностью заменить `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs`:
 
 ```csharp
 using Microsoft.Extensions.Logging;
 using System.Globalization;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 {
@@ -273,7 +273,7 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 
 - [ ] **Step 6: Промежуточная версия чтения в `ImmController` (LINQ-join через `Stream`)**
 
-В `Wintime.Control.API/Controllers/ImmController.cs` заменить блок запроса окна (строки 440-448):
+В `Control.API/Controllers/ImmController.cs` заменить блок запроса окна (строки 440-448):
 
 ```csharp
         // Телеметрия окна с guard по объёму (Take N+1).
@@ -323,7 +323,7 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 
 - [ ] **Step 7: Сидирование в `TelemetryDashboardTests`**
 
-В `Wintime.Control.Tests.Integration/Imm/TelemetryDashboardTests.cs` метод `SeedImmWithTelemetryAsync` (строки 31-32: два `db.Telemetry.Add(new Telemetry { ImmId = ..., ParameterName = "temp", ... })`) переписать:
+В `Control.Tests.Integration/Imm/TelemetryDashboardTests.cs` метод `SeedImmWithTelemetryAsync` (строки 31-32: два `db.Telemetry.Add(new Telemetry { ImmId = ..., ParameterName = "temp", ... })`) переписать:
 
 ```csharp
         // Шаблон TestTemplate содержит датчик "temp" типа float.
@@ -356,7 +356,7 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 
 - [ ] **Step 8: Хелперы в `TelemetryAdministrationApiTests`**
 
-В `Wintime.Control.Tests.Integration/Telemetry/TelemetryAdministrationApiTests.cs` переписать три хелпера (строки ~115-141):
+В `Control.Tests.Integration/Telemetry/TelemetryAdministrationApiTests.cs` переписать три хелпера (строки ~115-141):
 
 ```csharp
     private async Task AddTelemetryAsync(Guid immId, params DateTime[] timestamps)
@@ -400,7 +400,7 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 
 - [ ] **Step 9: Проверки в `MqttPipelineTests`**
 
-В `Wintime.Control.Tests.Integration/Pipeline/MqttPipelineTests.cs`:
+В `Control.Tests.Integration/Pipeline/MqttPipelineTests.cs`:
 
 1. Тест `ValidMessage_WritesTelemetryRowToDatabase` (строки ~48-54):
 
@@ -433,9 +433,9 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 - [ ] **Step 10: Удалить старую миграцию и её тесты**
 
 ```powershell
-git rm Wintime.Control.Infrastructure/Migrations/20261127193453_OptimizeTelemetryIndexes.cs
-git rm Wintime.Control.Infrastructure/Migrations/20261127193453_OptimizeTelemetryIndexes.Designer.cs
-git rm Wintime.Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs
+git rm Control.Infrastructure/Migrations/20261127193453_OptimizeTelemetryIndexes.cs
+git rm Control.Infrastructure/Migrations/20261127193453_OptimizeTelemetryIndexes.Designer.cs
+git rm Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs
 ```
 
 Новые тесты миграции — Task 2 (осознанный временный разрыв покрытия внутри ветки).
@@ -448,7 +448,7 @@ Expected: 0 ошибок (snapshot ещё старый — на сборку н�
 - [ ] **Step 12: Scaffold новой миграции**
 
 ```powershell
-dotnet ef migrations add CompactTelemetryStreams --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add CompactTelemetryStreams --project Control.Infrastructure --startup-project Control.API
 ```
 
 Expected: созданы `Migrations/<timestamp>_CompactTelemetryStreams.cs`, `<timestamp>_CompactTelemetryStreams.Designer.cs`, обновлён `ControlDbContextModelSnapshot.cs`. Designer и snapshot **не редактировать** — они уже отражают целевую модель. Scaffolded тела `Up`/`Down` (AddColumn/DropColumn/CreateTable) полностью заменяются на следующем шаге.
@@ -569,13 +569,13 @@ Expected: созданы `Migrations/<timestamp>_CompactTelemetryStreams.cs`, `<
 
 - [ ] **Step 14: Сборка и все тесты**
 
-Run: `dotnet build && dotnet test Wintime.Control.Tests.Unit && dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet build && dotnet test Control.Tests.Unit && dotnet test Control.Tests.Integration`
 Expected: сборка 0 ошибок; все тесты зелёные (integration применяет полную цепочку миграций через `MigrationRunner`, включая новую, на пустой БД Testcontainers — это покрывает «полная цепочка на пустой БД» из спеки).
 
 - [ ] **Step 15: Commit**
 
 ```bash
-git add Wintime.Control.Core Wintime.Control.Infrastructure Wintime.Control.API Wintime.Control.Tests.Integration
+git add Control.Core Control.Infrastructure Control.API Control.Tests.Integration
 git commit -m "feat(telemetry): компактная модель потоков и миграция-пересоздание (PZP-39)
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -586,7 +586,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 2: Integration-тесты миграции CompactTelemetryStreams
 
 **Files:**
-- Create: `Wintime.Control.Tests.Integration/Migrations/CompactTelemetryStreamsMigrationTests.cs`
+- Create: `Control.Tests.Integration/Migrations/CompactTelemetryStreamsMigrationTests.cs`
 
 **Interfaces:**
 - Consumes: миграция с суффиксом `_CompactTelemetryStreams` (Task 1); `MigrationRunner` (существующий).
@@ -594,11 +594,11 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 Паттерн контейнера и хелпер `GetTelemetryIndexesAsync` взять из удалённого
 `OptimizeTelemetryIndexesMigrationTests.cs`, доступного в git-истории:
-`git show <коммит до Task 1>:Wintime.Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs`.
+`git show <коммит до Task 1>:Control.Tests.Integration/Migrations/OptimizeTelemetryIndexesMigrationTests.cs`.
 
 - [ ] **Step 1: Написать падающий тест-скелет**
 
-Создать `Wintime.Control.Tests.Integration/Migrations/CompactTelemetryStreamsMigrationTests.cs`:
+Создать `Control.Tests.Integration/Migrations/CompactTelemetryStreamsMigrationTests.cs`:
 
 ```csharp
 using FluentAssertions;
@@ -608,10 +608,10 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Testcontainers.PostgreSql;
-using Wintime.Control.Infrastructure.Data;
+using Control.Infrastructure.Data;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Migrations;
+namespace Control.Tests.Integration.Migrations;
 
 public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
 {
@@ -952,13 +952,13 @@ public class CompactTelemetryStreamsMigrationTests : IAsyncLifetime
 
 - [ ] **Step 7: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~CompactTelemetryStreamsMigrationTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~CompactTelemetryStreamsMigrationTests"`
 Expected: 6 тестов PASS.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Migrations/CompactTelemetryStreamsMigrationTests.cs
+git add Control.Tests.Integration/Migrations/CompactTelemetryStreamsMigrationTests.cs
 git commit -m "test(migrations): покрыть пересоздание Telemetry integration-тестами (PZP-39)
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -969,12 +969,12 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 3: TelemetryStreamResolver с потокобезопасным кешем
 
 **Files:**
-- Create: `Wintime.Control.Core/Interfaces/ITelemetryStreamResolver.cs`
-- Create: `Wintime.Control.Infrastructure/Services/TelemetryStreamResolver.cs`
-- Modify: `Wintime.Control.API/Program.cs` (регистрация singleton рядом с `ITelemetryAdministrationService`, ~строка 196)
-- Modify: `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` (переход на resolver)
-- Delete: `Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs`
-- Test: `Wintime.Control.Tests.Integration/Telemetry/TelemetryStreamResolverTests.cs`
+- Create: `Control.Core/Interfaces/ITelemetryStreamResolver.cs`
+- Create: `Control.Infrastructure/Services/TelemetryStreamResolver.cs`
+- Modify: `Control.API/Program.cs` (регистрация singleton рядом с `ITelemetryAdministrationService`, ~строка 196)
+- Modify: `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` (переход на resolver)
+- Delete: `Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs`
+- Test: `Control.Tests.Integration/Telemetry/TelemetryStreamResolverTests.cs`
 
 **Interfaces:**
 - Produces:
@@ -984,18 +984,18 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 - [ ] **Step 1: Падающий интеграционный тест**
 
-Создать `Wintime.Control.Tests.Integration/Telemetry/TelemetryStreamResolverTests.cs`:
+Создать `Control.Tests.Integration/Telemetry/TelemetryStreamResolverTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Telemetry;
+namespace Control.Tests.Integration.Telemetry;
 
 [Collection("Integration")]
 public class TelemetryStreamResolverTests : IClassFixture<IntegrationTestFactory>
@@ -1084,15 +1084,15 @@ public class TelemetryStreamResolverTests : IClassFixture<IntegrationTestFactory
 }
 ```
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TelemetryStreamResolverTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TelemetryStreamResolverTests"`
 Expected: FAIL (интерфейс `ITelemetryStreamResolver` не существует — ошибка компиляции).
 
 - [ ] **Step 2: Интерфейс**
 
-Создать `Wintime.Control.Core/Interfaces/ITelemetryStreamResolver.cs`:
+Создать `Control.Core/Interfaces/ITelemetryStreamResolver.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Interfaces;
+namespace Control.Core.Interfaces;
 
 /// <summary>
 /// Разрешает пары «ТПА + сигнал» в компактный StreamId справочника TelemetryStreams (PZP-39).
@@ -1113,16 +1113,16 @@ public interface ITelemetryStreamResolver
 
 - [ ] **Step 3: Реализация**
 
-Создать `Wintime.Control.Infrastructure/Services/TelemetryStreamResolver.cs`:
+Создать `Control.Infrastructure/Services/TelemetryStreamResolver.cs`:
 
 ```csharp
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
 
-namespace Wintime.Control.Infrastructure.Services;
+namespace Control.Infrastructure.Services;
 
 /// <summary>
 /// Singleton: кеш (ImmId, ParameterName, Ordinal) → StreamId живёт весь процесс.
@@ -1216,7 +1216,7 @@ public sealed class TelemetryStreamResolver : ITelemetryStreamResolver
 
 - [ ] **Step 4: Регистрация в DI**
 
-В `Wintime.Control.API/Program.cs` рядом со строкой `builder.Services.AddScoped<ITelemetryAdministrationService, TelemetryAdministrationService>();` добавить:
+В `Control.API/Program.cs` рядом со строкой `builder.Services.AddScoped<ITelemetryAdministrationService, TelemetryAdministrationService>();` добавить:
 
 ```csharp
 builder.Services.AddSingleton<ITelemetryStreamResolver, TelemetryStreamResolver>();
@@ -1224,18 +1224,18 @@ builder.Services.AddSingleton<ITelemetryStreamResolver, TelemetryStreamResolver>
 
 - [ ] **Step 5: Перевести `StoreTelemetryDataHandler` на resolver**
 
-В `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs`:
+В `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs`:
 
 1. Конструктор — добавить зависимость:
 
 ```csharp
     private readonly ControlDbContext _dbContext;
-    private readonly Wintime.Control.Core.Interfaces.ITelemetryStreamResolver _streamResolver;
+    private readonly Control.Core.Interfaces.ITelemetryStreamResolver _streamResolver;
     private readonly ILogger<StoreTelemetryDataHandler> _logger;
 
     public StoreTelemetryDataHandler(
         ControlDbContext dbContext,
-        Wintime.Control.Core.Interfaces.ITelemetryStreamResolver streamResolver,
+        Control.Core.Interfaces.ITelemetryStreamResolver streamResolver,
         ILogger<StoreTelemetryDataHandler> logger)
     {
         _dbContext = dbContext;
@@ -1267,24 +1267,24 @@ builder.Services.AddSingleton<ITelemetryStreamResolver, TelemetryStreamResolver>
 предстоящий raw SQL Task 4):
 
 ```powershell
-git rm Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs
+git rm Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs
 ```
 
 Замена покрытия — unit-тесты маппера/команды и integration-тесты записи (Task 4);
 временный разрыв покрытия внутри ветки осознанно допустим (как в Task 1 Step 10).
 Удаление обязательно в этом коммите, а не в Task 4: иначе коммит Task 3 оставляет
-`Wintime.Control.Tests.Unit` несобирающимся.
+`Control.Tests.Unit` несобирающимся.
 
 - [ ] **Step 6: Запустить сборку и тесты**
 
-Run: `dotnet build && dotnet test Wintime.Control.Tests.Unit && dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TelemetryStreamResolverTests|FullyQualifiedName~MqttPipelineTests"`
+Run: `dotnet build && dotnet test Control.Tests.Unit && dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TelemetryStreamResolverTests|FullyQualifiedName~MqttPipelineTests"`
 Expected: сборка всего решения 0 ошибок (unit-проект без удалённого теста собирается);
 unit-тесты PASS; resolver-тесты + pipeline (проходящий через handler с resolver) PASS.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Core/Interfaces/ITelemetryStreamResolver.cs Wintime.Control.Infrastructure/Services/TelemetryStreamResolver.cs Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Integration/Telemetry/TelemetryStreamResolverTests.cs
+git add Control.Core/Interfaces/ITelemetryStreamResolver.cs Control.Infrastructure/Services/TelemetryStreamResolver.cs Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs Control.API/Program.cs Control.Tests.Integration/Telemetry/TelemetryStreamResolverTests.cs
 git commit -m "feat(telemetry): resolver потоков с положительным кешем (PZP-39)
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -1295,12 +1295,12 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 4: Пакетная запись через unnest с явными типами Npgsql
 
 **Files:**
-- Create: `Wintime.Control.Infrastructure/Handlers/TelemetrySensorValueMapper.cs`
-- Create: `Wintime.Control.Infrastructure/Handlers/TelemetryBatchInsert.cs`
-- Modify: `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` (финальная версия)
-- Create: `Wintime.Control.Tests.Unit/Handlers/TelemetrySensorValueMapperTests.cs`
-- Create: `Wintime.Control.Tests.Unit/Handlers/TelemetryBatchInsertTests.cs`
-- Create: `Wintime.Control.Tests.Integration/Telemetry/StoreTelemetryDataHandlerTests.cs`
+- Create: `Control.Infrastructure/Handlers/TelemetrySensorValueMapper.cs`
+- Create: `Control.Infrastructure/Handlers/TelemetryBatchInsert.cs`
+- Modify: `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` (финальная версия)
+- Create: `Control.Tests.Unit/Handlers/TelemetrySensorValueMapperTests.cs`
+- Create: `Control.Tests.Unit/Handlers/TelemetryBatchInsertTests.cs`
+- Create: `Control.Tests.Integration/Telemetry/StoreTelemetryDataHandlerTests.cs`
 
 **Interfaces:**
 - Produces: `TelemetrySensorValueMapper.Map(string parameterName, string rawValue, CachedTemplate? template) → (decimal? Numeric, string? Text)`
@@ -1309,15 +1309,15 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 - [ ] **Step 1: Падающие unit-тесты маппера (перенос из старого handler-теста)**
 
-Создать `Wintime.Control.Tests.Unit/Handlers/TelemetrySensorValueMapperTests.cs`:
+Создать `Control.Tests.Unit/Handlers/TelemetrySensorValueMapperTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Infrastructure.Handlers;
-using Wintime.Control.Tests.Unit.Helpers;
+using Control.Infrastructure.Handlers;
+using Control.Tests.Unit.Helpers;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Handlers;
+namespace Control.Tests.Unit.Handlers;
 
 public class TelemetrySensorValueMapperTests
 {
@@ -1388,15 +1388,15 @@ public class TelemetrySensorValueMapperTests
 
 - [ ] **Step 2: Падающие unit-тесты команды вставки**
 
-Создать `Wintime.Control.Tests.Unit/Handlers/TelemetryBatchInsertTests.cs`:
+Создать `Control.Tests.Unit/Handlers/TelemetryBatchInsertTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using NpgsqlTypes;
-using Wintime.Control.Infrastructure.Handlers;
+using Control.Infrastructure.Handlers;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Handlers;
+namespace Control.Tests.Unit.Handlers;
 
 public class TelemetryBatchInsertTests
 {
@@ -1439,13 +1439,13 @@ public class TelemetryBatchInsertTests
 
 - [ ] **Step 3: Реализация маппера**
 
-Создать `Wintime.Control.Infrastructure/Handlers/TelemetrySensorValueMapper.cs`:
+Создать `Control.Infrastructure/Handlers/TelemetrySensorValueMapper.cs`:
 
 ```csharp
 using System.Globalization;
-using Wintime.Control.Core.Cache;
+using Control.Core.Cache;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 /// <summary>
 /// Чистое отображение сырого значения сигнала в (ValueNumeric, ValueText)
@@ -1483,13 +1483,13 @@ public static class TelemetrySensorValueMapper
 
 - [ ] **Step 4: Реализация команды вставки**
 
-Создать `Wintime.Control.Infrastructure/Handlers/TelemetryBatchInsert.cs`:
+Создать `Control.Infrastructure/Handlers/TelemetryBatchInsert.cs`:
 
 ```csharp
 using Npgsql;
 using NpgsqlTypes;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 /// <summary>
 /// Один параметризованный INSERT через многомерный unnest (PZP-39):
@@ -1524,16 +1524,16 @@ public static class TelemetryBatchInsert
 
 - [ ] **Step 5: Финальная версия `StoreTelemetryDataHandler`**
 
-Полностью заменить `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs`:
+Полностью заменить `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 {
@@ -1601,28 +1601,28 @@ public class StoreTelemetryDataHandler : IStoreTelemetryDataHandler
 
 - [ ] **Step 6: Запустить unit-тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Unit`
 Expected: PASS (новые маппер/команда; старый handler-тест удалён).
 
 - [ ] **Step 7: Интеграционные тесты записи**
 
-Создать `Wintime.Control.Tests.Integration/Telemetry/StoreTelemetryDataHandlerTests.cs`:
+Создать `Control.Tests.Integration/Telemetry/StoreTelemetryDataHandlerTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Wintime.Control.Core.Cache;
-using Wintime.Control.Core.DTOs.Imm;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Handlers;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Cache;
+using Control.Core.DTOs.Imm;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Handlers;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Telemetry;
+namespace Control.Tests.Integration.Telemetry;
 
 [Collection("Integration")]
 public class StoreTelemetryDataHandlerTests : IClassFixture<IntegrationTestFactory>
@@ -1798,15 +1798,15 @@ public class StoreTelemetryDataHandlerTests : IClassFixture<IntegrationTestFacto
 }
 ```
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests|FullyQualifiedName~MqttPipelineTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests|FullyQualifiedName~MqttPipelineTests"`
 Expected: PASS (pipeline-тесты подтверждают, что конвейер работает через новую запись).
 
-> Сигнатуры проверены по исходникам: `SensorTemplate(Name, ParameterName, ParameterType, Threshold, AllowedValues, Required)` (`Wintime.Control.Core/Entities/SensorTemplate.cs`) и `CachedTemplate(Id, Name, UpdatedAt, DeviceTimeoutSeconds, Sensors)` (`Wintime.Control.Core/Cache/CachedTemplate.cs`); литералы выше им соответствуют.
+> Сигнатуры проверены по исходникам: `SensorTemplate(Name, ParameterName, ParameterType, Threshold, AllowedValues, Required)` (`Control.Core/Entities/SensorTemplate.cs`) и `CachedTemplate(Id, Name, UpdatedAt, DeviceTimeoutSeconds, Sensors)` (`Control.Core/Cache/CachedTemplate.cs`); литералы выше им соответствуют.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers Wintime.Control.Tests.Unit/Handlers Wintime.Control.Tests.Integration/Telemetry/StoreTelemetryDataHandlerTests.cs
+git add Control.Infrastructure/Handlers Control.Tests.Unit/Handlers Control.Tests.Integration/Telemetry/StoreTelemetryDataHandlerTests.cs
 git commit -m "feat(telemetry): пакетная запись через unnest с идемпотентностью (PZP-39)
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -1817,10 +1817,10 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 5: Оконное чтение и пакетный carry-in (per-stream LATERAL)
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Imm/TelemetryPointRow.cs`
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs` (ctor + `GetTelemetryDashboard`)
-- Modify: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs` (SQL-проба + MaxPoints)
-- Test: `Wintime.Control.Tests.Integration/Imm/TelemetryDashboardTests.cs`
+- Create: `Control.Core/DTOs/Imm/TelemetryPointRow.cs`
+- Modify: `Control.API/Controllers/ImmController.cs` (ctor + `GetTelemetryDashboard`)
+- Modify: `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs` (SQL-проба + MaxPoints)
+- Test: `Control.Tests.Integration/Imm/TelemetryDashboardTests.cs`
 
 **Interfaces:**
 - Consumes: `ITelemetryStreamResolver.ResolveForReadAsync` (Task 3), `TelemetryStream`/`Telemetry` (Task 1).
@@ -1829,10 +1829,10 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 - [ ] **Step 1: Строка результата SQL**
 
-Создать `Wintime.Control.Core/DTOs/Imm/TelemetryPointRow.cs`:
+Создать `Control.Core/DTOs/Imm/TelemetryPointRow.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Imm;
+namespace Control.Core.DTOs.Imm;
 
 /// <summary>Строка результата SQL-запроса телеметрии окна/carry-in (PZP-39). Имена колонок = именам свойств.</summary>
 public sealed class TelemetryPointRow
@@ -1846,7 +1846,7 @@ public sealed class TelemetryPointRow
 
 - [ ] **Step 2: Финальная версия `GetTelemetryDashboard`**
 
-В `Wintime.Control.API/Controllers/ImmController.cs`:
+В `Control.API/Controllers/ImmController.cs`:
 
 1. Добавить поле и параметр конструктора:
 
@@ -1943,7 +1943,7 @@ public sealed class TelemetryPointRow
 
 - [ ] **Step 3: SQL-проба и маленький MaxPoints в тестовой фабрике**
 
-В `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`:
+В `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`:
 
 1. В `ConfigureWebHost` внутри `builder.ConfigureServices(...)` изменить регистрацию контекста:
 
@@ -2007,7 +2007,7 @@ public static class TelemetryTableSqlProbe
 
 - [ ] **Step 4: Новые тесты дашборда**
 
-Добавить в `Wintime.Control.Tests.Integration/Imm/TelemetryDashboardTests.cs`:
+Добавить в `Control.Tests.Integration/Imm/TelemetryDashboardTests.cs`:
 
 ```csharp
     [Fact]
@@ -2153,17 +2153,17 @@ public static class TelemetryTableSqlProbe
     }
 ```
 
-Добавить `using Wintime.Control.Tests.Integration.Infrastructure;` уже есть; добавить `using Wintime.Control.Core.Entities;` есть (`TelemetryStream` доступен через `Wintime.Control.Core.Entities`).
+Добавить `using Control.Tests.Integration.Infrastructure;` уже есть; добавить `using Control.Core.Entities;` есть (`TelemetryStream` доступен через `Control.Core.Entities`).
 
 - [ ] **Step 5: Запустить тесты дашборда**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TelemetryDashboardTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TelemetryDashboardTests"`
 Expected: все тесты PASS (старые + 5 новых).
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Imm/TelemetryPointRow.cs Wintime.Control.API/Controllers/ImmController.cs Wintime.Control.Tests.Integration
+git add Control.Core/DTOs/Imm/TelemetryPointRow.cs Control.API/Controllers/ImmController.cs Control.Tests.Integration
 git commit -m "feat(telemetry): per-stream чтение окна и пакетный carry-in (PZP-39)
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -2309,7 +2309,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 - [ ] **Step 1: Полная сборка и все тесты без фильтрации**
 
-Run: `dotnet build && dotnet test Wintime.Control.Tests.Unit && dotnet test Wintime.Control.Tests.Integration`
+Run: `dotnet build && dotnet test Control.Tests.Unit && dotnet test Control.Tests.Integration`
 Expected: 0 ошибок, все тесты PASS. Любая неудача — исправить до продолжения, фильтровать/пропускать нельзя.
 
 - [ ] **Step 2: Объёмная репетиция на копии продуктовой БД (вручную, с пользователем)**
@@ -2317,7 +2317,7 @@ Expected: 0 ошибок, все тесты PASS. Любая неудача — 
 На отдельной копии базы (~170 млн строк), не на работающем продуктовом экземпляре:
 
 1. **До `Up`** зафиксировать: точное число строк; heap/каждый индекс/total (`pg_relation_size`, `pg_indexes_size`, `pg_total_relation_size` + per-index `pg_relation_size(indexrelid)` из `pg_stat_user_indexes`); свободное место на диске и WAL-позицию; актуализировать статистику старой таблицы (`ANALYZE "Telemetry";`) и зафиксировать планы текущих оконных и seed-запросов.
-2. Применить `Up` штатным runner (`dotnet run --project Wintime.Control.Migrations`), зафиксировав длительность, пиковый расход диска и объём WAL.
+2. Применить `Up` штатным runner (`dotnet run --project Control.Migrations`), зафиксировав длительность, пиковый расход диска и объём WAL.
 3. **Баланс и значения:**
    - `строки до = строки после + удалённые физические повторы`;
    - число строк каждого потока = числу различных timestamp исходной пары;

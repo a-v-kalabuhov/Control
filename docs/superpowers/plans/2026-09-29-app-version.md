@@ -57,12 +57,12 @@ Expected: пустой вывод.
 
 - [ ] **Step 4: Собрать решение и прогнать unit-тесты**
 
-Run: `dotnet build Wintime.Control.sln -c Debug` → Expected: `Build succeeded`, 0 ошибок.
-Run: `dotnet test Wintime.Control.Tests.Unit` → Expected: все тесты зелёные.
+Run: `dotnet build Control.sln -c Debug` → Expected: `Build succeeded`, 0 ошибок.
+Run: `dotnet test Control.Tests.Unit` → Expected: все тесты зелёные.
 
 - [ ] **Step 5: Проверить, что версия попала в сборку**
 
-Run (PowerShell): `[System.Reflection.AssemblyName]::GetAssemblyName((Resolve-Path "Wintime.Control.API/bin/Debug/net9.0/Wintime.Control.API.dll")).Version`
+Run (PowerShell): `[System.Reflection.AssemblyName]::GetAssemblyName((Resolve-Path "Control.API/bin/Debug/net9.0/Control.API.dll")).Version`
 Expected: `Major 0, Minor 9, Build 0, Revision 0`.
 
 - [ ] **Step 6: Commit**
@@ -77,8 +77,8 @@ git commit -m "build: single VERSION file drives .NET assembly version"
 ### Task 2: `formatAppVersion` (чистая функция, TDD)
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/appVersion.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/appVersion.spec.js`
+- Create: `Control-Frontend/src/utils/appVersion.js`
+- Test: `Control-Frontend/src/utils/__tests__/appVersion.spec.js`
 
 **Interfaces:**
 - Produces: `formatAppVersion({ version: string, buildDate: string, commit: string }) → { label: string, tooltip: string }`. `buildDate` — ISO-строка или `''` (dev); `commit` — короткий хэш или `''`.
@@ -112,7 +112,7 @@ describe('formatAppVersion', () => {
 
 - [ ] **Step 2: Запустить тест — должен упасть**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/utils/__tests__/appVersion.spec.js`
+Run: `cd Control-Frontend; npx vitest run src/utils/__tests__/appVersion.spec.js`
 Expected: FAIL — `Failed to resolve import "../appVersion"`.
 
 - [ ] **Step 3: Реализация**
@@ -141,7 +141,7 @@ Expected: 3 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/utils/appVersion.js Wintime-Control-Frontend/src/utils/__tests__/appVersion.spec.js
+git add Control-Frontend/src/utils/appVersion.js Control-Frontend/src/utils/__tests__/appVersion.spec.js
 git commit -m "feat(ui): formatAppVersion helper"
 ```
 
@@ -150,9 +150,9 @@ git commit -m "feat(ui): formatAppVersion helper"
 ### Task 3: Вшивание констант в Vite + отображение под CONTROL
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/vite.config.js` (весь файл)
-- Create: `Wintime-Control-Frontend/src/utils/buildInfo.js`
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue:9-11` (блок логотипа) + `<script setup>`
+- Modify: `Control-Frontend/vite.config.js` (весь файл)
+- Create: `Control-Frontend/src/utils/buildInfo.js`
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue:9-11` (блок логотипа) + `<script setup>`
 
 **Interfaces:**
 - Consumes: `VERSION` (Task 1), `formatAppVersion` (Task 2).
@@ -195,7 +195,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
-    outDir: '../Wintime.Control.API/wwwroot',
+    outDir: '../Control.API/wwwroot',
     emptyOutDir: true
   },
   server: {
@@ -252,12 +252,12 @@ import { appVersion } from '@/utils/buildInfo'
 
 - [ ] **Step 4: Прогнать все фронт-тесты**
 
-Run: `cd Wintime-Control-Frontend; npm test`
+Run: `cd Control-Frontend; npm test`
 Expected: все зелёные (в т.ч. 3 новых из Task 2).
 
 - [ ] **Step 5: Production-сборка содержит версию**
 
-Run: `npm run build`, затем `Select-String -Path ../Wintime.Control.API/wwwroot/assets/*.js -Pattern '0\.9\.0' -List | Select-Object -First 1`
+Run: `npm run build`, затем `Select-String -Path ../Control.API/wwwroot/assets/*.js -Pattern '0\.9\.0' -List | Select-Object -First 1`
 Expected: сборка успешна, найдено совпадение.
 
 Примечание: `wwwroot` — артефакт сборки; не коммитить, если он в `.gitignore` (проверить `git status`).
@@ -270,7 +270,7 @@ Expected: под CONTROL — `v0.9.0 · dev`, при наведении — `com
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/vite.config.js Wintime-Control-Frontend/src/utils/buildInfo.js Wintime-Control-Frontend/src/layouts/DefaultLayout.vue
+git add Control-Frontend/vite.config.js Control-Frontend/src/utils/buildInfo.js Control-Frontend/src/layouts/DefaultLayout.vue
 git commit -m "feat(ui): show app version and build date under CONTROL logo"
 ```
 
@@ -307,8 +307,8 @@ Write-Host "==> Version: $Tag"
 ```powershell
 # 4. Docker build (версия + latest)
 Write-Host "==> Building Docker images..."
-docker build -f Wintime.Control.API/Dockerfile.prod -t "$Registry/api:$Tag" -t "$Registry/api:latest" .
-docker build -f Wintime.Control.Emulator/Dockerfile.prod -t "$Registry/emulator:$Tag" -t "$Registry/emulator:latest" .
+docker build -f Control.API/Dockerfile.prod -t "$Registry/api:$Tag" -t "$Registry/api:latest" .
+docker build -f Control.Emulator/Dockerfile.prod -t "$Registry/emulator:$Tag" -t "$Registry/emulator:latest" .
 
 # 5. Push
 Write-Host "==> Pushing to GHCR..."
@@ -359,5 +359,5 @@ git commit -m "build: tag images with VERSION, print version in pilot build"
 
 ### Финал
 
-- [ ] `dotnet build Wintime.Control.sln` и `npm test` — зелёные.
+- [ ] `dotnet build Control.sln` и `npm test` — зелёные.
 - [ ] Push ветки `feature/app-version`, PR в `master` через `gh pr create`.

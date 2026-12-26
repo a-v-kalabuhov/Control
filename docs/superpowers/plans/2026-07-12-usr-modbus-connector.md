@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Достроить над готовым ядром `UsrConnector.Core` верхний слой интеграции с Wintime Control: публикацию `MachineState` как телеметрии в MQTT-контракте Control для множества ТПА одновременно, в кроссплатформенном контейнере.
+**Goal:** Достроить над готовым ядром `UsrConnector.Core` верхний слой интеграции с Control: публикацию `MachineState` как телеметрии в MQTT-контракте Control для множества ТПА одновременно, в кроссплатформенном контейнере.
 
 **Architecture:** Ядро (`UsrConnector.Core` + тесты) переносится и переименовывается в `Wintime.Connector.UsrModbus.Core(.Tests)` — семантика автомата **не меняется**. Новый Host-проект `Wintime.Connector.UsrModbus` (Generic Host + `BackgroundService`): `IMachineSource` (Control API или файл) даёт список ТПА → по `ConnectorAlias` грузится локальный `config/<alias>.json` → на каждый ТПА свой `ConnectorEngine` (все опрашиваются одновременно, `Task.WhenAll`) → `StateTelemetryMapper` превращает `MachineState` в `{mode, sensors}` → `MqttPublisher` шлёт в `control/imm/{immId}/telemetry`. В `Offline` публикация подавляется.
 
@@ -1154,7 +1154,7 @@ Expected: образ собирается без ошибок. Если Docker �
 ```markdown
 ## Host-слой (Wintime.Connector.UsrModbus)
 
-Верхний слой над ядром: интеграция с Wintime Control.
+Верхний слой над ядром: интеграция с Control.
 - Источник ТПА: `IMachineSource` — `ControlApiClient` (GET /api/connectors/usr-modbus/machines,
   X-Api-Key) или `FileMachineSource` (Source="file").
 - Связка: `ConnectorAlias` → `config/<alias>.json` (формат ядра) через `AliasConfigLoader`.

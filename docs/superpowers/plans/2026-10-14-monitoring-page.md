@@ -12,21 +12,21 @@
 
 ## Global Constraints
 
-- Только frontend (`Wintime-Control-Frontend`), backend не меняется.
+- Только frontend (`Control-Frontend`), backend не меняется.
 - Маршрут `monitoring`, name `Monitoring`, `meta: { roles: ['Admin', 'Manager'], title: 'Мониторинг' }`.
 - Маршрут `imm/:id/telemetry` (`ImmTelemetry`) удаляется.
 - Query-ключи: `imm` (id ТПА), `from` (значение `'card'`).
 - Список ТПА в поле — только действующие: `immApi.getList({ isActive: true })`.
 - Пункт меню и кнопка «Телеметрия» в карточке — только `Admin`/`Manager`.
-- Все команды — из каталога `Wintime-Control-Frontend`.
+- Все команды — из каталога `Control-Frontend`.
 
 ---
 
 ### Task 1: Чистые функции навигации `monitoringNav`
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/monitoringNav.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/monitoringNav.spec.js`
+- Create: `Control-Frontend/src/utils/monitoringNav.js`
+- Test: `Control-Frontend/src/utils/__tests__/monitoringNav.spec.js`
 
 **Interfaces:**
 - Produces:
@@ -137,9 +137,9 @@ git commit -m "feat(monitoring): query helpers for card <-> monitoring navigatio
 ### Task 2: Страница мониторинга — маршрут, меню, поле «ТПА», кнопка «Назад»
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/router/index.js:58-63` (маршрут `ImmTelemetry`)
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue:24-28` (после пункта «Дашборд»)
-- Modify: `Wintime-Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue` (переписать template и script целиком, `<style>` не трогать)
+- Modify: `Control-Frontend/src/router/index.js:58-63` (маршрут `ImmTelemetry`)
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue:24-28` (после пункта «Дашборд»)
+- Modify: `Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue` (переписать template и script целиком, `<style>` не трогать)
 
 **Interfaces:**
 - Consumes: `monitoringQueryWithImm`, `showBackToCard` из Task 1; `immApi.getList(params)`, `immApi.getById(id)` из `@/api/imm`; `telemetryApi.getSignals(id)`, `telemetryApi.getDashboard(id, {...})` из `@/api/telemetry`.
@@ -580,8 +580,8 @@ git commit -m "feat(monitoring): monitoring page with IMM selector and back-to-c
 ### Task 3: Дашборд открывает карточку по `?imm=`, карточка ведёт на мониторинг
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/dashboard/DashboardView.vue:191-202` (импорты, состояние), `:277-281` (`onMounted`), конец `<script setup>` (watch-и)
-- Modify: `Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue:70` (кнопка), `:81-109` (импорты, `goToTelemetry`)
+- Modify: `Control-Frontend/src/views/dashboard/DashboardView.vue:191-202` (импорты, состояние), `:277-281` (`onMounted`), конец `<script setup>` (watch-и)
+- Modify: `Control-Frontend/src/views/dashboard/ImmDetailModal.vue:70` (кнопка), `:81-109` (импорты, `goToTelemetry`)
 
 **Interfaces:**
 - Consumes: `dashboardQueryWithoutImm` из Task 1; маршрут `Monitoring` из Task 2; переход «Назад» → `{ name: 'Dashboard', query: { imm } }` из Task 2.
@@ -721,9 +721,9 @@ git commit -m "feat(monitoring): open IMM card from ?imm and link card to monito
 
 Из корня репозитория (каждое — в отдельном терминале):
 ```powershell
-dotnet run --project Wintime.Control.API
-dotnet run --project Wintime.Control.Emulator
-cd Wintime-Control-Frontend; npm run dev
+dotnet run --project Control.API
+dotnet run --project Control.Emulator
+cd Control-Frontend; npm run dev
 ```
 Открыть `http://localhost:3000`, войти как Manager или Admin.
 

@@ -8,7 +8,7 @@ $ScriptDir   = $PSScriptRoot
 $ControlRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 $OutDir      = Join-Path $ScriptDir "package\initdb-report"
 $Container   = "wtctrl-report-dump-build"
-$Db          = "WintimeControl_ReportTest"
+$Db          = "Control_ReportTest"
 $Port        = 55432
 
 function Remove-BuildContainer {
@@ -42,11 +42,11 @@ try {
 
     docker cp (Join-Path $ControlRoot "seed_equipment_report.sql") "${Container}:/tmp/seed.sql"
 
-    Write-Host "==> 2/4 Схема через Wintime.Control.Migrations..."
+    Write-Host "==> 2/4 Схема через Control.Migrations..."
     $previousConnectionString = [Environment]::GetEnvironmentVariable("ConnectionStrings__DefaultConnection", "Process")
     try {
         $env:ConnectionStrings__DefaultConnection = "Host=127.0.0.1;Port=$Port;Database=$Db;Username=postgres;Password=build;"
-        dotnet run --project (Join-Path $ControlRoot "Wintime.Control.Migrations") -c Release
+        dotnet run --project (Join-Path $ControlRoot "Control.Migrations") -c Release
     }
     finally {
         [Environment]::SetEnvironmentVariable("ConnectionStrings__DefaultConnection", $previousConnectionString, "Process")

@@ -12,21 +12,21 @@
 
 ## Global Constraints
 
-- Production-код, схема БД, API и существующие тестовые утверждения **не меняются** (TD-06: схему применяет только `Wintime.Control.Migrations`; `Program.cs` только прикладные сиды и уже не вызывает `Migrate`).
+- Production-код, схема БД, API и существующие тестовые утверждения **не меняются** (TD-06: схему применяет только `Control.Migrations`; `Program.cs` только прикладные сиды и уже не вызывает `Migrate`).
 - Не добавлять: параллелизм проектов, `--parallel`, снятие `[Collection("Integration")]`, `maxParallelThreads`, `.WithReuse(true)`, Respawn, общую БД на все тесты, настройки PostgreSQL кроме tmpfs на 1B.
 - `.github/workflows/ci.yml` и команды запуска Unit → Integration не меняются.
 - Образ PostgreSQL — ровно `postgres:16-alpine` (единственная точка конфигурации после рефакторинга).
-- Имена тестовых БД формируются только кодом: `"wintime_it_" + Guid.NewGuid().ToString("N")`; SQL-идентификаторы всегда в двойных кавычках.
+- Имена тестовых БД формируются только кодом: `"control_it_" + Guid.NewGuid().ToString("N")`; SQL-идентификаторы всегда в двойных кавычках.
 - `CREATE DATABASE` и `DROP DATABASE` выполняются отдельными командами вне транзакции. `DROP` — `DROP DATABASE IF EXISTS "name" WITH (FORCE)` (PostgreSQL 16).
 - Resource Reaper обязателен: `TESTCONTAINERS_RYUK_DISABLED=true` / отключённый Reaper = faulted initialization до выдачи lease, без fallback. Fallback на localhost/development/production БД запрещён.
 - Первичное исключение сохраняется и пробрасывается с исходным stack trace (`ExceptionDispatchInfo`); вторичные ошибки очистки не заменяют первичную; несколько ошибок очистки без первичной → `AggregateException`.
 - Ненулевой код `MigrationRunner.RunAsync` = faulted initialization этапа миграций; строка подключения в сообщения об ошибках не включается.
 - Fault injection тестируется только на отдельном экземпляре фабрики через test-only точки расширения; process-wide lazy-инициализаторы `IntegrationPostgresServer` в faulted state НЕ переводятся.
 - В API Testcontainers 4.4.0: `ResourceReaper.GetAndStartDefaultAsync(IDockerEndpointAuthenticationConfiguration, ILogger, bool, CancellationToken)`; `TestcontainersSettings.ResourceReaperEnabled` (`DotNet.Testcontainers.Configurations`); `new DockerEndpointAuthenticationProvider().GetAuthConfig()` (`DotNet.Testcontainers.Builders`); `ResourceReaper.SessionId`; `IContainer.Id`.
-- Тестовый проект ссылается на `Wintime.Control.API` и `Wintime.Control.Migrations` — `MigrationRunner` и `Program` доступны напрямую.
+- Тестовый проект ссылается на `Control.API` и `Control.Migrations` — `MigrationRunner` и `Program` доступны напрямую.
 - Память Docker VM ≈ 16 ГБ (проверено `docker info`); приёмка 1B включает отсутствие OOM.
 - Каждый коммит: `git add` только файлов задачи; сообщение на русском в стиле репозитория; в конце строка `Co-Authored-By: Claude Code <noreply@anthropic.com>`.
-- Команды сборки/тестов запускаются из корня репозитория; полные прогоны — только с `--no-build` после `dotnet build Wintime.Control.sln`.
+- Команды сборки/тестов запускаются из корня репозитория; полные прогоны — только с `--no-build` после `dotnet build Control.sln`.
 - Integration-тесты не запускать параллельно с другой тяжёлой нагрузкой (Vitest и т.п.) — перегрузка CPU ломает таймауты Docker/Testcontainers.
 
 ---
@@ -45,16 +45,16 @@ Expected: вывод JSON образа (если нет — `docker pull postgre
 
 - [ ] **Step 2: Собрать решение один раз**
 
-Run: `dotnet build Wintime.Control.sln`
+Run: `dotnet build Control.sln`
 Expected: `Build succeeded`, 0 ошибок.
 
 - [ ] **Step 3: Три базовых прогона с TRX**
 
 Run (PowerShell, последовательно):
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-baseline-1.trx"
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-baseline-2.trx"
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-baseline-3.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-baseline-1.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-baseline-2.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-baseline-3.trx"
 ```
 Expected: каждый прогон пишет общее wall-clock время; падения (если есть) записываются в baseline-файл.
 
@@ -78,9 +78,9 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 Рефакторинг без изменения поведения: код из `IntegrationTestFactory` выделяется в статические компоненты, чтобы их мог использовать и фабрика классов, и инициализационный хост эталонной БД (Task 4).
 
 **Files:**
-- Create: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestHostConfiguration.cs`
-- Create: `Wintime.Control.Tests.Integration/Infrastructure/TestUserSeed.cs`
-- Modify: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`
+- Create: `Control.Tests.Integration/Infrastructure/IntegrationTestHostConfiguration.cs`
+- Create: `Control.Tests.Integration/Infrastructure/TestUserSeed.cs`
+- Modify: `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`
 
 **Interfaces:**
 - Consumes: существующий `IntegrationTestFactory`.
@@ -94,11 +94,11 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Services;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Services;
 
-namespace Wintime.Control.Tests.Integration.Infrastructure;
+namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Общая замена сервисов для тестовых WebApplicationFactory: строка подключения
@@ -147,10 +147,10 @@ internal static class IntegrationTestHostConfiguration
 ```csharp
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
+using Control.Core.Entities;
+using Control.Core.Enums;
 
-namespace Wintime.Control.Tests.Integration.Infrastructure;
+namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Общий идемпотентный сид тестовых пользователей. Вызывается при подготовке
@@ -213,17 +213,17 @@ internal static class TestUserSeed
         await SeedTestEntitiesAsync(scope.ServiceProvider);
 ```
 - Удалить приватный `RemoveHostedServicesByName` из фабрики.
-- Убрать ставшие неиспользуемыми `using` (`Microsoft.AspNetCore.Identity`, `Wintime.Control.Core.Entities` оставить — используется в `SeedTestEntitiesAsync` через `Template`; `Wintime.Control.Core.Enums` больше не нужен — проверить по компилятору).
+- Убрать ставшие неиспользуемыми `using` (`Microsoft.AspNetCore.Identity`, `Control.Core.Entities` оставить — используется в `SeedTestEntitiesAsync` через `Template`; `Control.Core.Enums` больше не нужен — проверить по компилятору).
 
 - [ ] **Step 4: Собрать и прогнать один класс**
 
-Run: `dotnet build Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~AppInfoTests"`
+Run: `dotnet build Control.Tests.Integration && dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~AppInfoTests"`
 Expected: сборка без ошибок; оба теста `AppInfoTests` зелёные.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Infrastructure/
+git add Control.Tests.Integration/Infrastructure/
 git commit -m "refactor(tests): выделить общую настройку тестового хоста и сид пользователей
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -234,7 +234,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 2: `IntegrationTestDatabase` — lease БД
 
 **Files:**
-- Create: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestDatabase.cs`
+- Create: `Control.Tests.Integration/Infrastructure/IntegrationTestDatabase.cs`
 
 **Interfaces:**
 - Consumes: ничего из предыдущих задач; получает делегат удаления от сервера.
@@ -247,7 +247,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```csharp
 using Npgsql;
 
-namespace Wintime.Control.Tests.Integration.Infrastructure;
+namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Lease конкретной тестовой БД общего сервера. Никогда не останавливает контейнер.
@@ -313,13 +313,13 @@ internal sealed class IntegrationTestDatabase : IAsyncDisposable
 
 - [ ] **Step 2: Сборка**
 
-Run: `dotnet build Wintime.Control.Tests.Integration`
+Run: `dotnet build Control.Tests.Integration`
 Expected: без ошибок (класс пока не используется — тесты появятся в Task 3).
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestDatabase.cs
+git add Control.Tests.Integration/Infrastructure/IntegrationTestDatabase.cs
 git commit -m "test(infra): добавить lease IntegrationTestDatabase для общего сервера
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -330,8 +330,8 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 3: `IntegrationPostgresServer` — контейнер, Reaper, пустые БД
 
 **Files:**
-- Create: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs`
-- Test: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServerTests.cs`
+- Create: `Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs`
+- Test: `Control.Tests.Integration/Infrastructure/IntegrationPostgresServerTests.cs`
 
 **Interfaces:**
 - Consumes: `IntegrationTestDatabase` (Task 2).
@@ -355,7 +355,7 @@ using Npgsql;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Wintime.Control.Tests.Integration.Infrastructure;
+namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Тесты инфраструктуры общего PostgreSQL-сервера. Наблюдаемые БД, подключения
@@ -402,7 +402,7 @@ public class IntegrationPostgresServerTests
 
 - [ ] **Step 2: Убедиться, что тест не компилируется**
 
-Run: `dotnet build Wintime.Control.Tests.Integration`
+Run: `dotnet build Control.Tests.Integration`
 Expected: ошибка — `IntegrationPostgresServer` не существует.
 
 - [ ] **Step 3: Реализовать `IntegrationPostgresServer`**
@@ -416,7 +416,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
-namespace Wintime.Control.Tests.Integration.Infrastructure;
+namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Process-wide общий PostgreSQL-сервер integration-тестов: ровно один контейнер
@@ -425,7 +425,7 @@ namespace Wintime.Control.Tests.Integration.Infrastructure;
 /// </summary>
 internal static class IntegrationPostgresServer
 {
-    internal const string TemplateDatabaseName = "wintime_it_template_latest";
+    internal const string TemplateDatabaseName = "control_it_template_latest";
 
     private static readonly Lazy<Task<ServerState>> Server = new(
         StartServerAsync, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -492,7 +492,7 @@ internal static class IntegrationPostgresServer
             .ConnectionString;
     }
 
-    private static string NewDatabaseName() => "wintime_it_" + Guid.NewGuid().ToString("N");
+    private static string NewDatabaseName() => "control_it_" + Guid.NewGuid().ToString("N");
 
     private static async Task<ServerState> StartServerAsync()
     {
@@ -596,7 +596,7 @@ internal static class IntegrationPostgresServer
 
 - [ ] **Step 4: Собрать и прогнать тест**
 
-Run: `dotnet build Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"`
+Run: `dotnet build Control.Tests.Integration && dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"`
 Expected: PASS. `TemplateInitializationCount` остаётся 0 (сервер запущен, эталонная БД не тронута).
 
 - [ ] **Step 5: Добавить тесты `DisposedDatabase_IsRemoved` и `ConcurrentCreateAndDispose_UsesOneContainerAndUniqueNames`**
@@ -648,13 +648,13 @@ Expected: PASS. `TemplateInitializationCount` остаётся 0 (сервер �
 
 - [ ] **Step 6: Прогнать весь инфраструктурный файл**
 
-Run: `dotnet build Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~IntegrationPostgresServerTests"`
+Run: `dotnet build Control.Tests.Integration && dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~IntegrationPostgresServerTests"`
 Expected: 3 PASS.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServerTests.cs
+git add Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs Control.Tests.Integration/Infrastructure/IntegrationPostgresServerTests.cs
 git commit -m "test(infra): общий PostgreSQL-сервер с обязательным Reaper и пустыми БД
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -665,9 +665,9 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 4: Эталонная БД — подготовка и клонирование
 
 **Files:**
-- Create: `Wintime.Control.Tests.Integration/Infrastructure/TemplateDatabaseInitializer.cs`
-- Modify: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs` (реализация `InitializeTemplateAsync`)
-- Test: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServerTests.cs`
+- Create: `Control.Tests.Integration/Infrastructure/TemplateDatabaseInitializer.cs`
+- Modify: `Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs` (реализация `InitializeTemplateAsync`)
+- Test: `Control.Tests.Integration/Infrastructure/IntegrationPostgresServerTests.cs`
 
 **Interfaces:**
 - Consumes: `IntegrationPostgresServer` (Task 3), `IntegrationTestHostConfiguration.Configure` и `TestUserSeed.SeedAsync` (Task 1).
@@ -684,9 +684,9 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
         await using var db = await IntegrationPostgresServer.CreateLatestDatabaseAsync();
 
         // Схема применена существующим MigrationRunner: история совпадает со сборкой ControlDbContext.
-        var expected = new Wintime.Control.Infrastructure.Data.ControlDbContext(
+        var expected = new Control.Infrastructure.Data.ControlDbContext(
                 new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<
-                    Wintime.Control.Infrastructure.Data.ControlDbContext>()
+                    Control.Infrastructure.Data.ControlDbContext>()
                 .UseNpgsql(db.ConnectionString).Options)
             .Database.GetMigrations().OrderBy(id => id).ToArray();
 
@@ -720,7 +720,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 - [ ] **Step 2: Убедиться, что тест падает**
 
-Run: `dotnet build Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~LatestTemplate_ContainsRunnerSchemaAndApplicationSeed"`
+Run: `dotnet build Control.Tests.Integration && dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~LatestTemplate_ContainsRunnerSchemaAndApplicationSeed"`
 Expected: FAIL с `NotImplementedException` из `InitializeTemplateAsync`.
 
 - [ ] **Step 3: Создать `TemplateDatabaseInitializer.cs`**
@@ -731,9 +731,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using Wintime.Control.Migrations;
+using Control.Migrations;
 
-namespace Wintime.Control.Tests.Integration.Infrastructure;
+namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Однократная подготовка эталонной БД последней схемы: MigrationRunner,
@@ -877,7 +877,7 @@ internal static class TemplateDatabaseInitializer
 
 - [ ] **Step 4: Прогнать тест**
 
-Run: `dotnet build Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~LatestTemplate_ContainsRunnerSchemaAndApplicationSeed"`
+Run: `dotnet build Control.Tests.Integration && dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~LatestTemplate_ContainsRunnerSchemaAndApplicationSeed"`
 Expected: PASS. Если quiesce не сходится — диагностировать по сообщению таймаута (не снимать проверку).
 
 - [ ] **Step 5: Добавить тесты изоляции и quiesce**
@@ -962,14 +962,14 @@ Expected: PASS. Если quiesce не сходится — диагностир�
         await using (var cmd = new NpgsqlCommand(
             "SELECT datallowconn FROM pg_database WHERE datname = @name", admin))
         {
-            cmd.Parameters.AddWithValue("name", "wintime_it_template_latest");
+            cmd.Parameters.AddWithValue("name", "control_it_template_latest");
             (await cmd.ExecuteScalarAsync()).Should().Be(false);
         }
         await using (var cmd = new NpgsqlCommand(
             "SELECT COUNT(*) FROM pg_stat_activity " +
             "WHERE datname = @name AND pid <> pg_backend_pid()", admin))
         {
-            cmd.Parameters.AddWithValue("name", "wintime_it_template_latest");
+            cmd.Parameters.AddWithValue("name", "control_it_template_latest");
             (await cmd.ExecuteScalarAsync()).Should().Be(0L);
         }
 
@@ -983,13 +983,13 @@ Expected: PASS. Если quiesce не сходится — диагностир�
 
 - [ ] **Step 6: Прогнать все инфраструктурные тесты**
 
-Run: `dotnet build Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~IntegrationPostgresServerTests"`
+Run: `dotnet build Control.Tests.Integration && dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~IntegrationPostgresServerTests"`
 Expected: 6 PASS (включая тесты Task 3).
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Infrastructure/
+git add Control.Tests.Integration/Infrastructure/
 git commit -m "test(infra): эталонная БД через MigrationRunner с quiesce и клонированием
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -1000,7 +1000,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 5: `IntegrationTestFactory` на клоне эталонной БД
 
 **Files:**
-- Modify: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`
+- Modify: `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`
 
 **Interfaces:**
 - Consumes: `IntegrationPostgresServer.CreateLatestDatabaseAsync` (Task 4), `IntegrationTestDatabase` (Task 2), `IntegrationTestHostConfiguration.Configure` + `TestUserSeed.SeedAsync` (Task 1).
@@ -1017,13 +1017,13 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.Entities;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
 using Xunit;
 using Task = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Tests.Integration.Infrastructure;
+namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Фабрика WebApplicationFactory на клоне эталонной БД общего PostgreSQL-сервера.
@@ -1139,23 +1139,23 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
 
 Run:
 ```powershell
-dotnet build Wintime.Control.Tests.Integration
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~AppInfoTests"
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~AuthControllerTests"
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~ShiftStaffingDefaultLeadApiTests"
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~UnplannedRunPersistenceTests"
+dotnet build Control.Tests.Integration
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~AppInfoTests"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~AuthControllerTests"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~ShiftStaffingDefaultLeadApiTests"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~UnplannedRunPersistenceTests"
 ```
 Expected: все зелёные (AppInfoTests — сценарий `WithWebHostBuilder`; ShiftStaffingDefaultLeadApiTests — `ControlledFactoryClock`; UnplannedRunPersistenceTests — класс вне коллекции). Допускается, что одиночный класс не стал быстрее (однократная подготовка эталонной БД).
 
 - [ ] **Step 3: Прогнать всю коллекцию Integration (без Migrations)**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName!~Migrations"`
+Run: `dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName!~Migrations"`
 Expected: зелёный; один контейнер на процесс. Migration-классы пока на собственных контейнерах и в фильтр не входят.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs
+git add Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs
 git commit -m "test(infra): IntegrationTestFactory на клоне эталонной БД общего сервера
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -1166,18 +1166,18 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 6: Migration-тесты на пустые БД общего сервера
 
 **Files:**
-- Modify: все 11 файлов `Wintime.Control.Tests.Integration/Migrations/*.cs`
+- Modify: все 11 файлов `Control.Tests.Integration/Migrations/*.cs`
 
 **Interfaces:**
 - Consumes: `IntegrationPostgresServer.CreateEmptyDatabaseAsync`, `IntegrationTestDatabase.ConnectionString` (Task 3).
-- Produces: ни один файл в `Wintime.Control.Tests.Integration` вне `IntegrationPostgresServer.cs` не содержит `PostgreSqlBuilder`/`PostgreSqlContainer`.
+- Produces: ни один файл в `Control.Tests.Integration` вне `IntegrationPostgresServer.cs` не содержит `PostgreSqlBuilder`/`PostgreSqlContainer`.
 
 Одинаковая трансформация каждого файла (пример — `AddProductsMigrationTests.cs`; в `MigrationRunnerTests.cs` поле называется `_postgres`):
 
 - [ ] **Step 1: Трансформировать все 11 файлов**
 
 В каждом файле:
-1. Удалить `using Testcontainers.PostgreSql;` и поле контейнера; добавить `using Wintime.Control.Tests.Integration.Infrastructure;`.
+1. Удалить `using Testcontainers.PostgreSql;` и поле контейнера; добавить `using Control.Tests.Integration.Infrastructure;`.
 2. Заменить жизненный цикл:
 
 ```csharp
@@ -1200,18 +1200,18 @@ SQL-сиды, проверки и ожидаемые ошибки миграци
 
 - [ ] **Step 2: Проверить отсутствие собственных контейнеров**
 
-Run (Grep): `PostgreSqlBuilder|PostgreSqlContainer` в `Wintime.Control.Tests.Integration/**/*.cs`
+Run (Grep): `PostgreSqlBuilder|PostgreSqlContainer` в `Control.Tests.Integration/**/*.cs`
 Expected: совпадения только в `Infrastructure/IntegrationPostgresServer.cs`.
 
 - [ ] **Step 3: Собрать и прогнать весь namespace Migrations**
 
-Run: `dotnet build Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations"`
+Run: `dotnet build Control.Tests.Integration && dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations"`
 Expected: все 32 migration-теста зелёные. Проверка `TemplateInitializationCount=0` в migration-only testhost здесь не выполняется — фильтр `~Migrations` не включает инфраструктурные тесты (namespace `Infrastructure`); эта приёмка — Task 8 Step 3.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Migrations/
+git add Control.Tests.Integration/Migrations/
 git commit -m "test(migrations): перевести migration-тесты на пустые БД общего сервера
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -1222,7 +1222,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 7: Fault-injection тесты очистки и ошибок
 
 **Files:**
-- Create: `Wintime.Control.Tests.Integration/Infrastructure/InfrastructureFaultInjectionTests.cs`
+- Create: `Control.Tests.Integration/Infrastructure/InfrastructureFaultInjectionTests.cs`
 
 **Interfaces:**
 - Consumes: `IntegrationTestFactory` + его test-only свойства (Task 5), `IntegrationPostgresServer` (Task 3–4).
@@ -1237,7 +1237,7 @@ using FluentAssertions;
 using Npgsql;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Infrastructure;
+namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Ошибки инициализации и очистки отдельной фабрики: компенсация lease,
@@ -1313,13 +1313,13 @@ public class InfrastructureFaultInjectionTests
 
 - [ ] **Step 2: Прогнать**
 
-Run: `dotnet build Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~InfrastructureFaultInjectionTests"`
+Run: `dotnet build Control.Tests.Integration && dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~InfrastructureFaultInjectionTests"`
 Expected: 3 PASS.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Infrastructure/InfrastructureFaultInjectionTests.cs
+git add Control.Tests.Integration/Infrastructure/InfrastructureFaultInjectionTests.cs
 git commit -m "test(infra): fault-injection тесты компенсации lease и сохранения первичной ошибки
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
@@ -1336,7 +1336,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 Run (PowerShell, отдельный процесс):
 ```powershell
 $env:TESTCONTAINERS_RYUK_DISABLED = "true"
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"
 $env:TESTCONTAINERS_RYUK_DISABLED = $null
 ```
 Expected: тест падает с `InvalidOperationException` этапа «проверка Resource Reaper»; `docker ps -a` не показывает нового контейнера `postgres:16-alpine` от этого прогона (частично созданного PostgreSQL-контейнера нет). Результат записать в `docs/superpowers/plans/integration-perf-baseline.md`.
@@ -1345,10 +1345,10 @@ Expected: тест падает с `InvalidOperationException` этапа «пр
 
 Run (PowerShell): полный прогон с TRX, затем сразу второй; после каждого, с ожиданием до 60 с для асинхронной работы Resource Reaper:
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-cleanup-1.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-cleanup-1.trx"
 Start-Sleep -Seconds 60
 docker ps -a --filter "label=org.testcontainers" # не должно быть контейнеров первого прогона
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-cleanup-2.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-cleanup-2.trx"
 Start-Sleep -Seconds 60
 docker ps -a --filter "label=org.testcontainers"
 ```
@@ -1356,7 +1356,7 @@ Expected: после каждого прогона ни запущенных, н
 
 - [ ] **Step 3: Migration-only testhost**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations|FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"`
+Run: `dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations|FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"`
 Expected: зелёный; в TRX output теста `EmptyDatabases_StartWithoutApplicationSchema`: `ContainerStartCount=1`, `TemplateInitializationCount=0`. Зафиксировать.
 
 - [ ] **Step 4: Ветка «сбой после частичного создания контейнера» — кодовая проверка**
@@ -1378,21 +1378,21 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 - [ ] **Step 1: Unit-тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Unit`
 Expected: зелёный (проект не затрагивался — подтверждение).
 
 - [ ] **Step 2: Полный прогон Integration**
 
-Run: `dotnet build Wintime.Control.sln && dotnet test Wintime.Control.Tests.Integration --no-build`
+Run: `dotnet build Control.sln && dotnet test Control.Tests.Integration --no-build`
 Expected: полностью зелёный, включая новые инфраструктурные тесты. Предсуществующие падения из baseline-файла не маскируются; новых падений быть не должно.
 
 - [ ] **Step 3: Точечные прогоны спеки**
 
 Run:
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations.AddProductsMigrationTests.AddProducts_MigratesExistingTypesOrdersAndTasks"
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~AppInfoTests"
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~ShiftStaffingDefaultLeadApiTests"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~Migrations.AddProductsMigrationTests.AddProducts_MigratesExistingTypesOrdersAndTasks"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~AppInfoTests"
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~ShiftStaffingDefaultLeadApiTests"
 ```
 Expected: один migration-метод, класс с `WithWebHostBuilder`, класс с `ControlledFactoryClock` — зелёные.
 
@@ -1413,9 +1413,9 @@ Expected: отсутствует; команды Unit → Integration не из�
 
 Run (PowerShell):
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-1.trx"
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-2.trx"
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-3.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-1.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-2.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1a-3.trx"
 ```
 
 - [ ] **Step 2: Анализ TRX и заполнение perf-файла**
@@ -1438,7 +1438,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ### Task 11: Подэтап 1B — tmpfs для каталога данных
 
 **Files:**
-- Modify: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs` (единственная строка конфигурации builder)
+- Modify: `Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs` (единственная строка конфигурации builder)
 
 - [ ] **Step 1: Добавить tmpfs mount**
 
@@ -1457,8 +1457,8 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 Run:
 ```powershell
-dotnet build Wintime.Control.Tests.Integration
-dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"
+dotnet build Control.Tests.Integration
+dotnet test Control.Tests.Integration --no-build --filter "FullyQualifiedName~EmptyDatabases_StartWithoutApplicationSchema"
 ```
 В отдельном окне во время прогона (или по логам контейнера до остановки): `docker inspect <ContainerId> --format "{{json .Mounts}}"` — содержит mount с `"Type":"tmpfs"` и `"Destination":"/var/lib/postgresql/data"`. ContainerId берётся из тестового output. На Docker Desktop поле `.HostConfig.Tmpfs` может быть `null` даже при активном tmpfs, поэтому проверяется фактический список `.Mounts`. Зафиксировать в perf-файле.
 
@@ -1466,10 +1466,10 @@ dotnet test Wintime.Control.Tests.Integration --no-build --filter "FullyQualifie
 
 Run:
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --no-build   # функциональная приёмка 1B
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-1.trx"
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-2.trx"
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-3.trx"
+dotnet test Control.Tests.Integration --no-build   # функциональная приёмка 1B
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-1.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-2.trx"
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-1b-3.trx"
 ```
 Expected: зелёный; нет OOM и ошибок записи; во время прогона `docker stats` не показывает роста памяти контейнера к лимиту Docker VM (≈16 ГБ). Зафиксировать фактическое потребление.
 
@@ -1480,7 +1480,7 @@ Expected: зелёный; нет OOM и ошибок записи; во врем
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs docs/superpowers/plans/integration-perf-baseline.md
+git add Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs docs/superpowers/plans/integration-perf-baseline.md
 git commit -m "test(infra): tmpfs для каталога данных общего PostgreSQL-сервера (1B)
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"

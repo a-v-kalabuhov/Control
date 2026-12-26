@@ -15,7 +15,7 @@ services:
     image: postgres:16-alpine
     container_name: wtctrl-demo-postgres
     environment:
-      POSTGRES_DB: WintimeControlDb
+      POSTGRES_DB: ControlDb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD:?задайте DB_PASSWORD в .env}
     # max_wal_size: загрузка сида (БД ~1,25 ГБ) не должна раздувать WAL на маленьком диске VPS
@@ -23,7 +23,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d WintimeControlDb"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ControlDb"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -51,7 +51,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
       Installation__Id: "${INSTALLATION_ID:?INSTALLATION_ID обязателен — сгенерируйте один раз и храните в .env}"
     restart: "no"
     mem_limit: 256m
@@ -76,7 +76,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/fullchain.pem
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/privkey.pem
       DOTNET_gcServer: "0"
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
       MqttSettings__BrokerUrl: mosquitto
     ports:
       - "${HTTP_PORT:-80}:8080"
@@ -94,7 +94,7 @@ services:
     image: ghcr.io/a-v-kalabuhov/control/demo-tools:${APP_VERSION:-latest}
     profiles: [tools]
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=ControlDb;Username=postgres;Password=${DB_PASSWORD};"
     restart: "no"
     mem_limit: 256m
     logging: *logging

@@ -1,7 +1,7 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-    Запуск dev-окружения Wintime Control.
+    Запуск dev-окружения Control.
     Проверяет Docker-контейнеры, собирает решение, запускает API и Emulator,
     автоматически стартует IMM-инстансы из сохранённых пресетов.
 
@@ -87,7 +87,7 @@ if (Test-DockerContainer 'wtctrl-dev-api') {
 
 if (-not $SkipBuild) {
     Write-Step "Сборка решения..."
-    dotnet build "$root\Wintime.Control.sln" --configuration Debug --verbosity minimal
+    dotnet build "$root\Control.sln" --configuration Debug --verbosity minimal
     if ($LASTEXITCODE -ne 0) {
         Write-Fail "dotnet build завершился с ошибкой"
         exit 1
@@ -99,7 +99,7 @@ if (-not $SkipBuild) {
 
 if (-not $SkipTests) {
     Write-Step "Запуск тестов..."
-    dotnet test "$root\Wintime.Control.sln" --no-build --verbosity minimal
+    dotnet test "$root\Control.sln" --no-build --verbosity minimal
     if ($LASTEXITCODE -ne 0) {
         Write-Fail "Тесты завершились с ошибками — запуск прерван"
         exit 1
@@ -107,7 +107,7 @@ if (-not $SkipTests) {
     Write-Ok "Все тесты прошли"
 
     Write-Step "Запуск frontend-тестов (Vitest)..."
-    Push-Location "$root\Wintime-Control-Frontend"
+    Push-Location "$root\Control-Frontend"
     try {
         if (-not (Test-Path 'node_modules')) { npm install }
         npm run test
@@ -124,7 +124,7 @@ if (-not $SkipTests) {
 # ── 4. Применение миграций ────────────────────────────────────────────────────
 
 Write-Step "Применение миграций БД..."
-dotnet run --project "$root\Wintime.Control.Migrations" --no-build
+dotnet run --project "$root\Control.Migrations" --no-build
 if ($LASTEXITCODE -ne 0) {
     Write-Fail "Применение миграций завершилось с ошибкой"
     exit 1
@@ -175,10 +175,10 @@ if (Test-Path $certPath) {
     Write-Ok "HTTPS включён (сертификат: certs\dev.pfx)"
 
     # Доступ с планшета требует открытого входящего порта 7071 в файрволе.
-    $fwRule = Get-NetFirewallRule -DisplayName 'Wintime Control dev (HTTPS 7071)' -ErrorAction SilentlyContinue
+    $fwRule = Get-NetFirewallRule -DisplayName 'Control dev (HTTPS 7071)' -ErrorAction SilentlyContinue
     if (-not $fwRule) {
         Write-Warn "Нет правила файрвола на 7071. Выполните ОДИН раз в PowerShell от администратора:"
-        Write-Host "     New-NetFirewallRule -DisplayName 'Wintime Control dev (HTTPS 7071)' -Direction Inbound -Protocol TCP -LocalPort 7071 -Action Allow" -ForegroundColor DarkYellow
+        Write-Host "     New-NetFirewallRule -DisplayName 'Control dev (HTTPS 7071)' -Direction Inbound -Protocol TCP -LocalPort 7071 -Action Allow" -ForegroundColor DarkYellow
     }
 } else {
     Write-Warn "Запуск без HTTPS — камера QR-сканера с планшета работать не будет."
@@ -191,7 +191,7 @@ Write-Step "Запуск API..."
 # (планшет). Файрвол должен пропускать входящие TCP 5007 и 7071.
 $apiUrls = if ($httpsUrl) { "$httpsUrl;http://0.0.0.0:5007" } else { "http://0.0.0.0:5007" }
 $apiProc = Start-Process -FilePath "dotnet" `
-    -ArgumentList "run --project `"$root\Wintime.Control.API`" --no-build --urls $apiUrls" `
+    -ArgumentList "run --project `"$root\Control.API`" --no-build --urls $apiUrls" `
     -PassThru
 Write-Host "  PID: $($apiProc.Id)"
 
@@ -206,7 +206,7 @@ Write-Ok "API готов → http://localhost:5007"
 
 Write-Step "Запуск Emulator..."
 $emulatorProc = Start-Process -FilePath "dotnet" `
-    -ArgumentList "run --project `"$root\Wintime.Control.Emulator`" --no-build --urls http://localhost:5002" `
+    -ArgumentList "run --project `"$root\Control.Emulator`" --no-build --urls http://localhost:5002" `
     -PassThru
 Write-Host "  PID: $($emulatorProc.Id)"
 
@@ -275,7 +275,7 @@ if ($Dev) {
     Write-Step "Запуск npm run dev..."
     $frontendProc = Start-Process -FilePath "npm" `
         -ArgumentList "run", "dev" `
-        -WorkingDirectory "$root\Wintime-Control-Frontend" `
+        -WorkingDirectory "$root\Control-Frontend" `
         -PassThru
     Write-Host "  PID: $($frontendProc.Id)"
     $browserUrl = "http://localhost:3000"

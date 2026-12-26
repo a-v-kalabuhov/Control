@@ -18,9 +18,9 @@
 ```powershell
 # из корня репозитория Control
 docker compose -f docker-compose.dev.yml up -d postgres mosquitto
-dotnet run --project Wintime.Control.Migrations      # применяет схему и сохраняет InstallationId (Installation:Id)
+dotnet run --project Control.Migrations      # применяет схему и сохраняет InstallationId (Installation:Id)
 $env:ASPNETCORE_ENVIRONMENT = "Development"          # DemoMode: admin / Admin123!
-dotnet run --project Wintime.Control.API --no-launch-profile --urls http://localhost:5050
+dotnet run --project Control.API --no-launch-profile --urls http://localhost:5050
 ```
 
 Завести в Control ТПА с коннектором `usr-modbus` (через UI или API; GUID — как в `machines.json`
@@ -86,7 +86,7 @@ dotnet run --project Wintime.Connector.UsrModbus --no-launch-profile
 ## 5. Запрещающий snapshot не воскресает
 
 1. С действующей лицензией (пункт 3) удалить строку `ConnectorLicenses`:
-   `docker exec wtctrl-dev-postgres psql -U postgres -d WintimeControlDb -c 'delete from "ConnectorLicenses"'`
+   `docker exec wtctrl-dev-postgres psql -U postgres -d ControlDb -c 'delete from "ConnectorLicenses"'`
    (эмуляция `token: null`).
 2. Ожидается: на следующем цикле `Лицензия: Blocked/Missing`, опрос прекращается; кеш перезаписан
    со `"token": null`.

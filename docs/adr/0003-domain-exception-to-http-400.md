@@ -15,7 +15,7 @@
 
 ## Решение
 
-Доменные нарушения кидают `DomainException` (в `Wintime.Control.Core.Exceptions`).
+Доменные нарушения кидают `DomainException` (в `Control.Core.Exceptions`).
 Глобальный `DomainExceptionHandler : IExceptionHandler` маппит его в **HTTP 400** с телом
 `{ "message": "..." }`. Регистрация: `AddExceptionHandler<>()` + `AddProblemDetails()` +
 `app.UseExceptionHandler()` в начале конвейера. Прочие исключения handler пропускает дальше.

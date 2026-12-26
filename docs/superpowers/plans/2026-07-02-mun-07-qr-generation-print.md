@@ -16,7 +16,7 @@
 - **Картинку QR в бэкенд НЕ тащить** — генерация только на фронте (`qrcode`). `QrCodeDto.QrImageBase64` остаётся `null`.
 - **Параметры генерации QR (решение 2026-07-02):** символика — стандартный QR Code Model 2; вывод — **SVG-вектор** (`QRCode.toString(data, { type: 'svg' })`), не растр; уровень коррекции ошибок — **`errorCorrectionLevel: 'H'`** (~30%, живучесть к повреждениям бирки в цеху); `margin: 2`. Режим кодирования выбирается библиотекой автоматически (Byte/UTF-8 из-за JSON со строчными буквами).
 - **DateTime→Postgres:** в этой задаче новых date-запросов нет; правило CLAUDE.md не затрагивается.
-- **Запуск тестов:** .NET — `dotnet test Wintime.Control.Tests.Integration`; фронт — `cd Wintime-Control-Frontend && npm run test`.
+- **Запуск тестов:** .NET — `dotnet test Control.Tests.Integration`; фронт — `cd Control-Frontend && npm run test`.
 
 ---
 
@@ -25,17 +25,17 @@
 Additive. Отдаёт `QrCodeDto` с `EntityType="machine"`, `EntityId=Imm.Id`, `QrData` по формату из Global Constraints.
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs` (добавить метод в конец класса, перед закрывающей `}`; уже есть `using System.Text.Json`? — нет, добавить `using System.Text.Json;` в шапку)
-- Reuse: `Wintime.Control.Core/DTOs/Mold/QrCodeDto.cs` (существующий DTO, менять не нужно)
-- Test: `Wintime.Control.Tests.Integration/Imm/ImmQrTests.cs` (создать)
+- Modify: `Control.API/Controllers/ImmController.cs` (добавить метод в конец класса, перед закрывающей `}`; уже есть `using System.Text.Json`? — нет, добавить `using System.Text.Json;` в шапку)
+- Reuse: `Control.Core/DTOs/Mold/QrCodeDto.cs` (существующий DTO, менять не нужно)
+- Test: `Control.Tests.Integration/Imm/ImmQrTests.cs` (создать)
 
 **Interfaces:**
-- Consumes: `ControlDbContext.Imms` (уже внедрён как `_context`); `Roles.Admin`, `Roles.Manager` (`Wintime.Control.Shared.Constants`, уже в usings); `QrCodeDto` (`Wintime.Control.Core.DTOs.Mold`, уже в usings через `DTOs.Imm`? — нет: добавить `using Wintime.Control.Core.DTOs.Mold;`).
+- Consumes: `ControlDbContext.Imms` (уже внедрён как `_context`); `Roles.Admin`, `Roles.Manager` (`Control.Shared.Constants`, уже в usings); `QrCodeDto` (`Control.Core.DTOs.Mold`, уже в usings через `DTOs.Imm`? — нет: добавить `using Control.Core.DTOs.Mold;`).
 - Produces: HTTP `GET /api/imm/{id:guid}/qr` → `200 QrCodeDto` | `404`. `QrData` = строка вида `{"entity":"machine","id":"<guid>"}` (только `entity` + `id` — инварианты; изменяемые поля вроде `Name` в QR не зашиваются).
 
 - [ ] **Step 1: Написать падающий integration-тест**
 
-Создать `Wintime.Control.Tests.Integration/Imm/ImmQrTests.cs`:
+Создать `Control.Tests.Integration/Imm/ImmQrTests.cs`:
 
 ```csharp
 using System.Net;
@@ -43,12 +43,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Mold;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Mold;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Imm;
+namespace Control.Tests.Integration.Imm;
 
 [Collection("Integration")]
 public class ImmQrTests : IClassFixture<IntegrationTestFactory>
@@ -107,16 +107,16 @@ public class ImmQrTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ImmQrTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ImmQrTests`
 Expected: FAIL — эндпоинт `/api/imm/{id}/qr` ещё не существует (404 в первом тесте на реально созданном ТПА, либо ошибка компиляции если DTO не заимпортился).
 
 - [ ] **Step 3: Добавить endpoint**
 
-В `Wintime.Control.API/Controllers/ImmController.cs` в шапку добавить usings (если отсутствуют):
+В `Control.API/Controllers/ImmController.cs` в шапку добавить usings (если отсутствуют):
 
 ```csharp
 using System.Text.Json;
-using Wintime.Control.Core.DTOs.Mold;
+using Control.Core.DTOs.Mold;
 ```
 
 Перед закрывающей `}` класса добавить метод:
@@ -152,13 +152,13 @@ public async Task<ActionResult<QrCodeDto>> GetImmQr(Guid id)
 
 - [ ] **Step 4: Запустить — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~ImmQrTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~ImmQrTests`
 Expected: PASS (2 теста).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.API/Controllers/ImmController.cs Wintime.Control.Tests.Integration/Imm/ImmQrTests.cs
+git add Control.API/Controllers/ImmController.cs Control.Tests.Integration/Imm/ImmQrTests.cs
 git commit -m "feat(MUN-07): add GET /api/imm/{id}/qr endpoint"
 ```
 
@@ -169,8 +169,8 @@ git commit -m "feat(MUN-07): add GET /api/imm/{id}/qr endpoint"
 Regression-fix: заменить `mold.FormId` → `mold.Id`, перейти на `System.Text.Json`. Приводит payload ПФ к формату (только `entity`+`id`), который совпадает при скане (`parsed.id === setupTask.moldId`).
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/MoldsController.cs:222-230` (тело `GetMoldQr`; добавить `using System.Text.Json;` в шапку)
-- Test: `Wintime.Control.Tests.Integration/Mold/MoldQrTests.cs` (создать)
+- Modify: `Control.API/Controllers/MoldsController.cs:222-230` (тело `GetMoldQr`; добавить `using System.Text.Json;` в шапку)
+- Test: `Control.Tests.Integration/Mold/MoldQrTests.cs` (создать)
 
 **Interfaces:**
 - Consumes: `ControlDbContext.Molds` (`_context`), `QrCodeDto` (уже в usings `DTOs.Mold`).
@@ -178,19 +178,19 @@ Regression-fix: заменить `mold.FormId` → `mold.Id`, перейти н�
 
 - [ ] **Step 1: Написать падающий integration-тест**
 
-Создать `Wintime.Control.Tests.Integration/Mold/MoldQrTests.cs`:
+Создать `Control.Tests.Integration/Mold/MoldQrTests.cs`:
 
 ```csharp
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Mold;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Mold;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Mold;
+namespace Control.Tests.Integration.Mold;
 
 [Collection("Integration")]
 public class MoldQrTests : IClassFixture<IntegrationTestFactory>
@@ -237,12 +237,12 @@ public class MoldQrTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~MoldQrTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~MoldQrTests`
 Expected: FAIL — сейчас `id` в payload == `FormId` (`"ART-QR-001"`), а тест ждёт Guid.
 
 - [ ] **Step 3: Исправить endpoint**
 
-В `Wintime.Control.API/Controllers/MoldsController.cs` добавить в шапку `using System.Text.Json;`. Заменить блок `MoldsController.cs:222-230`:
+В `Control.API/Controllers/MoldsController.cs` добавить в шапку `using System.Text.Json;`. Заменить блок `MoldsController.cs:222-230`:
 
 ```csharp
         var qrData = $"{{\"entity\":\"mold\",\"id\":\"{mold.FormId}\"}}";
@@ -275,13 +275,13 @@ Expected: FAIL — сейчас `id` в payload == `FormId` (`"ART-QR-001"`), а
 
 - [ ] **Step 4: Запустить — убедиться, что проходит**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~MoldQrTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~MoldQrTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.API/Controllers/MoldsController.cs Wintime.Control.Tests.Integration/Mold/MoldQrTests.cs
+git add Control.API/Controllers/MoldsController.cs Control.Tests.Integration/Mold/MoldQrTests.cs
 git commit -m "fix(MUN-07): mold QR payload uses Guid Id (matches setup scan)"
 ```
 
@@ -290,10 +290,10 @@ git commit -m "fix(MUN-07): mold QR payload uses Guid Id (matches setup scan)"
 ### Task 3: Frontend — зависимость `qrcode`, api-метод `getQr`, утилита печати
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/package.json` (добавляется автоматически через `npm install`)
-- Modify: `Wintime-Control-Frontend/src/api/imm.js` (добавить `getQr`)
-- Create: `Wintime-Control-Frontend/src/utils/qrPrint.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/qrPrint.spec.js`
+- Modify: `Control-Frontend/package.json` (добавляется автоматически через `npm install`)
+- Modify: `Control-Frontend/src/api/imm.js` (добавить `getQr`)
+- Create: `Control-Frontend/src/utils/qrPrint.js`
+- Test: `Control-Frontend/src/utils/__tests__/qrPrint.spec.js`
 
 **Interfaces:**
 - Consumes: `apiClient` (`@/api/client`).
@@ -303,12 +303,12 @@ git commit -m "fix(MUN-07): mold QR payload uses Guid Id (matches setup scan)"
 
 - [ ] **Step 1: Установить пакет `qrcode`**
 
-Run: `cd Wintime-Control-Frontend && npm install qrcode`
+Run: `cd Control-Frontend && npm install qrcode`
 Expected: в `package.json` → `dependencies` появляется `"qrcode": "^1.x"`.
 
 - [ ] **Step 2: Написать падающий unit-тест утилиты печати**
 
-Создать `Wintime-Control-Frontend/src/utils/__tests__/qrPrint.spec.js`:
+Создать `Control-Frontend/src/utils/__tests__/qrPrint.spec.js`:
 
 ```javascript
 import { describe, it, expect } from 'vitest'
@@ -338,12 +338,12 @@ describe('buildQrPrintHtml', () => {
 
 - [ ] **Step 3: Запустить — убедиться, что падает**
 
-Run: `cd Wintime-Control-Frontend && npm run test -- qrPrint`
+Run: `cd Control-Frontend && npm run test -- qrPrint`
 Expected: FAIL — модуль `@/utils/qrPrint` не найден.
 
 - [ ] **Step 4: Реализовать утилиту**
 
-Создать `Wintime-Control-Frontend/src/utils/qrPrint.js`:
+Создать `Control-Frontend/src/utils/qrPrint.js`:
 
 ```javascript
 function escapeHtml(value) {
@@ -382,7 +382,7 @@ export function buildQrPrintHtml(qrSvg, label) {
 
 - [ ] **Step 5: Добавить `getQr` в imm-api**
 
-В `Wintime-Control-Frontend/src/api/imm.js` внутрь объекта `immApi`, после `getStatistics(...)`, добавить (не забыть запятую после предыдущего метода):
+В `Control-Frontend/src/api/imm.js` внутрь объекта `immApi`, после `getStatistics(...)`, добавить (не забыть запятую после предыдущего метода):
 
 ```javascript
   ,
@@ -395,13 +395,13 @@ export function buildQrPrintHtml(qrSvg, label) {
 
 - [ ] **Step 6: Запустить — убедиться, что проходит**
 
-Run: `cd Wintime-Control-Frontend && npm run test -- qrPrint`
+Run: `cd Control-Frontend && npm run test -- qrPrint`
 Expected: PASS (3 теста).
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/package.json Wintime-Control-Frontend/package-lock.json Wintime-Control-Frontend/src/api/imm.js Wintime-Control-Frontend/src/utils/qrPrint.js Wintime-Control-Frontend/src/utils/__tests__/qrPrint.spec.js
+git add Control-Frontend/package.json Control-Frontend/package-lock.json Control-Frontend/src/api/imm.js Control-Frontend/src/utils/qrPrint.js Control-Frontend/src/utils/__tests__/qrPrint.spec.js
 git commit -m "feat(MUN-07): add qrcode dep, imm getQr api, qr print util"
 ```
 
@@ -412,7 +412,7 @@ git commit -m "feat(MUN-07): add qrcode dep, imm getQr api, qr print util"
 Модальное окно: получает `qrData` (строку), рендерит QR-картинку через `qrcode`, показывает подпись и кнопку «Печать».
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/components/common/QrCodeDialog.vue`
+- Create: `Control-Frontend/src/components/common/QrCodeDialog.vue`
 
 **Interfaces:**
 - Consumes: `qrcode` (`QRCode.toDataURL`), `buildQrPrintHtml` (`@/utils/qrPrint`), Element Plus (`el-dialog`, `el-button`), `ElMessage`.
@@ -422,7 +422,7 @@ git commit -m "feat(MUN-07): add qrcode dep, imm getQr api, qr print util"
 
 - [ ] **Step 1: Создать компонент**
 
-Создать `Wintime-Control-Frontend/src/components/common/QrCodeDialog.vue`:
+Создать `Control-Frontend/src/components/common/QrCodeDialog.vue`:
 
 ```vue
 <template>
@@ -510,13 +510,13 @@ const print = () => {
 
 - [ ] **Step 2: Проверить сборку фронта (нет теста монтирования — проверяем компиляцию)**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: сборка проходит без ошибок (компонент валиден, импорт `qrcode` резолвится).
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/components/common/QrCodeDialog.vue
+git add Control-Frontend/src/components/common/QrCodeDialog.vue
 git commit -m "feat(MUN-07): reusable QrCodeDialog component (render + print)"
 ```
 
@@ -525,8 +525,8 @@ git commit -m "feat(MUN-07): reusable QrCodeDialog component (render + print)"
 ### Task 5: Frontend — кнопка «QR» и диалог в справочниках ПФ и ТПА
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/ImmDictionary.vue`
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue`
+- Modify: `Control-Frontend/src/views/dictionary/ImmDictionary.vue`
+- Modify: `Control-Frontend/src/views/dictionary/MoldDictionary.vue`
 
 **Interfaces:**
 - Consumes: `QrCodeDialog` (`@/components/common/QrCodeDialog.vue`), `immApi.getQr` / `moldsApi.getQr`.
@@ -644,13 +644,13 @@ const showQr = async (mold) => {
 
 - [ ] **Step 6: Проверить сборку**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: сборка без ошибок.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/dictionary/ImmDictionary.vue Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue
+git add Control-Frontend/src/views/dictionary/ImmDictionary.vue Control-Frontend/src/views/dictionary/MoldDictionary.vue
 git commit -m "feat(MUN-07): QR button + dialog in Imm and Mold dictionaries"
 ```
 
@@ -665,10 +665,10 @@ git commit -m "feat(MUN-07): QR button + dialog in Imm and Mold dictionaries"
 
 Run (в отдельных терминалах):
 ```powershell
-dotnet run --project Wintime.Control.API
+dotnet run --project Control.API
 ```
 ```powershell
-cd Wintime-Control-Frontend; npm run dev
+cd Control-Frontend; npm run dev
 ```
 
 - [ ] **Step 2: Ручной smoke-тест (роль Admin/Manager)**
@@ -679,8 +679,8 @@ cd Wintime-Control-Frontend; npm run dev
 
 - [ ] **Step 3: Прогнать все тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Integration`
-Run: `cd Wintime-Control-Frontend && npm run test`
+Run: `dotnet test Control.Tests.Integration`
+Run: `cd Control-Frontend && npm run test`
 Expected: всё зелёное.
 
 - [ ] **Step 4: Финальный коммит (если были правки по итогам проверки)**

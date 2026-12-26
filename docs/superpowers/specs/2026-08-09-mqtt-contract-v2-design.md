@@ -2,7 +2,7 @@
 
 **Дата:** 2026-08-09
 **Статус:** дизайн согласован, ждёт плана реализации
-**Область:** `Wintime.Control` (Core/Infrastructure/API); коннекторы — отдельная работа
+**Область:** `Control` (Core/Infrastructure/API); коннекторы — отдельная работа
 **Отменяет:** `docs/superpowers/specs/2026-08-01-cycle-boundaries-from-connector-design.md` и план
 `docs/superpowers/plans/2026-08-02-cycle-boundaries-from-connector.md` целиком (оба помечены
 Superseded by этим документом) — узкий контракт `cycleStart`/`cycleEnd` заменяется более полным.
@@ -162,7 +162,7 @@ NOT NULL`) — опора для ЗА-проверки B.1 и защита от 
 Ключ сопоставления — пара `(OpenCycleNumber, OpenCycleStartTime)`, не один номер (см. B).
 
 Миграция: `dotnet ef migrations add MqttContractV2_CycleBoundaries --project
-Wintime.Control.Infrastructure --startup-project Wintime.Control.API`.
+Control.Infrastructure --startup-project Control.API`.
 
 ### D. Ошибки и граничные случаи
 
@@ -189,7 +189,7 @@ Wintime.Control.Infrastructure --startup-project Wintime.Control.API`.
 
 ### E. Тестирование
 
-xUnit, `Wintime.Control.Tests.Unit`:
+xUnit, `Control.Tests.Unit`:
 - `DecodeTelemetryDataHandlerTests` — новая форма `sensors` ({value,error}), `currentCycle`/
   `lastCycle` null и заполненных, отклонение сообщений без обязательных секций.
 - `ValidateTelemetryDataHandlerTests` — сокращённый список `ParameterType`, `cycleCounter` как
@@ -203,7 +203,7 @@ xUnit, `Wintime.Control.Tests.Unit`:
   схлопнуться в одну через дедупликацию), восстановление трекера через ЗА-проверку в БД после
   имитации рестарта Control (трекер создаётся заново, но строка для текущего открытого цикла
   уже есть).
-- Интеграционный тест (если есть проект `Wintime.Control.Tests.Integration`): полный проход
+- Интеграционный тест (если есть проект `Control.Tests.Integration`): полный проход
   одного цикла через MQTT-пайплайн от decode до записи `ImmCycle`.
 
 ## Альтернативы

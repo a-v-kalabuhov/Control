@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Роль — только `User.Role`** (enum `UserRole`). Роли эндпоинтов: чтение — `Admin,Manager,Adjuster`; запись — `Admin,Manager`. Строки ролей — через `Wintime.Control.Shared.Constants.Roles`.
+- **Роль — только `User.Role`** (enum `UserRole`). Роли эндпоинтов: чтение — `Admin,Manager,Adjuster`; запись — `Admin,Manager`. Строки ролей — через `Control.Shared.Constants.Roles`.
 - **`IsActive` — архивный флаг** (мягкое удаление). Сущности физически не удалять — только `IsActive = false`. У `ProductType` **нет** DELETE-эндпоинта.
 - **DateTime → PostgreSQL:** все `DateTime` в EF-запросах обязаны иметь `Kind=Utc`. (В этой задаче новых дат нет — `CreatedAt` ставит `BaseEntity`.)
 - **`Article` уникален**, exact match после `.Trim()`, конфликт → `409 Conflict`; проверка на POST и PUT (PUT исключает себя `Id != id`). Авторитет валидации — бэкенд.
@@ -26,22 +26,22 @@
 ### Task 1: Доменная сущность `ProductType` + связь с `Mold` + миграция + сид тестфабрики
 
 **Files:**
-- Create: `Wintime.Control.Core/Entities/ProductType.cs`
-- Modify: `Wintime.Control.Core/Entities/Mold.cs` (добавить `ProductTypeId` + навигацию)
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` (DbSet + конфиг + FK)
-- Create (генерируется): `Wintime.Control.Infrastructure/Migrations/*_AddProductType.cs`
-- Modify: `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs` (сид `ProductType`, привязка `TestMoldId`)
-- Test: `Wintime.Control.Tests.Integration/ProductTypes/ProductTypeEntityTests.cs`
+- Create: `Control.Core/Entities/ProductType.cs`
+- Modify: `Control.Core/Entities/Mold.cs` (добавить `ProductTypeId` + навигацию)
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs` (DbSet + конфиг + FK)
+- Create (генерируется): `Control.Infrastructure/Migrations/*_AddProductType.cs`
+- Modify: `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs` (сид `ProductType`, привязка `TestMoldId`)
+- Test: `Control.Tests.Integration/ProductTypes/ProductTypeEntityTests.cs`
 
 **Interfaces:**
 - Produces: `ProductType { Guid Id; string Article; string Name; bool IsActive; ICollection<Mold> Molds }`; `Mold.ProductTypeId (Guid?)`, `Mold.ProductType (ProductType?)`; `ControlDbContext.ProductTypes`; `IntegrationTestFactory.TestProductTypeId (Guid)`.
 
 - [ ] **Step 1: Написать сущность `ProductType`**
 
-Create `Wintime.Control.Core/Entities/ProductType.cs`:
+Create `Control.Core/Entities/ProductType.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 /// <summary>
 /// Тип изделия / номенклатурная позиция. Каталог-фундамент под заказы (PZP-05)
@@ -60,7 +60,7 @@ public class ProductType : BaseEntity
 
 - [ ] **Step 2: Добавить FK на `Mold`**
 
-In `Wintime.Control.Core/Entities/Mold.cs`, после свойства `MoldStatus` (перед секцией `// Navigation`) добавить:
+In `Control.Core/Entities/Mold.cs`, после свойства `MoldStatus` (перед секцией `// Navigation`) добавить:
 
 ```csharp
     // Тип изделия (PZP-09, ADR-0007). Nullable — старые ПФ без типа; для новых обязателен на уровне API.
@@ -103,7 +103,7 @@ In `ControlDbContext.cs`, добавить DbSet рядом с остальны�
 
 Run:
 ```powershell
-dotnet ef migrations add AddProductType --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add AddProductType --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: создаётся `Migrations/<timestamp>_AddProductType.cs` с `CreateTable("ProductTypes")`, колонкой `Molds.ProductTypeId` (nullable), unique-индексом на `ProductTypes.Article`, индексом+FK на `Molds.ProductTypeId` (onDelete SetNull). Открыть файл и глазами проверить, что нет лишних изменений (только эти).
 
@@ -149,18 +149,18 @@ In `IntegrationTestFactory.cs`, добавить публичное свойст
 
 - [ ] **Step 6: Написать интеграционный тест сущности**
 
-Create `Wintime.Control.Tests.Integration/ProductTypes/ProductTypeEntityTests.cs`:
+Create `Control.Tests.Integration/ProductTypes/ProductTypeEntityTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.ProductTypes;
+namespace Control.Tests.Integration.ProductTypes;
 
 [Collection("Integration")]
 public class ProductTypeEntityTests : IClassFixture<IntegrationTestFactory>
@@ -208,18 +208,18 @@ public class ProductTypeEntityTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 7: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ProductTypeEntityTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ProductTypeEntityTests"`
 Expected: 2 PASS (миграция применяется автоматически при старте хоста).
 
 - [ ] **Step 8: Убедиться, что существующие тесты не сломались**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TasksControllerTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TasksControllerTests"`
 Expected: все PASS (сид `TestMoldId` теперь с типом → guard из Task 4 ещё не добавлен, но сид уже совместим).
 
 - [ ] **Step 9: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Entities/ProductType.cs Wintime.Control.Core/Entities/Mold.cs Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations/ Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs Wintime.Control.Tests.Integration/ProductTypes/ProductTypeEntityTests.cs
+git add Control.Core/Entities/ProductType.cs Control.Core/Entities/Mold.cs Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations/ Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs Control.Tests.Integration/ProductTypes/ProductTypeEntityTests.cs
 git commit -m "feat(PZP-09): сущность ProductType + связь Mold→ProductType + миграция"
 ```
 
@@ -228,11 +228,11 @@ git commit -m "feat(PZP-09): сущность ProductType + связь Mold→Pr
 ### Task 2: DTO + `ProductTypesController` (CRUD справочника)
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/ProductType/ProductTypeDto.cs`
-- Create: `Wintime.Control.Core/DTOs/ProductType/CreateProductTypeRequestDto.cs`
-- Create: `Wintime.Control.Core/DTOs/ProductType/UpdateProductTypeRequestDto.cs`
-- Create: `Wintime.Control.API/Controllers/ProductTypesController.cs`
-- Test: `Wintime.Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs`
+- Create: `Control.Core/DTOs/ProductType/ProductTypeDto.cs`
+- Create: `Control.Core/DTOs/ProductType/CreateProductTypeRequestDto.cs`
+- Create: `Control.Core/DTOs/ProductType/UpdateProductTypeRequestDto.cs`
+- Create: `Control.API/Controllers/ProductTypesController.cs`
+- Test: `Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs`
 
 **Interfaces:**
 - Consumes: `ControlDbContext.ProductTypes` (Task 1).
@@ -240,10 +240,10 @@ git commit -m "feat(PZP-09): сущность ProductType + связь Mold→Pr
 
 - [ ] **Step 1: Написать DTO**
 
-Create `Wintime.Control.Core/DTOs/ProductType/ProductTypeDto.cs`:
+Create `Control.Core/DTOs/ProductType/ProductTypeDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.ProductType;
+namespace Control.Core.DTOs.ProductType;
 
 public class ProductTypeDto
 {
@@ -254,10 +254,10 @@ public class ProductTypeDto
 }
 ```
 
-Create `Wintime.Control.Core/DTOs/ProductType/CreateProductTypeRequestDto.cs`:
+Create `Control.Core/DTOs/ProductType/CreateProductTypeRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.ProductType;
+namespace Control.Core.DTOs.ProductType;
 
 public class CreateProductTypeRequestDto
 {
@@ -266,10 +266,10 @@ public class CreateProductTypeRequestDto
 }
 ```
 
-Create `Wintime.Control.Core/DTOs/ProductType/UpdateProductTypeRequestDto.cs`:
+Create `Control.Core/DTOs/ProductType/UpdateProductTypeRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.ProductType;
+namespace Control.Core.DTOs.ProductType;
 
 public class UpdateProductTypeRequestDto
 {
@@ -281,7 +281,7 @@ public class UpdateProductTypeRequestDto
 
 - [ ] **Step 2: Написать провальный тест контроллера (CRUD + уникальность + роли + архив)**
 
-Create `Wintime.Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs`:
+Create `Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs`:
 
 ```csharp
 using System.Net;
@@ -289,13 +289,13 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.ProductType;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.ProductType;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.ProductTypes;
+namespace Control.Tests.Integration.ProductTypes;
 
 [Collection("Integration")]
 public class ProductTypesControllerTests : IClassFixture<IntegrationTestFactory>
@@ -438,23 +438,23 @@ public class ProductTypesControllerTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 3: Запустить тест — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ProductTypesControllerTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ProductTypesControllerTests"`
 Expected: FAIL (404 — контроллера ещё нет).
 
 - [ ] **Step 4: Написать `ProductTypesController`**
 
-Create `Wintime.Control.API/Controllers/ProductTypesController.cs`:
+Create `Control.API/Controllers/ProductTypesController.cs`:
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.DTOs.ProductType;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Shared.Constants;
+using Control.Core.DTOs.ProductType;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Shared.Constants;
 
-namespace Wintime.Control.API.Controllers;
+namespace Control.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -549,7 +549,7 @@ public class ProductTypesController : ControllerBase
 
 - [ ] **Step 5: Запустить тесты — убедиться, что проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ProductTypesControllerTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ProductTypesControllerTests"`
 Expected: все PASS.
 
 > Напоминание: контроллер на PUT возвращает `204 NoContent` (не `200 OK`, как `DowntimeReasonController`, который отдаёт `Ok()`). Тесты выше уже ожидают `NoContent` для успешного PUT — не менять на `OK`.
@@ -557,7 +557,7 @@ Expected: все PASS.
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/ProductType/ Wintime.Control.API/Controllers/ProductTypesController.cs Wintime.Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs
+git add Control.Core/DTOs/ProductType/ Control.API/Controllers/ProductTypesController.cs Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs
 git commit -m "feat(PZP-09): ProductTypesController + DTO (CRUD, уникальность Article, архив)"
 ```
 
@@ -566,11 +566,11 @@ git commit -m "feat(PZP-09): ProductTypesController + DTO (CRUD, уникаль�
 ### Task 3: Интеграция `Mold` с `ProductType` (DTO, обязательность на create, блокировки на update)
 
 **Files:**
-- Modify: `Wintime.Control.Core/DTOs/Mold/MoldDto.cs` (+3 поля)
-- Modify: `Wintime.Control.Core/DTOs/Mold/CreateMoldRequestDto.cs` (+ProductTypeId)
-- Modify: `Wintime.Control.Core/DTOs/Mold/UpdateMoldRequestDto.cs` (+ProductTypeId)
-- Modify: `Wintime.Control.API/Controllers/MoldsController.cs` (populate DTO, валидации UC-4/UC-5/UC-6)
-- Test: `Wintime.Control.Tests.Integration/Molds/MoldProductTypeTests.cs`
+- Modify: `Control.Core/DTOs/Mold/MoldDto.cs` (+3 поля)
+- Modify: `Control.Core/DTOs/Mold/CreateMoldRequestDto.cs` (+ProductTypeId)
+- Modify: `Control.Core/DTOs/Mold/UpdateMoldRequestDto.cs` (+ProductTypeId)
+- Modify: `Control.API/Controllers/MoldsController.cs` (populate DTO, валидации UC-4/UC-5/UC-6)
+- Test: `Control.Tests.Integration/Molds/MoldProductTypeTests.cs`
 
 **Interfaces:**
 - Consumes: `ControlDbContext.ProductTypes`, `Mold.ProductTypeId` (Task 1); `IntegrationTestFactory.TestProductTypeId`, `TestMoldId` (Task 1).
@@ -600,7 +600,7 @@ In `UpdateMoldRequestDto.cs`, добавить:
 
 - [ ] **Step 2: Написать провальные тесты интеграции ПФ↔тип**
 
-Create `Wintime.Control.Tests.Integration/Molds/MoldProductTypeTests.cs`:
+Create `Control.Tests.Integration/Molds/MoldProductTypeTests.cs`:
 
 ```csharp
 using System.Net;
@@ -608,14 +608,14 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Mold;
-using Wintime.Control.Core.DTOs.ProductType;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Mold;
+using Control.Core.DTOs.ProductType;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Molds;
+namespace Control.Tests.Integration.Molds;
 
 [Collection("Integration")]
 public class MoldProductTypeTests : IClassFixture<IntegrationTestFactory>
@@ -757,7 +757,7 @@ public class MoldProductTypeTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 3: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~MoldProductTypeTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~MoldProductTypeTests"`
 Expected: FAIL (валидаций нет, DTO-поля не заполняются).
 
 - [ ] **Step 4: Заполнять поля типа в `MoldDto` (список и by-id)**
@@ -835,18 +835,18 @@ In `MoldsController.UpdateMold`, перед `await _context.SaveChangesAsync();`
 
 - [ ] **Step 7: Запустить тесты — убедиться, что проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~MoldProductTypeTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~MoldProductTypeTests"`
 Expected: все 6 PASS.
 
 - [ ] **Step 8: Регресс существующих тестов ПФ**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~MoldQrTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~MoldQrTests"`
 Expected: все PASS (сид `TestMoldId` уже с типом; MoldQr не создаёт ПФ через API без типа).
 
 - [ ] **Step 9: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/Mold/ Wintime.Control.API/Controllers/MoldsController.cs Wintime.Control.Tests.Integration/Molds/MoldProductTypeTests.cs
+git add Control.Core/DTOs/Mold/ Control.API/Controllers/MoldsController.cs Control.Tests.Integration/Molds/MoldProductTypeTests.cs
 git commit -m "feat(PZP-09): связь ПФ↔тип — обязательность на create, блокировки смены типа"
 ```
 
@@ -855,8 +855,8 @@ git commit -m "feat(PZP-09): связь ПФ↔тип — обязательно
 ### Task 4: Запрет создания задания для ПФ без типа (UC-7)
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs:183-185` (расширить проверку ПФ)
-- Test: `Wintime.Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs`
+- Modify: `Control.API/Controllers/TasksController.cs:183-185` (расширить проверку ПФ)
+- Test: `Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs`
 
 **Interfaces:**
 - Consumes: `Mold.ProductTypeId` (Task 1); `IntegrationTestFactory.TestImmId/TestProductTypeId` (Task 1).
@@ -864,19 +864,19 @@ git commit -m "feat(PZP-09): связь ПФ↔тип — обязательно
 
 - [ ] **Step 1: Написать провальный тест**
 
-Create `Wintime.Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs`:
+Create `Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Tasks;
+namespace Control.Tests.Integration.Tasks;
 
 [Collection("Integration")]
 public class TaskProductTypeGuardTests : IClassFixture<IntegrationTestFactory>
@@ -931,7 +931,7 @@ public class TaskProductTypeGuardTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Запустить — убедиться, что первый падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TaskProductTypeGuardTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TaskProductTypeGuardTests"`
 Expected: `CreateTask_ForMoldWithoutType_Returns400` FAIL (создаётся 201 вместо 400); второй PASS.
 
 - [ ] **Step 3: Добавить guard в `CreateTask`**
@@ -956,7 +956,7 @@ In `TasksController.cs`, в методе `CreateTask`, заменить блок
 
 - [ ] **Step 4: Запустить тесты — убедиться, что проходят**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~TaskProductTypeGuardTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~TaskProductTypeGuardTests"`
 Expected: оба PASS.
 
 - [ ] **Step 5: Полный регресс backend**
@@ -967,7 +967,7 @@ Expected: все тесты (unit + integration) зелёные. Особое в
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs
+git add Control.API/Controllers/TasksController.cs Control.Tests.Integration/Tasks/TaskProductTypeGuardTests.cs
 git commit -m "feat(PZP-09): запрет создания задания для ПФ без типа изделия (UC-7)"
 ```
 
@@ -976,9 +976,9 @@ git commit -m "feat(PZP-09): запрет создания задания для
 ### Task 5: Фронтенд — справочник изделий (`ProductTypeDictionary.vue` + api + роутинг)
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/api/productTypes.js`
-- Create: `Wintime-Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue`
-- Modify: `Wintime-Control-Frontend/src/router/index.js` (роут в группе `dictionary`)
+- Create: `Control-Frontend/src/api/productTypes.js`
+- Create: `Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue`
+- Modify: `Control-Frontend/src/router/index.js` (роут в группе `dictionary`)
 - Modify: навигационное меню (пункт «Изделия») — файл найти по существующим пунктам справочников (см. Step 4)
 
 **Interfaces:**
@@ -987,7 +987,7 @@ git commit -m "feat(PZP-09): запрет создания задания для
 
 - [ ] **Step 1: API-модуль**
 
-Create `Wintime-Control-Frontend/src/api/productTypes.js`:
+Create `Control-Frontend/src/api/productTypes.js`:
 
 ```javascript
 import apiClient from './client'
@@ -1010,7 +1010,7 @@ export const productTypesApi = {
 
 - [ ] **Step 2: Справочник изделий**
 
-Create `Wintime-Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue`:
+Create `Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue`:
 
 ```vue
 <template>
@@ -1183,17 +1183,17 @@ In `src/router/index.js`, в массив `children` группы `dictionary` (
 - [ ] **Step 4: Пункт меню «Изделия»**
 
 Найти навигационное меню справочников:
-Run: `grep -rn "DictionaryMolds\|Пресс-формы" Wintime-Control-Frontend/src --include=*.vue`
+Run: `grep -rn "DictionaryMolds\|Пресс-формы" Control-Frontend/src --include=*.vue`
 Открыть файл(ы), где рендерится пункт «Пресс-формы» (`el-menu-item`/route link), и добавить рядом пункт «Изделия», указывающий на роут `DictionaryProductTypes` (`path: '/dictionary/product-types'` — сверься с тем, как построены другие пункты: по `name` роута или по `index`-пути). Скопировать разметку соседнего пункта, заменив подпись на «Изделия» и цель на новый роут.
 
 - [ ] **Step 5: Manual smoke**
 
 Run (два терминала):
 ```powershell
-dotnet run --project Wintime.Control.API
+dotnet run --project Control.API
 ```
 ```powershell
-cd Wintime-Control-Frontend; npm run dev
+cd Control-Frontend; npm run dev
 ```
 В браузере (`http://localhost:3000`), под менеджером:
 1. Открыть справочник «Изделия» → создать изделие (артикул + наименование) → появилось в списке.
@@ -1206,8 +1206,8 @@ cd Wintime-Control-Frontend; npm run dev
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/api/productTypes.js Wintime-Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue Wintime-Control-Frontend/src/router/index.js
-git add -A Wintime-Control-Frontend/src   # файл(ы) меню
+git add Control-Frontend/src/api/productTypes.js Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue Control-Frontend/src/router/index.js
+git add -A Control-Frontend/src   # файл(ы) меню
 git commit -m "feat(PZP-09): фронт — справочник изделий (ProductTypeDictionary) + роут + меню"
 ```
 
@@ -1216,7 +1216,7 @@ git commit -m "feat(PZP-09): фронт — справочник изделий 
 ### Task 6: Фронтенд — тип изделия в справочнике ПФ (колонка + обязательный селект)
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue` (колонка, селект, правило, form-модель)
+- Modify: `Control-Frontend/src/views/dictionary/MoldDictionary.vue` (колонка, селект, правило, form-модель)
 
 **Interfaces:**
 - Consumes: `productTypesApi.getList` (Task 5); `MoldDto.productTypeId/productTypeName` (Task 3).
@@ -1320,7 +1320,7 @@ const productTypes = ref([])
 - [ ] **Step 8: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue
+git add Control-Frontend/src/views/dictionary/MoldDictionary.vue
 git commit -m "feat(PZP-09): фронт — обязательный тип изделия в справочнике ПФ + колонка"
 ```
 

@@ -12,11 +12,11 @@
 
 ## Global Constraints
 
-- Рабочая директория для всех команд — `Wintime-Control-Frontend`.
+- Рабочая директория для всех команд — `Control-Frontend`.
 - Тесты: `npm test` (это `vitest run`). Одиночный файл — `npm test -- src/путь/файл.spec.js`.
 - Ветка уже создана: `feature/pzp-05-create-task-from-order`. Прямой push в `master` запрещён — только PR.
 - Поведение формы задания **без** пропа `lockedOrder` меняться не должно: существующие тесты в `src/views/tasks/__tests__/TaskFormModal.spec.js` обязаны остаться зелёными без правок.
-- Клиентский фильтр ПФ — это UX, а не контроль доступа. Правило привязки enforced на сервере в `Wintime.Control.Core/Policies/OrderTaskBinding.cs`. Не дублировать эту валидацию на фронте.
+- Клиентский фильтр ПФ — это UX, а не контроль доступа. Правило привязки enforced на сервере в `Control.Core/Policies/OrderTaskBinding.cs`. Не дублировать эту валидацию на фронте.
 - Тексты интерфейса — на русском, как в остальном коде.
 
 ---
@@ -24,8 +24,8 @@
 ### Task 1: `TaskFormModal` — режим заблокированного заказа
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue`
-- Test: `Wintime-Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
+- Modify: `Control-Frontend/src/views/tasks/TaskFormModal.vue`
+- Test: `Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js`
 
 **Interfaces:**
 - Consumes: ничего от других задач.
@@ -249,8 +249,8 @@ Expected: PASS, все 11 тестов (5 существующих + 6 новы�
 - [ ] **Step 10: Коммит**
 
 ```bash
-git add Wintime-Control-Frontend/src/views/tasks/TaskFormModal.vue \
-        Wintime-Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js
+git add Control-Frontend/src/views/tasks/TaskFormModal.vue \
+        Control-Frontend/src/views/tasks/__tests__/TaskFormModal.spec.js
 git commit -m "feat(orders): режим lockedOrder в форме задания
 
 Заказ подставляется и блокируется, список ПФ ограничен его типом изделия.
@@ -262,8 +262,8 @@ git commit -m "feat(orders): режим lockedOrder в форме задания
 ### Task 2: Кнопка «Создать задание» в карточке заказа
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/components/orders/OrderDetailModal.vue`
-- Test: `Wintime-Control-Frontend/src/components/orders/__tests__/OrderDetailModal.spec.js`
+- Modify: `Control-Frontend/src/components/orders/OrderDetailModal.vue`
+- Test: `Control-Frontend/src/components/orders/__tests__/OrderDetailModal.spec.js`
 
 **Interfaces:**
 - Consumes: проп `lockedOrder` компонента `TaskFormModal` из Task 1 —
@@ -498,8 +498,8 @@ Expected: PASS, падений нет. Особое внимание — `TaskFo
 - [ ] **Step 8: Коммит**
 
 ```bash
-git add Wintime-Control-Frontend/src/components/orders/OrderDetailModal.vue \
-        Wintime-Control-Frontend/src/components/orders/__tests__/OrderDetailModal.spec.js
+git add Control-Frontend/src/components/orders/OrderDetailModal.vue \
+        Control-Frontend/src/components/orders/__tests__/OrderDetailModal.spec.js
 git commit -m "feat(orders): кнопка «Создать задание» в карточке заказа
 
 Открывает форму задания с подставленным и заблокированным заказом.

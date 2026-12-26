@@ -32,22 +32,22 @@
 
 | Файл | Ответственность |
 |---|---|
-| `Wintime.Control.Tests.Integration/Molds/MoldCustomerFilterTests.cs` | API-фильтр ПФ через тип, включая старую ПФ без типа |
-| `Wintime.Control.Tests.Integration/Orders/OrderCustomerFilterTests.cs` | API-фильтр заказа без fallback к компании изделия |
-| `Wintime-Control-Frontend/src/components/common/CustomerFilterSelect.vue` | Одиночный remote-select с состояниями все/значение/не указано |
-| `Wintime-Control-Frontend/src/components/common/__tests__/CustomerFilterSelect.spec.js` | Поведение общего компонента |
+| `Control.Tests.Integration/Molds/MoldCustomerFilterTests.cs` | API-фильтр ПФ через тип, включая старую ПФ без типа |
+| `Control.Tests.Integration/Orders/OrderCustomerFilterTests.cs` | API-фильтр заказа без fallback к компании изделия |
+| `Control-Frontend/src/components/common/CustomerFilterSelect.vue` | Одиночный remote-select с состояниями все/значение/не указано |
+| `Control-Frontend/src/components/common/__tests__/CustomerFilterSelect.spec.js` | Поведение общего компонента |
 
 **Изменяются:**
 
 | Файл | Что |
 |---|---|
-| `Wintime.Control.API/Controllers/ProductTypesController.cs` | Параметры и `Where` фильтра типов |
-| `Wintime.Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs` | Integration-тесты фильтра типов |
-| `Wintime.Control.API/Controllers/MoldsController.cs` | Параметры и `Where` фильтра ПФ |
-| `Wintime.Control.API/Controllers/OrdersController.cs` | Параметры и `Where` фильтра заказов |
-| `Wintime-Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue` | Общий фильтр и query-параметры |
-| `Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue` | Общий фильтр, `fetchCompanies`, query-параметры |
-| `Wintime-Control-Frontend/src/views/OrdersView.vue` | Общий фильтр и query-параметры |
+| `Control.API/Controllers/ProductTypesController.cs` | Параметры и `Where` фильтра типов |
+| `Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs` | Integration-тесты фильтра типов |
+| `Control.API/Controllers/MoldsController.cs` | Параметры и `Where` фильтра ПФ |
+| `Control.API/Controllers/OrdersController.cs` | Параметры и `Where` фильтра заказов |
+| `Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue` | Общий фильтр и query-параметры |
+| `Control-Frontend/src/views/dictionary/MoldDictionary.vue` | Общий фильтр, `fetchCompanies`, query-параметры |
+| `Control-Frontend/src/views/OrdersView.vue` | Общий фильтр и query-параметры |
 | Три существующих Vitest-файла этих views | Проверка передачи параметров и совместимости с текущими фильтрами |
 | `docs/user-guide/manager.md` | Описание фильтра в трёх разделах |
 | `VERSION` | `1.24.0` |
@@ -57,8 +57,8 @@
 ### Task 1: Backend — фильтр типов изделий
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/ProductTypesController.cs:95-118`
-- Test: `Wintime.Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs`
+- Modify: `Control.API/Controllers/ProductTypesController.cs:95-118`
+- Test: `Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs`
 
 **Interfaces:**
 - Consumes: `CustomerRules.Clean(string?) → string?`, существующие `ProductTypeDto`, integration-фабрика.
@@ -168,7 +168,7 @@ public async Task List_CustomerAndCustomerEmpty_ReturnsBadRequest()
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ProductTypesControllerTests"
+dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ProductTypesControllerTests"
 ```
 
 Expected: новые тесты FAIL: текущий action игнорирует неизвестные query-параметры и возвращает нефильтрованный список/200 вместо 400. Существующие тесты остаются PASS.
@@ -219,7 +219,7 @@ public async Task<ActionResult<IEnumerable<ProductTypeDto>>> GetList(
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~ProductTypesControllerTests"
+dotnet test Control.Tests.Integration --filter "FullyQualifiedName~ProductTypesControllerTests"
 ```
 
 Expected: все тесты класса PASS, 0 failed.
@@ -227,7 +227,7 @@ Expected: все тесты класса PASS, 0 failed.
 - [x] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.API/Controllers/ProductTypesController.cs Wintime.Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs
+git add Control.API/Controllers/ProductTypesController.cs Control.Tests.Integration/ProductTypes/ProductTypesControllerTests.cs
 git commit -m "feat(producttypes): фильтр списка по заказчику (PZP-28)" -m "Co-Authored-By: Kimi <noreply@moonshot.ai>"
 ```
 
@@ -236,8 +236,8 @@ git commit -m "feat(producttypes): фильтр списка по заказчи
 ### Task 2: Backend — фильтр пресс-форм через тип изделия
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/MoldsController.cs:25-59`
-- Create: `Wintime.Control.Tests.Integration/Molds/MoldCustomerFilterTests.cs`
+- Modify: `Control.API/Controllers/MoldsController.cs:25-59`
+- Create: `Control.Tests.Integration/Molds/MoldCustomerFilterTests.cs`
 
 **Interfaces:**
 - Consumes: контракт параметров Task 1, `CustomerRules.Clean`.
@@ -245,20 +245,20 @@ git commit -m "feat(producttypes): фильтр списка по заказчи
 
 - [x] **Step 1: Создать failing integration-тесты**
 
-Создать `Wintime.Control.Tests.Integration/Molds/MoldCustomerFilterTests.cs`:
+Создать `Control.Tests.Integration/Molds/MoldCustomerFilterTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Mold;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Mold;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Molds;
+namespace Control.Tests.Integration.Molds;
 
 [Collection("Integration")]
 public class MoldCustomerFilterTests : IClassFixture<IntegrationTestFactory>
@@ -397,7 +397,7 @@ public class MoldCustomerFilterTests : IClassFixture<IntegrationTestFactory>
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~MoldCustomerFilterTests"
+dotnet test Control.Tests.Integration --filter "FullyQualifiedName~MoldCustomerFilterTests"
 ```
 
 Expected: все пять тестов FAIL, потому что текущий `GetMoldList` игнорирует новые параметры.
@@ -452,7 +452,7 @@ public async Task<ActionResult<IEnumerable<MoldDto>>> GetMoldList(
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Wintime.Control.Tests.Integration.Molds"
+dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Control.Tests.Integration.Molds"
 ```
 
 Expected: все тесты namespace `Molds` PASS, 0 failed.
@@ -460,7 +460,7 @@ Expected: все тесты namespace `Molds` PASS, 0 failed.
 - [x] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.API/Controllers/MoldsController.cs Wintime.Control.Tests.Integration/Molds/MoldCustomerFilterTests.cs
+git add Control.API/Controllers/MoldsController.cs Control.Tests.Integration/Molds/MoldCustomerFilterTests.cs
 git commit -m "feat(molds): фильтр по заказчику типа изделия (PZP-28)" -m "Co-Authored-By: Kimi <noreply@moonshot.ai>"
 ```
 
@@ -469,8 +469,8 @@ git commit -m "feat(molds): фильтр по заказчику типа изд
 ### Task 3: Backend — фильтр заказов без fallback к изделию
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/OrdersController.cs:81-103`
-- Create: `Wintime.Control.Tests.Integration/Orders/OrderCustomerFilterTests.cs`
+- Modify: `Control.API/Controllers/OrdersController.cs:81-103`
+- Create: `Control.Tests.Integration/Orders/OrderCustomerFilterTests.cs`
 
 **Interfaces:**
 - Consumes: контракт параметров Task 1, `CustomerRules.Clean`.
@@ -478,7 +478,7 @@ git commit -m "feat(molds): фильтр по заказчику типа изд
 
 - [x] **Step 1: Создать failing integration-тесты**
 
-Создать `Wintime.Control.Tests.Integration/Orders/OrderCustomerFilterTests.cs`:
+Создать `Control.Tests.Integration/Orders/OrderCustomerFilterTests.cs`:
 
 ```csharp
 using System.Net;
@@ -487,14 +487,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.Order;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.Order;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Orders;
+namespace Control.Tests.Integration.Orders;
 
 [Collection("Integration")]
 public class OrderCustomerFilterTests : IClassFixture<IntegrationTestFactory>
@@ -628,7 +628,7 @@ public class OrderCustomerFilterTests : IClassFixture<IntegrationTestFactory>
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~OrderCustomerFilterTests"
+dotnet test Control.Tests.Integration --filter "FullyQualifiedName~OrderCustomerFilterTests"
 ```
 
 Expected: все пять тестов FAIL из-за отсутствия фильтрации и проверки конфликта параметров.
@@ -678,7 +678,7 @@ public async Task<ActionResult<IEnumerable<OrderDto>>> GetList(
 Run:
 
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Wintime.Control.Tests.Integration.Orders"
+dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Control.Tests.Integration.Orders"
 ```
 
 Expected: все тесты namespace `Orders` PASS, 0 failed.
@@ -686,7 +686,7 @@ Expected: все тесты namespace `Orders` PASS, 0 failed.
 - [x] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.API/Controllers/OrdersController.cs Wintime.Control.Tests.Integration/Orders/OrderCustomerFilterTests.cs
+git add Control.API/Controllers/OrdersController.cs Control.Tests.Integration/Orders/OrderCustomerFilterTests.cs
 git commit -m "feat(orders): фильтр списка по заказчику (PZP-28)" -m "Co-Authored-By: Kimi <noreply@moonshot.ai>"
 ```
 
@@ -695,8 +695,8 @@ git commit -m "feat(orders): фильтр списка по заказчику (
 ### Task 4: Frontend — общий `CustomerFilterSelect`
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/components/common/CustomerFilterSelect.vue`
-- Create: `Wintime-Control-Frontend/src/components/common/__tests__/CustomerFilterSelect.spec.js`
+- Create: `Control-Frontend/src/components/common/CustomerFilterSelect.vue`
+- Create: `Control-Frontend/src/components/common/__tests__/CustomerFilterSelect.spec.js`
 
 **Interfaces:**
 - Consumes: `fetch(search: string) → Promise<string[]>`; во views это существующая `fetchCompanies`.
@@ -831,7 +831,7 @@ describe('CustomerFilterSelect', () => {
 
 - [x] **Step 2: Запустить тест и увидеть FAIL**
 
-Run (в `Wintime-Control-Frontend`):
+Run (в `Control-Frontend`):
 
 ```powershell
 npx vitest run src/components/common/__tests__/CustomerFilterSelect.spec.js
@@ -942,7 +942,7 @@ defineExpose({ loadSuggestions, onRemoteMethod, onVisibleChange, selectKey, opti
 
 - [x] **Step 4: Запустить тест и увидеть PASS**
 
-Run (в `Wintime-Control-Frontend`):
+Run (в `Control-Frontend`):
 
 ```powershell
 npx vitest run src/components/common/__tests__/CustomerFilterSelect.spec.js
@@ -953,7 +953,7 @@ Expected: 8 tests PASS, 0 failed.
 - [x] **Step 5: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/components/common/CustomerFilterSelect.vue Wintime-Control-Frontend/src/components/common/__tests__/CustomerFilterSelect.spec.js
+git add Control-Frontend/src/components/common/CustomerFilterSelect.vue Control-Frontend/src/components/common/__tests__/CustomerFilterSelect.spec.js
 git commit -m "feat(frontend): общий фильтр заказчика (PZP-28)" -m "Co-Authored-By: Kimi <noreply@moonshot.ai>"
 ```
 
@@ -962,12 +962,12 @@ git commit -m "feat(frontend): общий фильтр заказчика (PZP-2
 ### Task 5: Frontend — подключить фильтр к трём спискам
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue`
-- Modify: `Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue`
-- Modify: `Wintime-Control-Frontend/src/views/OrdersView.vue`
-- Test: `Wintime-Control-Frontend/src/views/dictionary/__tests__/ProductTypeDictionary.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/dictionary/__tests__/MoldDictionary.spec.js`
-- Test: `Wintime-Control-Frontend/src/views/__tests__/OrdersView.spec.js`
+- Modify: `Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue`
+- Modify: `Control-Frontend/src/views/dictionary/MoldDictionary.vue`
+- Modify: `Control-Frontend/src/views/OrdersView.vue`
+- Test: `Control-Frontend/src/views/dictionary/__tests__/ProductTypeDictionary.spec.js`
+- Test: `Control-Frontend/src/views/dictionary/__tests__/MoldDictionary.spec.js`
+- Test: `Control-Frontend/src/views/__tests__/OrdersView.spec.js`
 
 **Interfaces:**
 - Consumes: `CustomerFilterSelect` Task 4; существующие `productTypesApi.suggestCompanies`, `getList(params)` всех API-клиентов.
@@ -1080,7 +1080,7 @@ it('фильтр заказчика передаёт customer/customerEmpty и �
 
 - [x] **Step 2: Запустить три view-теста и увидеть FAIL**
 
-Run (в `Wintime-Control-Frontend`):
+Run (в `Control-Frontend`):
 
 ```powershell
 npx vitest run src/views/dictionary/__tests__/ProductTypeDictionary.spec.js src/views/dictionary/__tests__/MoldDictionary.spec.js src/views/__tests__/OrdersView.spec.js
@@ -1209,7 +1209,7 @@ async function loadOrders() {
 
 - [x] **Step 6: Запустить компонентный и три view-теста**
 
-Run (в `Wintime-Control-Frontend`):
+Run (в `Control-Frontend`):
 
 ```powershell
 npx vitest run src/components/common/__tests__/CustomerFilterSelect.spec.js src/views/dictionary/__tests__/ProductTypeDictionary.spec.js src/views/dictionary/__tests__/MoldDictionary.spec.js src/views/__tests__/OrdersView.spec.js
@@ -1220,7 +1220,7 @@ Expected: все выбранные тесты PASS, 0 failed.
 - [x] **Step 7: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue Wintime-Control-Frontend/src/views/dictionary/MoldDictionary.vue Wintime-Control-Frontend/src/views/OrdersView.vue Wintime-Control-Frontend/src/views/dictionary/__tests__/ProductTypeDictionary.spec.js Wintime-Control-Frontend/src/views/dictionary/__tests__/MoldDictionary.spec.js Wintime-Control-Frontend/src/views/__tests__/OrdersView.spec.js
+git add Control-Frontend/src/views/dictionary/ProductTypeDictionary.vue Control-Frontend/src/views/dictionary/MoldDictionary.vue Control-Frontend/src/views/OrdersView.vue Control-Frontend/src/views/dictionary/__tests__/ProductTypeDictionary.spec.js Control-Frontend/src/views/dictionary/__tests__/MoldDictionary.spec.js Control-Frontend/src/views/__tests__/OrdersView.spec.js
 git commit -m "feat(frontend): фильтр заказчика в списках (PZP-28)" -m "Co-Authored-By: Kimi <noreply@moonshot.ai>"
 ```
 
@@ -1276,14 +1276,14 @@ git commit -m "feat(frontend): фильтр заказчика в списках
 Run из корня:
 
 ```powershell
-dotnet test Wintime.Control.sln
+dotnet test Control.sln
 ```
 
 Expected: все unit и integration test projects завершены, **0 failed**. Если есть падения, не создавать финальный коммит: исправить причину и повторить полную команду.
 
 - [x] **Step 4: Полный frontend regression и production build**
 
-Run (в `Wintime-Control-Frontend`):
+Run (в `Control-Frontend`):
 
 ```powershell
 npm test

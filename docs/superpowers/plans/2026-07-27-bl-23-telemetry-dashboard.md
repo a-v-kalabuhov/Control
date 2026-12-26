@@ -23,30 +23,30 @@
 ## Обзор файлов
 
 **Backend (создать):**
-- `Wintime.Control.Shared/Settings/TelemetryDashboardSettings.cs` — настройки гардов (окно, число точек).
-- `Wintime.Control.Core/DTOs/Imm/TelemetryDashboardDto.cs` — DTO ответа + вложенные (`TelemetrySignalDto`, `TelemetryPointDto`, `TelemetryCycleDto`, `TelemetrySignalMetaDto`).
+- `Control.Shared/Settings/TelemetryDashboardSettings.cs` — настройки гардов (окно, число точек).
+- `Control.Core/DTOs/Imm/TelemetryDashboardDto.cs` — DTO ответа + вложенные (`TelemetrySignalDto`, `TelemetryPointDto`, `TelemetryCycleDto`, `TelemetrySignalMetaDto`).
 
 **Backend (изменить):**
-- `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` — составной индекс `IX_Telemetry_Imm_Param_Time`.
-- `Wintime.Control.API/Program.cs` — регистрация `TelemetryDashboardSettings`.
-- `Wintime.Control.API/appsettings.json` + `appsettings.Development.json` — секция `TelemetryDashboard`.
-- `Wintime.Control.API/Controllers/ImmController.cs` — DI (`ITemplateCache`, `IOptions<TelemetryDashboardSettings>`); приватный хелпер `GatherEffectiveStatusInputsAsync`; рефактор `effective-status-history` на хелпер; новые эндпоинты `/signals` и `/telemetry-dashboard`; **удаление** `/telemetry`.
+- `Control.Infrastructure/Data/ControlDbContext.cs` — составной индекс `IX_Telemetry_Imm_Param_Time`.
+- `Control.API/Program.cs` — регистрация `TelemetryDashboardSettings`.
+- `Control.API/appsettings.json` + `appsettings.Development.json` — секция `TelemetryDashboard`.
+- `Control.API/Controllers/ImmController.cs` — DI (`ITemplateCache`, `IOptions<TelemetryDashboardSettings>`); приватный хелпер `GatherEffectiveStatusInputsAsync`; рефактор `effective-status-history` на хелпер; новые эндпоинты `/signals` и `/telemetry-dashboard`; **удаление** `/telemetry`.
 
 **Backend (удалить):**
-- `Wintime.Control.Core/DTOs/Imm/TelemetryDto.cs`.
+- `Control.Core/DTOs/Imm/TelemetryDto.cs`.
 
 **Frontend (создать):**
-- `Wintime-Control-Frontend/src/utils/telemetryChart.js` — чистые хелперы (step-серия, тип оси, слияние live-точек).
-- `Wintime-Control-Frontend/src/utils/__tests__/telemetryChart.spec.js` — Vitest.
-- `Wintime-Control-Frontend/src/api/telemetry.js` — api-обёртки.
-- `Wintime-Control-Frontend/src/components/telemetry/SignalChart.vue` — одна диаграмма = один сигнал.
-- `Wintime-Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue` — страница.
+- `Control-Frontend/src/utils/telemetryChart.js` — чистые хелперы (step-серия, тип оси, слияние live-точек).
+- `Control-Frontend/src/utils/__tests__/telemetryChart.spec.js` — Vitest.
+- `Control-Frontend/src/api/telemetry.js` — api-обёртки.
+- `Control-Frontend/src/components/telemetry/SignalChart.vue` — одна диаграмма = один сигнал.
+- `Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue` — страница.
 
 **Frontend (изменить):**
-- `Wintime-Control-Frontend/src/router/index.js` — route `imm/:id/telemetry`.
-- `Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue` — кнопка «Телеметрия» (drill-in).
-- `Wintime-Control-Frontend/src/api/imm.js` — удалить мёртвую `getTelemetry`.
-- `Wintime-Control-Frontend/src/api/dashboard.js` — удалить мёртвую `getImmTelemetry`.
+- `Control-Frontend/src/router/index.js` — route `imm/:id/telemetry`.
+- `Control-Frontend/src/views/dashboard/ImmDetailModal.vue` — кнопка «Телеметрия» (drill-in).
+- `Control-Frontend/src/api/imm.js` — удалить мёртвую `getTelemetry`.
+- `Control-Frontend/src/api/dashboard.js` — удалить мёртвую `getImmTelemetry`.
 
 **Порядок:** Task 1 (индекс) → Task 2 (рефактор-хелпер) → Task 3 (эндпоинты + удаление старого) → Task 4 (фронт-утилиты) → Task 5 (api + SignalChart) → Task 6 (страница + route + drill-in).
 
@@ -55,8 +55,8 @@
 ### Task 1: Составной индекс телеметрии + миграция
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs:83-90`
-- Create: `Wintime.Control.Infrastructure/Migrations/<timestamp>_AddTelemetryDashboardIndex.cs` (генерируется EF)
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs:83-90`
+- Create: `Control.Infrastructure/Migrations/<timestamp>_AddTelemetryDashboardIndex.cs` (генерируется EF)
 
 **Interfaces:**
 - Consumes: —
@@ -83,19 +83,19 @@ builder.Entity<Telemetry>(entity =>
 
 Run:
 ```powershell
-dotnet ef migrations add AddTelemetryDashboardIndex --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add AddTelemetryDashboardIndex --project Control.Infrastructure --startup-project Control.API
 ```
 Expected: создан файл миграции; в методе `Up` — `migrationBuilder.CreateIndex(name: "IX_Telemetry_Imm_Param_Time", table: "Telemetry", columns: new[] { "ImmId", "ParameterName", "Timestamp" });`
 
 - [ ] **Step 3: Проверить сборку**
 
-Run: `dotnet build Wintime.Control.API`
+Run: `dotnet build Control.API`
 Expected: Build succeeded.
 
 - [ ] **Step 4: Commit**
 
 ```powershell
-git add Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations
+git add Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations
 git commit -m "feat(BL-23): составной индекс IX_Telemetry_Imm_Param_Time"
 ```
 
@@ -106,8 +106,8 @@ git commit -m "feat(BL-23): составной индекс IX_Telemetry_Imm_Par
 Существующий `GET .../effective-status-history` сам собирает `raw/tasks/downtimes`. Новый эндпоинт (Task 3) должен переиспользовать эту логику. Выносим её в приватный метод; существующие интеграционные тесты `EffectiveStatusHistoryTests` должны остаться зелёными.
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs:396-461`
-- Test (существует, не менять): `Wintime.Control.Tests.Integration/Imm/EffectiveStatusHistoryTests.cs`
+- Modify: `Control.API/Controllers/ImmController.cs:396-461`
+- Test (существует, не менять): `Control.Tests.Integration/Imm/EffectiveStatusHistoryTests.cs`
 
 **Interfaces:**
 - Consumes: `EffectiveStatusTimeline.Build`, `RawSegment`, `TaskInterval`, `Interval` (Core.Policies).
@@ -116,7 +116,7 @@ git commit -m "feat(BL-23): составной индекс IX_Telemetry_Imm_Par
 
 - [ ] **Step 1: Убедиться, что существующие тесты зелёные (базовая линия)**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~EffectiveStatusHistoryTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~EffectiveStatusHistoryTests`
 Expected: PASS (2 теста).
 
 - [ ] **Step 2: Добавить приватный хелпер в ImmController**
@@ -197,13 +197,13 @@ return Ok(dto);
 
 - [ ] **Step 4: Проверить, что тесты по-прежнему зелёные**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~EffectiveStatusHistoryTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~EffectiveStatusHistoryTests`
 Expected: PASS (2 теста) — поведение не изменилось.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.API/Controllers/ImmController.cs
+git add Control.API/Controllers/ImmController.cs
 git commit -m "refactor(BL-23): вынести сбор статус-рядов в GatherEffectiveStatusInputsAsync"
 ```
 
@@ -212,13 +212,13 @@ git commit -m "refactor(BL-23): вынести сбор статус-рядов 
 ### Task 3: Эндпоинты `/signals` и `/telemetry-dashboard` + удаление старого `/telemetry`
 
 **Files:**
-- Create: `Wintime.Control.Shared/Settings/TelemetryDashboardSettings.cs`
-- Create: `Wintime.Control.Core/DTOs/Imm/TelemetryDashboardDto.cs`
-- Delete: `Wintime.Control.Core/DTOs/Imm/TelemetryDto.cs`
-- Modify: `Wintime.Control.API/Program.cs:37`
-- Modify: `Wintime.Control.API/appsettings.json`, `Wintime.Control.API/appsettings.Development.json`
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs` (DI + 2 новых эндпоинта, удаление `/telemetry`)
-- Test: `Wintime.Control.Tests.Integration/Imm/TelemetryDashboardTests.cs`
+- Create: `Control.Shared/Settings/TelemetryDashboardSettings.cs`
+- Create: `Control.Core/DTOs/Imm/TelemetryDashboardDto.cs`
+- Delete: `Control.Core/DTOs/Imm/TelemetryDto.cs`
+- Modify: `Control.API/Program.cs:37`
+- Modify: `Control.API/appsettings.json`, `Control.API/appsettings.Development.json`
+- Modify: `Control.API/Controllers/ImmController.cs` (DI + 2 новых эндпоинта, удаление `/telemetry`)
+- Test: `Control.Tests.Integration/Imm/TelemetryDashboardTests.cs`
 
 **Interfaces:**
 - Consumes: `GatherEffectiveStatusInputsAsync` (Task 2); `ITemplateCache.GetById(Guid) → CachedTemplate?` с `Sensors: IReadOnlyList<SensorTemplate>` (`ParameterName`, `ParameterType`); `_context.Telemetry`, `_context.ImmCycles`, `_context.Imms`.
@@ -229,10 +229,10 @@ git commit -m "refactor(BL-23): вынести сбор статус-рядов 
 
 - [ ] **Step 1: Создать `TelemetryDashboardSettings`**
 
-Create `Wintime.Control.Shared/Settings/TelemetryDashboardSettings.cs`:
+Create `Control.Shared/Settings/TelemetryDashboardSettings.cs`:
 
 ```csharp
-namespace Wintime.Control.Shared.Settings;
+namespace Control.Shared.Settings;
 
 public class TelemetryDashboardSettings
 {
@@ -248,10 +248,10 @@ public class TelemetryDashboardSettings
 
 - [ ] **Step 2: Создать `TelemetryDashboardDto` (+ вложенные типы)**
 
-Create `Wintime.Control.Core/DTOs/Imm/TelemetryDashboardDto.cs`:
+Create `Control.Core/DTOs/Imm/TelemetryDashboardDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Imm;
+namespace Control.Core.DTOs.Imm;
 
 public class TelemetryDashboardDto
 {
@@ -297,7 +297,7 @@ public class TelemetrySignalMetaDto
 ```csharp
 builder.Services.Configure<TelemetryDashboardSettings>(builder.Configuration.GetSection(TelemetryDashboardSettings.SectionName));
 ```
-Убедиться, что вверху есть `using Wintime.Control.Shared.Settings;` (он уже используется для других настроек).
+Убедиться, что вверху есть `using Control.Shared.Settings;` (он уже используется для других настроек).
 
 В `appsettings.json` и `appsettings.Development.json` добавить секцию верхнего уровня:
 
@@ -321,25 +321,25 @@ builder.Services.Configure<TelemetryDashboardSettings>(builder.Configuration.Get
         _templateCache = templateCache;
         _telemetryDashboard = telemetryDashboard.Value;
 ```
-`using Wintime.Control.Core.Interfaces;`, `Microsoft.Extensions.Options`, `Wintime.Control.Shared.Settings` уже подключены в файле.
+`using Control.Core.Interfaces;`, `Microsoft.Extensions.Options`, `Control.Shared.Settings` уже подключены в файле.
 
 - [ ] **Step 5: Написать падающие интеграционные тесты**
 
-Create `Wintime.Control.Tests.Integration/Imm/TelemetryDashboardTests.cs`:
+Create `Control.Tests.Integration/Imm/TelemetryDashboardTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.DTOs.Imm;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Constants;
+using Control.Core.DTOs.Imm;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.Imm;
+namespace Control.Tests.Integration.Imm;
 
 [Collection("Integration")]
 public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
@@ -478,12 +478,12 @@ public class TelemetryDashboardTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 6: Запустить тесты — убедиться, что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~TelemetryDashboardTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~TelemetryDashboardTests`
 Expected: FAIL (эндпоинтов ещё нет — 404 вместо ожидаемых кодов).
 
 - [ ] **Step 7: Реализовать эндпоинты `/signals` и `/telemetry-dashboard`**
 
-Добавить в `ImmController` (например, рядом с `GetImmEffectiveStatusHistory`). Импорт `using Wintime.Control.Core.Cache;` не нужен (SensorTemplate в Entities); `System.Linq` доступен.
+Добавить в `ImmController` (например, рядом с `GetImmEffectiveStatusHistory`). Импорт `using Control.Core.Cache;` не нужен (SensorTemplate в Entities); `System.Linq` доступен.
 
 ```csharp
 /// <summary>
@@ -608,25 +608,25 @@ public async Task<ActionResult<TelemetryDashboardDto>> GetTelemetryDashboard(
 
 В `ImmController.cs` удалить метод `GetImmTelemetry` целиком (сейчас строки ~331-363, вместе с XML-doc-комментарием `/// История телеметрии ТПА` и атрибутами `[HttpGet("{id:guid}/telemetry")]`).
 
-Удалить файл `Wintime.Control.Core/DTOs/Imm/TelemetryDto.cs`:
+Удалить файл `Control.Core/DTOs/Imm/TelemetryDto.cs`:
 ```powershell
-git rm Wintime.Control.Core/DTOs/Imm/TelemetryDto.cs
+git rm Control.Core/DTOs/Imm/TelemetryDto.cs
 ```
 
 - [ ] **Step 9: Запустить новые тесты — зелёные**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~TelemetryDashboardTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~TelemetryDashboardTests`
 Expected: PASS (6 тестов).
 
 - [ ] **Step 10: Прогнать весь бэкенд — ничего не сломалось**
 
-Run: `dotnet test Wintime.Control.Tests.Integration && dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Integration && dotnet test Control.Tests.Unit`
 Expected: PASS (все).
 
 - [ ] **Step 11: Commit**
 
 ```powershell
-git add Wintime.Control.Shared/Settings/TelemetryDashboardSettings.cs Wintime.Control.Core/DTOs/Imm/TelemetryDashboardDto.cs Wintime.Control.API/Program.cs Wintime.Control.API/appsettings.json Wintime.Control.API/appsettings.Development.json Wintime.Control.API/Controllers/ImmController.cs Wintime.Control.Tests.Integration/Imm/TelemetryDashboardTests.cs Wintime.Control.Core/DTOs/Imm/TelemetryDto.cs
+git add Control.Shared/Settings/TelemetryDashboardSettings.cs Control.Core/DTOs/Imm/TelemetryDashboardDto.cs Control.API/Program.cs Control.API/appsettings.json Control.API/appsettings.Development.json Control.API/Controllers/ImmController.cs Control.Tests.Integration/Imm/TelemetryDashboardTests.cs Control.Core/DTOs/Imm/TelemetryDto.cs
 git commit -m "feat(BL-23): эндпоинты signals + telemetry-dashboard, удалён неиспользуемый telemetry"
 ```
 
@@ -635,8 +635,8 @@ git commit -m "feat(BL-23): эндпоинты signals + telemetry-dashboard, у
 ### Task 4: Фронт — чистые хелперы построения графика (Vitest)
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/utils/telemetryChart.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/telemetryChart.spec.js`
+- Create: `Control-Frontend/src/utils/telemetryChart.js`
+- Test: `Control-Frontend/src/utils/__tests__/telemetryChart.spec.js`
 
 **Interfaces:**
 - Consumes: —
@@ -647,7 +647,7 @@ git commit -m "feat(BL-23): эндпоинты signals + telemetry-dashboard, у
 
 - [ ] **Step 1: Написать падающие тесты**
 
-Create `Wintime-Control-Frontend/src/utils/__tests__/telemetryChart.spec.js`:
+Create `Control-Frontend/src/utils/__tests__/telemetryChart.spec.js`:
 
 ```js
 import { describe, it, expect } from 'vitest'
@@ -718,12 +718,12 @@ describe('mergeLivePoints', () => {
 
 - [ ] **Step 2: Запустить — падают**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/telemetryChart.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/telemetryChart.spec.js`
 Expected: FAIL (модуль не найден).
 
 - [ ] **Step 3: Реализовать хелперы**
 
-Create `Wintime-Control-Frontend/src/utils/telemetryChart.js`:
+Create `Control-Frontend/src/utils/telemetryChart.js`:
 
 ```js
 // Чистые хелперы для дашборда телеметрии BL-23 (без зависимостей от echarts/Vue).
@@ -764,13 +764,13 @@ export function mergeLivePoints(existing, incoming, windowStartMs) {
 
 - [ ] **Step 4: Запустить — зелёные**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/utils/__tests__/telemetryChart.spec.js`
+Run: `cd Control-Frontend && npx vitest run src/utils/__tests__/telemetryChart.spec.js`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/utils/telemetryChart.js Wintime-Control-Frontend/src/utils/__tests__/telemetryChart.spec.js
+git add Control-Frontend/src/utils/telemetryChart.js Control-Frontend/src/utils/__tests__/telemetryChart.spec.js
 git commit -m "feat(BL-23): чистые хелперы графика телеметрии + Vitest"
 ```
 
@@ -779,10 +779,10 @@ git commit -m "feat(BL-23): чистые хелперы графика теле�
 ### Task 5: Фронт — API-обёртки + компонент `SignalChart.vue`
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/api/telemetry.js`
-- Create: `Wintime-Control-Frontend/src/components/telemetry/SignalChart.vue`
-- Modify: `Wintime-Control-Frontend/src/api/imm.js` (удалить `getTelemetry`)
-- Modify: `Wintime-Control-Frontend/src/api/dashboard.js` (удалить `getImmTelemetry`)
+- Create: `Control-Frontend/src/api/telemetry.js`
+- Create: `Control-Frontend/src/components/telemetry/SignalChart.vue`
+- Modify: `Control-Frontend/src/api/imm.js` (удалить `getTelemetry`)
+- Modify: `Control-Frontend/src/api/dashboard.js` (удалить `getImmTelemetry`)
 
 **Interfaces:**
 - Consumes: `buildStepSeries`, `resolveAxisKind` (Task 4); `getEffectiveStatusMeta` (`@/constants/effectiveStatus`); эндпоинты `/signals`, `/telemetry-dashboard` (Task 3); `echarts`.
@@ -792,7 +792,7 @@ git commit -m "feat(BL-23): чистые хелперы графика теле�
 
 - [ ] **Step 1: Создать api-обёртки телеметрии**
 
-Create `Wintime-Control-Frontend/src/api/telemetry.js`:
+Create `Control-Frontend/src/api/telemetry.js`:
 
 ```js
 import apiClient from './client'
@@ -821,7 +821,7 @@ export const telemetryApi = {
 
 - [ ] **Step 3: Создать `SignalChart.vue`**
 
-Create `Wintime-Control-Frontend/src/components/telemetry/SignalChart.vue`:
+Create `Control-Frontend/src/components/telemetry/SignalChart.vue`:
 
 ```vue
 <template>
@@ -937,13 +937,13 @@ watch(
 
 - [ ] **Step 4: Проверить сборку фронта**
 
-Run: `cd Wintime-Control-Frontend && npm run build`
+Run: `cd Control-Frontend && npm run build`
 Expected: сборка без ошибок (компонент компилируется, мёртвые обёртки удалены без поломок — они нигде не вызывались).
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/api/telemetry.js Wintime-Control-Frontend/src/components/telemetry/SignalChart.vue Wintime-Control-Frontend/src/api/imm.js Wintime-Control-Frontend/src/api/dashboard.js
+git add Control-Frontend/src/api/telemetry.js Control-Frontend/src/components/telemetry/SignalChart.vue Control-Frontend/src/api/imm.js Control-Frontend/src/api/dashboard.js
 git commit -m "feat(BL-23): api телеметрии + компонент SignalChart, удалены мёртвые обёртки"
 ```
 
@@ -952,9 +952,9 @@ git commit -m "feat(BL-23): api телеметрии + компонент Signal
 ### Task 6: Фронт — страница `TelemetryDashboardView.vue`, route и drill-in
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue`
-- Modify: `Wintime-Control-Frontend/src/router/index.js`
-- Modify: `Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue`
+- Create: `Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue`
+- Modify: `Control-Frontend/src/router/index.js`
+- Modify: `Control-Frontend/src/views/dashboard/ImmDetailModal.vue`
 
 **Interfaces:**
 - Consumes: `telemetryApi` (Task 5); `mergeLivePoints` (Task 4); `SignalChart` (Task 5); `useRoute`/`useRouter`.
@@ -975,7 +975,7 @@ git commit -m "feat(BL-23): api телеметрии + компонент Signal
 
 - [ ] **Step 2: Создать страницу `TelemetryDashboardView.vue`**
 
-Create `Wintime-Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue`:
+Create `Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue`:
 
 ```vue
 <template>
@@ -1266,12 +1266,12 @@ function goToTelemetry() {
 
 - [ ] **Step 4: Проверить сборку и Vitest**
 
-Run: `cd Wintime-Control-Frontend && npm run build && npx vitest run`
+Run: `cd Control-Frontend && npm run build && npx vitest run`
 Expected: сборка без ошибок; все Vitest-тесты зелёные.
 
 - [ ] **Step 5: Ручной smoke (браузер)**
 
-Запустить API (`dotnet run --project Wintime.Control.API`), эмулятор (`dotnet run --project Wintime.Control.Emulator`) и фронт (`npm run dev`). Войти как Manager, открыть дашборд → клик по карточке ТПА → в модалке «Телеметрия». Проверить:
+Запустить API (`dotnet run --project Control.API`), эмулятор (`dotnet run --project Control.Emulator`) и фронт (`npm run dev`). Войти как Manager, открыть дашборд → клик по карточке ТПА → в модалке «Телеметрия». Проверить:
 - режим «Живые данные», выбор периода 1/5/15/30 мин, 1/2/4 ч и частоты обновления 2/5/10 с; графики обновляются;
 - чекбоксы сигналов, ≥1 отмечен; каждый сигнал — своя диаграмма;
 - crosshair синхронен по столбцу; ▲▼ меняют порядок; фон статуса и вертикали циклов видны;
@@ -1280,7 +1280,7 @@ Expected: сборка без ошибок; все Vitest-тесты зелён�
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue Wintime-Control-Frontend/src/router/index.js Wintime-Control-Frontend/src/views/dashboard/ImmDetailModal.vue
+git add Control-Frontend/src/views/telemetry/TelemetryDashboardView.vue Control-Frontend/src/router/index.js Control-Frontend/src/views/dashboard/ImmDetailModal.vue
 git commit -m "feat(BL-23): страница телеметрии, route imm/:id/telemetry, drill-in из карточки ТПА"
 ```
 

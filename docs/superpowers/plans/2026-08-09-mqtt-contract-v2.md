@@ -15,7 +15,7 @@
 - Идентичность цикла — всегда пара `(CycleNumber, StartTime)`, никогда один `CycleNumber` (см. спеку, раздел B/D) — счётчик коннектора легитимно обнуляется без разрыва связи.
 - Открытые циклы (`EndTime=null`) обязаны учитываться в агрегатах остатка ресурса формы (`allTimeCycleStats` в `ReportService`), но исключаться из агрегатов длительности/среднего цикла (`DurationSeconds` ещё не заполнен на открытой строке).
 - `IsSuccessful` определяется в момент ЗАКРЫТИЯ строки (`currentMode != ImmMode.Alarm` из сообщения с `lastCycle`), не в момент открытия — на открытии ставится временное `true` (совпадает с сегодняшним поведением, где успех известен только к моменту завершения).
-- Каждая задача заканчивается зелёным прогоном `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~<Handler>Tests"` и коммитом.
+- Каждая задача заканчивается зелёным прогоном `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~<Handler>Tests"` и коммитом.
 
 ---
 
@@ -23,23 +23,23 @@
 
 | Файл | Изменение |
 |---|---|
-| `Wintime.Control.Core/DTOs/Mqtt/SignalValue.cs` | Создать: `record SignalValue(string Value, bool Error)`. |
-| `Wintime.Control.Core/DTOs/Mqtt/CycleSnapshot.cs` | Создать: `record CycleSnapshot(int Number, DateTime StartTime, DateTime? InjectionStartTime, decimal? Cushion)`. |
-| `Wintime.Control.Core/DTOs/Mqtt/CompletedCycleSnapshot.cs` | Создать: `record CompletedCycleSnapshot(int Number, DateTime StartTime, DateTime EndTime, DateTime? InjectionStartTime, decimal? Cushion)`. |
-| `Wintime.Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs` | `Sensors` меняет тип на `Dictionary<string, SignalValue>`; добавить `CurrentCycle`/`LastCycle`. |
-| `Wintime.Control.Core/Entities/ImmCycle.cs` | `EndTime` → nullable; добавить `Cushion`, `InjectionStartTime`, `CycleNumber`. |
-| `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` | Настроить новые колонки + уникальный частичный индекс `(ImmId, CycleNumber, StartTime)`. |
-| `Wintime.Control.Infrastructure/Migrations/*` | Новая EF-миграция. |
-| `Wintime.Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs` | Парсинг новой формы `sensors`, `currentCycle`, `lastCycle`. |
-| `Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs` | Сокращённый `ParameterType`, отбрасывание `error=true`, `cycleCounter` как зарезервированное имя. |
-| `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` | Чтение `SignalValue.Value`, `cycleCounter` без записи в `Template`. |
-| `Wintime.Control.Infrastructure/Cache/TemplateCache.cs` | Убрать спец-случай `injectionDuration`/`cyclePause` (типы больше не существуют). |
-| `Wintime.Control.Core/Interfaces/ICycleTracker.cs` | `CycleState` → `(int? OpenCycleNumber, DateTime? OpenCycleStartTime, Guid? OpenCycleId)`. |
-| `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs` | Полная замена логики детекции на открытие/закрытие по `currentCycle`/`lastCycle`. |
-| `Wintime.Control.Infrastructure/Handlers/UnplannedRunHandler.cs` | `completed.Cycle.EndTime` → `.Value` (гарантированно не null в момент вызова Stage 2). |
-| `Wintime.Control.Infrastructure/Reports/ReportService.cs` | Фильтр `EndTime != null` на 4 запросах длительности; НЕ трогать 2 запроса остатка ресурса. |
-| `Wintime.Control.API/Controllers/ImmController.cs` | Фильтр `EndTime != null` на подсчёте сирот-циклов; `TelemetryCycleDto.End` → nullable. |
-| `Wintime.Control.API/Controllers/UnplannedRunController.cs` | Фильтр `EndTime != null` на агрегатах эпизода; `.Value` фикс в `GetCandidates`. |
+| `Control.Core/DTOs/Mqtt/SignalValue.cs` | Создать: `record SignalValue(string Value, bool Error)`. |
+| `Control.Core/DTOs/Mqtt/CycleSnapshot.cs` | Создать: `record CycleSnapshot(int Number, DateTime StartTime, DateTime? InjectionStartTime, decimal? Cushion)`. |
+| `Control.Core/DTOs/Mqtt/CompletedCycleSnapshot.cs` | Создать: `record CompletedCycleSnapshot(int Number, DateTime StartTime, DateTime EndTime, DateTime? InjectionStartTime, decimal? Cushion)`. |
+| `Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs` | `Sensors` меняет тип на `Dictionary<string, SignalValue>`; добавить `CurrentCycle`/`LastCycle`. |
+| `Control.Core/Entities/ImmCycle.cs` | `EndTime` → nullable; добавить `Cushion`, `InjectionStartTime`, `CycleNumber`. |
+| `Control.Infrastructure/Data/ControlDbContext.cs` | Настроить новые колонки + уникальный частичный индекс `(ImmId, CycleNumber, StartTime)`. |
+| `Control.Infrastructure/Migrations/*` | Новая EF-миграция. |
+| `Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs` | Парсинг новой формы `sensors`, `currentCycle`, `lastCycle`. |
+| `Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs` | Сокращённый `ParameterType`, отбрасывание `error=true`, `cycleCounter` как зарезервированное имя. |
+| `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs` | Чтение `SignalValue.Value`, `cycleCounter` без записи в `Template`. |
+| `Control.Infrastructure/Cache/TemplateCache.cs` | Убрать спец-случай `injectionDuration`/`cyclePause` (типы больше не существуют). |
+| `Control.Core/Interfaces/ICycleTracker.cs` | `CycleState` → `(int? OpenCycleNumber, DateTime? OpenCycleStartTime, Guid? OpenCycleId)`. |
+| `Control.Infrastructure/Handlers/CycleProcessingHandler.cs` | Полная замена логики детекции на открытие/закрытие по `currentCycle`/`lastCycle`. |
+| `Control.Infrastructure/Handlers/UnplannedRunHandler.cs` | `completed.Cycle.EndTime` → `.Value` (гарантированно не null в момент вызова Stage 2). |
+| `Control.Infrastructure/Reports/ReportService.cs` | Фильтр `EndTime != null` на 4 запросах длительности; НЕ трогать 2 запроса остатка ресурса. |
+| `Control.API/Controllers/ImmController.cs` | Фильтр `EndTime != null` на подсчёте сирот-циклов; `TelemetryCycleDto.End` → nullable. |
+| `Control.API/Controllers/UnplannedRunController.cs` | Фильтр `EndTime != null` на агрегатах эпизода; `.Value` фикс в `GetCandidates`. |
 | Тестовые файлы — см. по задачам. |
 
 ---
@@ -47,10 +47,10 @@
 ### Task 1: DTO-контракт — `SignalValue`, `CycleSnapshot`, `CompletedCycleSnapshot`, `MqttTelemetryMessage`
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Mqtt/SignalValue.cs`
-- Create: `Wintime.Control.Core/DTOs/Mqtt/CycleSnapshot.cs`
-- Create: `Wintime.Control.Core/DTOs/Mqtt/CompletedCycleSnapshot.cs`
-- Modify: `Wintime.Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs`
+- Create: `Control.Core/DTOs/Mqtt/SignalValue.cs`
+- Create: `Control.Core/DTOs/Mqtt/CycleSnapshot.cs`
+- Create: `Control.Core/DTOs/Mqtt/CompletedCycleSnapshot.cs`
+- Modify: `Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs`
 
 **Interfaces:**
 - Produces: `SignalValue(string Value, bool Error)`, `CycleSnapshot(int Number, DateTime StartTime, DateTime? InjectionStartTime, decimal? Cushion)`, `CompletedCycleSnapshot(int Number, DateTime StartTime, DateTime EndTime, DateTime? InjectionStartTime, decimal? Cushion)` — используются во всех последующих задачах.
@@ -61,7 +61,7 @@
 - [ ] **Step 1: Создать `SignalValue.cs`**
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Mqtt;
+namespace Control.Core.DTOs.Mqtt;
 
 public sealed record SignalValue(string Value, bool Error);
 ```
@@ -69,7 +69,7 @@ public sealed record SignalValue(string Value, bool Error);
 - [ ] **Step 2: Создать `CycleSnapshot.cs`**
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Mqtt;
+namespace Control.Core.DTOs.Mqtt;
 
 public sealed record CycleSnapshot(int Number, DateTime StartTime, DateTime? InjectionStartTime, decimal? Cushion);
 ```
@@ -77,7 +77,7 @@ public sealed record CycleSnapshot(int Number, DateTime StartTime, DateTime? Inj
 - [ ] **Step 3: Создать `CompletedCycleSnapshot.cs`**
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Mqtt;
+namespace Control.Core.DTOs.Mqtt;
 
 public sealed record CompletedCycleSnapshot(
     int Number, DateTime StartTime, DateTime EndTime, DateTime? InjectionStartTime, decimal? Cushion);
@@ -88,7 +88,7 @@ public sealed record CompletedCycleSnapshot(
 ```csharp
 using System.Text.Json.Serialization;
 
-namespace Wintime.Control.Core.DTOs.Mqtt;
+namespace Control.Core.DTOs.Mqtt;
 
 public class MqttTelemetryMessage
 {
@@ -111,7 +111,7 @@ public class MqttTelemetryMessage
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Core/DTOs/Mqtt/SignalValue.cs Wintime.Control.Core/DTOs/Mqtt/CycleSnapshot.cs Wintime.Control.Core/DTOs/Mqtt/CompletedCycleSnapshot.cs Wintime.Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs
+git add Control.Core/DTOs/Mqtt/SignalValue.cs Control.Core/DTOs/Mqtt/CycleSnapshot.cs Control.Core/DTOs/Mqtt/CompletedCycleSnapshot.cs Control.Core/DTOs/Mqtt/MqttTelemetryMessage.cs
 git commit -m "feat(mqtt): add contract v2 DTOs (SignalValue, CycleSnapshot, CompletedCycleSnapshot)"
 ```
 
@@ -120,9 +120,9 @@ git commit -m "feat(mqtt): add contract v2 DTOs (SignalValue, CycleSnapshot, Com
 ### Task 2: `DecodeTelemetryDataHandler` — парсинг v2 payload
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs`
-- Test: `Wintime.Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs` (создать, если не существует — проверить перед началом)
-- Test: `Wintime.Control.Tests.Unit/Helpers/PipelineTestFixtures.cs`
+- Modify: `Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs`
+- Test: `Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs` (создать, если не существует — проверить перед началом)
+- Test: `Control.Tests.Unit/Helpers/PipelineTestFixtures.cs`
 
 **Interfaces:**
 - Consumes: `SignalValue`, `CycleSnapshot`, `CompletedCycleSnapshot` (Task 1).
@@ -131,7 +131,7 @@ git commit -m "feat(mqtt): add contract v2 DTOs (SignalValue, CycleSnapshot, Com
 - [ ] **Step 1: Проверить существующий тестовый файл**
 
 ```bash
-ls Wintime.Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs 2>/dev/null || echo "not found"
+ls Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs 2>/dev/null || echo "not found"
 ```
 
 Если файл существует — прочитать его целиком перед правкой (сохранить существующие проверки топика/device-lookup, которые не меняются этим контрактом). Если не существует — создать с нуля по шагу 2.
@@ -190,23 +190,23 @@ public static Dictionary<string, SignalValue> MakeSensors(params (string Name, s
 
 - [ ] **Step 3: Написать падающие тесты**
 
-Создать/дополнить `Wintime.Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs`:
+Создать/дополнить `Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs`:
 
 ```csharp
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Wintime.Control.Core.Cache;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Handlers;
+using Control.Core.Cache;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Entities;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Handlers;
 using NSubstitute;
 using Task = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Tests.Unit.Handlers;
+namespace Control.Tests.Unit.Handlers;
 
 public class DecodeTelemetryDataHandlerTests
 {
@@ -346,12 +346,12 @@ public class DecodeTelemetryDataHandlerTests
 
 - [ ] **Step 4: Запустить тесты, убедиться что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~DecodeTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~DecodeTelemetryDataHandlerTests"`
 Expected: FAIL (компиляция или логика) — `Sensors` всё ещё `Dictionary<string,string>`, `CurrentCycle`/`LastCycle` не парсятся.
 
 - [ ] **Step 5: Реализовать**
 
-Добавить `using Wintime.Control.Core.Constants;` (для `ImmMode`) к списку `using` в начале файла.
+Добавить `using Control.Core.Constants;` (для `ImmMode`) к списку `using` в начале файла.
 
 Заменить в `DecodeTelemetryDataHandler.cs` блок с шага "2. Verify JSON has required fields" (строки 119-162 в текущем файле) и добавить два новых приватных метода парсинга снапшотов:
 
@@ -513,19 +513,19 @@ Expected: FAIL (компиляция или логика) — `Sensors` всё �
     }
 ```
 
-Добавить `using Wintime.Control.Core.DTOs.Mqtt;` уже присутствует; добавить `using System.Text.Json.Nodes;` уже присутствует (для `JsonObject`).
+Добавить `using Control.Core.DTOs.Mqtt;` уже присутствует; добавить `using System.Text.Json.Nodes;` уже присутствует (для `JsonObject`).
 
 Убрать старую проверку "3. Verify sensors array is not empty" и старый цикл `foreach(var prop in sensorsAsObject)` строящий `Dictionary<string,string>` — заменены шагом выше.
 
 - [ ] **Step 6: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~DecodeTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~DecodeTelemetryDataHandlerTests"`
 Expected: PASS
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs Wintime.Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs Wintime.Control.Tests.Unit/Helpers/PipelineTestFixtures.cs
+git add Control.Infrastructure/Handlers/DecodeTelemetryDataHandler.cs Control.Tests.Unit/Handlers/DecodeTelemetryDataHandlerTests.cs Control.Tests.Unit/Helpers/PipelineTestFixtures.cs
 git commit -m "feat(mqtt): decode contract v2 payload (sensors with error flag, currentCycle/lastCycle)"
 ```
 
@@ -534,8 +534,8 @@ git commit -m "feat(mqtt): decode contract v2 payload (sensors with error flag, 
 ### Task 3: `ValidateTelemetryDataHandler` — сокращённый тип-свитч, отбрасывание `error=true`
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs`
-- Test: `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs`
+- Modify: `Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs`
+- Test: `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs`
 
 **Interfaces:**
 - Consumes: `MqttTelemetryMessage.Sensors : Dictionary<string, SignalValue>` (Task 1/2).
@@ -543,7 +543,7 @@ git commit -m "feat(mqtt): decode contract v2 payload (sensors with error flag, 
 
 - [ ] **Step 1: Прочитать существующий тестовый файл целиком**
 
-Открыть `Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` — переписать theory-кейсы под новый `SignalValue`-контракт, сохранив кейсы для `float`/`int`/`boolean`/`string`, убрав `cycleCounter`/`injectionDuration`/`cyclePause` из типового свитча (кроме отдельного теста на `cycleCounter` как всегда-валидное зарезервированное имя) и добавив кейс `error=true`.
+Открыть `Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs` — переписать theory-кейсы под новый `SignalValue`-контракт, сохранив кейсы для `float`/`int`/`boolean`/`string`, убрав `cycleCounter`/`injectionDuration`/`cyclePause` из типового свитча (кроме отдельного теста на `cycleCounter` как всегда-валидное зарезервированное имя) и добавив кейс `error=true`.
 
 - [ ] **Step 2: Написать/заменить падающие тесты**
 
@@ -648,7 +648,7 @@ public async Task ValidateAsync_CycleCounterWithNonIntValue_IsDropped()
 
 - [ ] **Step 3: Запустить тесты, убедиться что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests"`
 Expected: FAIL (компиляция — `ValidateTypes`/`ApplyCovFilter` всё ещё оперируют `Dictionary<string,string>`).
 
 - [ ] **Step 4: Реализовать**
@@ -853,13 +853,13 @@ Expected: FAIL (компиляция — `ValidateTypes`/`ApplyCovFilter` всё
 
 - [ ] **Step 6: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~ValidateTelemetryDataHandlerTests"`
 Expected: PASS
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs Wintime.Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs
+git add Control.Infrastructure/Handlers/ValidateTelemetryDataHandler.cs Control.Tests.Unit/Handlers/ValidateTelemetryDataHandlerTests.cs
 git commit -m "feat(mqtt): validate contract v2 sensors (drop error=true, reserved cycleCounter, shrunk ParameterType)"
 ```
 
@@ -868,8 +868,8 @@ git commit -m "feat(mqtt): validate contract v2 sensors (drop error=true, reserv
 ### Task 4: `StoreTelemetryDataHandler` — чтение `SignalValue`, `cycleCounter` без Template
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs`
-- Test: `Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs`
+- Modify: `Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs`
+- Test: `Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs`
 
 **Interfaces:**
 - Consumes: `MqttTelemetryMessage.Sensors : Dictionary<string, SignalValue>` (Task 1-3, всегда `Error == false` на входе в Store).
@@ -902,7 +902,7 @@ public async Task SaveAsync_CycleCounterSensor_StoresValueNumericWithoutTemplate
 
 - [ ] **Step 3: Запустить тесты, убедиться что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests"`
 Expected: FAIL (компиляция).
 
 - [ ] **Step 4: Реализовать**
@@ -983,13 +983,13 @@ Expected: FAIL (компиляция).
 
 - [ ] **Step 5: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~StoreTelemetryDataHandlerTests"`
 Expected: PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs Wintime.Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs
+git add Control.Infrastructure/Handlers/StoreTelemetryDataHandler.cs Control.Tests.Unit/Handlers/StoreTelemetryDataHandlerTests.cs
 git commit -m "feat(mqtt): store contract v2 sensors (SignalValue, cycleCounter without template entry)"
 ```
 
@@ -998,22 +998,22 @@ git commit -m "feat(mqtt): store contract v2 sensors (SignalValue, cycleCounter 
 ### Task 5: `TemplateCache` — убрать спец-случай устаревших типов
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Cache/TemplateCache.cs`
-- Test: `Wintime.Control.Tests.Unit/Cache/TemplateCacheTests.cs`
+- Modify: `Control.Infrastructure/Cache/TemplateCache.cs`
+- Test: `Control.Tests.Unit/Cache/TemplateCacheTests.cs`
 
 **Interfaces:** без изменений сигнатур — только удаление мёртвой ветки.
 
 - [ ] **Step 1: Проверить существующие тесты на старые типы**
 
 ```bash
-grep -n "injectionDuration\|cyclePause" Wintime.Control.Tests.Unit/Cache/TemplateCacheTests.cs
+grep -n "injectionDuration\|cyclePause" Control.Tests.Unit/Cache/TemplateCacheTests.cs
 ```
 
 Удалить theory-кейсы `[InlineData("injectionDuration")]`/`[InlineData("cyclePause")]` из `TemplateCacheTests.cs`, если найдены (они проверяли принудительное обнуление threshold — эта механика для контракта v2 больше не нужна, т.к. эти типы не существуют).
 
 - [ ] **Step 2: Запустить тесты, убедиться что билд/тесты чисты после удаления**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~TemplateCacheTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~TemplateCacheTests"`
 Expected: PASS (тесты, ссылавшиеся на удалённые типы, больше не существуют; остальные проходят как раньше).
 
 - [ ] **Step 3: Реализовать**
@@ -1033,13 +1033,13 @@ Expected: PASS (тесты, ссылавшиеся на удалённые ти�
 
 - [ ] **Step 4: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~TemplateCacheTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~TemplateCacheTests"`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Cache/TemplateCache.cs Wintime.Control.Tests.Unit/Cache/TemplateCacheTests.cs
+git add Control.Infrastructure/Cache/TemplateCache.cs Control.Tests.Unit/Cache/TemplateCacheTests.cs
 git commit -m "chore(templates): drop injectionDuration/cyclePause special-case (types removed from contract v2)"
 ```
 
@@ -1048,9 +1048,9 @@ git commit -m "chore(templates): drop injectionDuration/cyclePause special-case 
 ### Task 6: `ImmCycle` entity + EF-миграция
 
 **Files:**
-- Modify: `Wintime.Control.Core/Entities/ImmCycle.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs`
-- Create: `Wintime.Control.Infrastructure/Migrations/*_MqttContractV2CycleBoundaries.cs` (генерируется EF CLI)
+- Modify: `Control.Core/Entities/ImmCycle.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs`
+- Create: `Control.Infrastructure/Migrations/*_MqttContractV2CycleBoundaries.cs` (генерируется EF CLI)
 
 **Interfaces:**
 - Produces: `ImmCycle.EndTime : DateTime?`, `ImmCycle.Cushion : decimal?`, `ImmCycle.InjectionStartTime : DateTime?`, `ImmCycle.CycleNumber : int?`.
@@ -1060,7 +1060,7 @@ Data-shape change — без юнит-теста на этом шаге (пот�
 - [ ] **Step 1: Обновить `ImmCycle.cs`**
 
 ```csharp
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 public class ImmCycle : BaseEntity
 {
@@ -1162,17 +1162,17 @@ public class ImmCycle : BaseEntity
 - [ ] **Step 3: Сгенерировать миграцию**
 
 ```bash
-dotnet ef migrations add MqttContractV2CycleBoundaries --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add MqttContractV2CycleBoundaries --project Control.Infrastructure --startup-project Control.API
 ```
 
 - [ ] **Step 4: Проверить сгенерированный SQL глазами**
 
-Открыть новый файл `Wintime.Control.Infrastructure/Migrations/*_MqttContractV2CycleBoundaries.cs` — убедиться, что `EndTime` меняет `IsRequired` на `false` (не пересоздаёт колонку/не теряет данные), новые колонки `Cushion`/`InjectionStartTime`/`CycleNumber` добавлены как nullable, индекс создан как `UNIQUE ... WHERE "CycleNumber" IS NOT NULL`.
+Открыть новый файл `Control.Infrastructure/Migrations/*_MqttContractV2CycleBoundaries.cs` — убедиться, что `EndTime` меняет `IsRequired` на `false` (не пересоздаёт колонку/не теряет данные), новые колонки `Cushion`/`InjectionStartTime`/`CycleNumber` добавлены как nullable, индекс создан как `UNIQUE ... WHERE "CycleNumber" IS NOT NULL`.
 
 - [ ] **Step 5: Применить миграцию к локальной БД**
 
 ```bash
-dotnet ef database update --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef database update --project Control.Infrastructure --startup-project Control.API
 ```
 
 Expected: применяется без ошибок (существующие строки `ImmCycles` уже все имеют `EndTime` — переход в nullable не требует backfill).
@@ -1180,7 +1180,7 @@ Expected: применяется без ошибок (существующие �
 - [ ] **Step 6: Собрать решение**
 
 ```bash
-dotnet build Wintime.Control.sln
+dotnet build Control.sln
 ```
 
 Expected: FAIL на этом шаге ожидаемо — `CycleProcessingHandler.cs` и downstream-потребители (Task 7-9) ещё не адаптированы под `EndTime : DateTime?`. Зафиксировать список ошибок компиляции для следующих задач, не чинить их здесь.
@@ -1188,7 +1188,7 @@ Expected: FAIL на этом шаге ожидаемо — `CycleProcessingHandl
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Core/Entities/ImmCycle.cs Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations/
+git add Control.Core/Entities/ImmCycle.cs Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations/
 git commit -m "feat(db): ImmCycle nullable EndTime + Cushion/InjectionStartTime/CycleNumber (contract v2)"
 ```
 
@@ -1197,7 +1197,7 @@ git commit -m "feat(db): ImmCycle nullable EndTime + Cushion/InjectionStartTime/
 ### Task 7: `ICycleTracker`/`CycleState` — составной ключ
 
 **Files:**
-- Modify: `Wintime.Control.Core/Interfaces/ICycleTracker.cs`
+- Modify: `Control.Core/Interfaces/ICycleTracker.cs`
 
 **Interfaces:**
 - Produces: `CycleState(int? OpenCycleNumber, DateTime? OpenCycleStartTime, Guid? OpenCycleId)`.
@@ -1207,7 +1207,7 @@ Data-shape change, `CycleTracker.cs` (реализация) не меняетс�
 - [ ] **Step 1: Реализовать**
 
 ```csharp
-namespace Wintime.Control.Core.Interfaces;
+namespace Control.Core.Interfaces;
 
 public record CycleState(int? OpenCycleNumber, DateTime? OpenCycleStartTime, Guid? OpenCycleId);
 
@@ -1224,7 +1224,7 @@ public interface ICycleTracker
 - [ ] **Step 2: Собрать решение, зафиксировать ожидаемые ошибки**
 
 ```bash
-dotnet build Wintime.Control.sln
+dotnet build Control.sln
 ```
 
 Expected: FAIL — `CycleProcessingHandler.cs` и его тесты всё ещё конструируют `CycleState` по старой 3-аргументной сигнатуре с несовместимыми типами (`DateTime?, int?, string?`). Это устраняется Task 8.
@@ -1232,7 +1232,7 @@ Expected: FAIL — `CycleProcessingHandler.cs` и его тесты всё ещ�
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Wintime.Control.Core/Interfaces/ICycleTracker.cs
+git add Control.Core/Interfaces/ICycleTracker.cs
 git commit -m "feat(cycles): CycleState keyed by (CycleNumber, StartTime) composite identity"
 ```
 
@@ -1241,9 +1241,9 @@ git commit -m "feat(cycles): CycleState keyed by (CycleNumber, StartTime) compos
 ### Task 8: `CycleProcessingHandler` — открытие/закрытие по `currentCycle`/`lastCycle`
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs`
-- Test: `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
-- Test: `Wintime.Control.Tests.Unit/Helpers/PipelineTestFixtures.cs`
+- Modify: `Control.Infrastructure/Handlers/CycleProcessingHandler.cs`
+- Test: `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
+- Test: `Control.Tests.Unit/Helpers/PipelineTestFixtures.cs`
 
 **Interfaces:**
 - Consumes: `MqttTelemetryMessage.CurrentCycle`/`LastCycle` (Task 1-2), `CycleState` (Task 7), `ImmCycle.EndTime/Cushion/InjectionStartTime/CycleNumber` (Task 6).
@@ -1280,19 +1280,19 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Handlers;
-using Wintime.Control.Tests.Unit.Helpers;
-using EntityTask = Wintime.Control.Core.Entities.ShiftTask;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
-using Imm = Wintime.Control.Core.Entities.Imm;
-using Mold = Wintime.Control.Core.Entities.Mold;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Enums;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Handlers;
+using Control.Tests.Unit.Helpers;
+using EntityTask = Control.Core.Entities.ShiftTask;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
+using Imm = Control.Core.Entities.Imm;
+using Mold = Control.Core.Entities.Mold;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Tests.Unit.Handlers;
+namespace Control.Tests.Unit.Handlers;
 
 public class CycleProcessingHandlerTests
 {
@@ -1340,7 +1340,7 @@ public class CycleProcessingHandlerTests
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
         var start = new DateTime(2026, 8, 9, 12, 0, 0, DateTimeKind.Utc);
@@ -1363,7 +1363,7 @@ public class CycleProcessingHandlerTests
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var spy = new SpyHandler();
         var sut = new CycleProcessingHandler(db, tracker, [spy], NullLogger<CycleProcessingHandler>.Instance);
 
@@ -1393,7 +1393,7 @@ public class CycleProcessingHandlerTests
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var throwing = new ThrowingHandler();
         var spy = new SpyHandler();
         var sut = new CycleProcessingHandler(db, tracker, [throwing, spy], NullLogger<CycleProcessingHandler>.Instance);
@@ -1414,7 +1414,7 @@ public class CycleProcessingHandlerTests
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
         var start = new DateTime(2026, 8, 9, 12, 0, 0, DateTimeKind.Utc);
@@ -1437,7 +1437,7 @@ public class CycleProcessingHandlerTests
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var spy = new SpyHandler();
         var sut = new CycleProcessingHandler(db, tracker, [spy], NullLogger<CycleProcessingHandler>.Instance);
 
@@ -1459,7 +1459,7 @@ public class CycleProcessingHandlerTests
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
         var start1 = new DateTime(2026, 8, 9, 8, 0, 0, DateTimeKind.Utc);
@@ -1484,12 +1484,12 @@ public class CycleProcessingHandlerTests
         var start = new DateTime(2026, 8, 9, 12, 0, 0, DateTimeKind.Utc);
         var current = new CycleSnapshot(1, start, null, null);
 
-        var trackerBeforeRestart = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var trackerBeforeRestart = new Control.Infrastructure.Services.CycleTracker();
         var sutBeforeRestart = new CycleProcessingHandler(db, trackerBeforeRestart, [], NullLogger<CycleProcessingHandler>.Instance);
         await sutBeforeRestart.ProcessAsync(MakeContext(immId, "auto", currentCycle: current));
 
         // "Рестарт Control" — новый трекер без памяти, тот же коннектор повторяет currentCycle
-        var trackerAfterRestart = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var trackerAfterRestart = new Control.Infrastructure.Services.CycleTracker();
         var sutAfterRestart = new CycleProcessingHandler(db, trackerAfterRestart, [], NullLogger<CycleProcessingHandler>.Instance);
         await sutAfterRestart.ProcessAsync(MakeContext(immId, "auto", currentCycle: current));
 
@@ -1507,7 +1507,7 @@ public class CycleProcessingHandlerTests
         db.AddRange(mold, imm, task);
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
         await sut.ProcessAsync(MakeContext(immId, "auto",
@@ -1527,7 +1527,7 @@ public class CycleProcessingHandlerTests
         db.AddRange(mold, imm, task);
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
         await sut.ProcessAsync(MakeContext(immId, "auto",
@@ -1547,7 +1547,7 @@ public class CycleProcessingHandlerTests
         db.Imms.Add(new Imm { Id = immId, Name = "IMM", IsActive = true });
         await db.SaveChangesAsync();
 
-        var tracker = new Wintime.Control.Infrastructure.Services.CycleTracker();
+        var tracker = new Control.Infrastructure.Services.CycleTracker();
         var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance);
 
         var start = DateTime.UtcNow;
@@ -1564,7 +1564,7 @@ public class CycleProcessingHandlerTests
 
 - [ ] **Step 3: Запустить тесты, убедиться что падают**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
 Expected: FAIL (компиляция — `CycleProcessingHandler.cs` всё ещё читает `cycleCounter`-сенсор и строит `CycleState` по старой сигнатуре).
 
 - [ ] **Step 4: Реализовать**
@@ -1574,16 +1574,16 @@ Expected: FAIL (компиляция — `CycleProcessingHandler.cs` всё ещ
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Entities;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.Constants;
+using Control.Core.Entities;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
+using Control.Core.Interfaces;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 /// <summary>
 /// Оркестратор обработки циклов (контракт v2): открывает ImmCycle по currentCycle,
@@ -1736,13 +1736,13 @@ public class CycleProcessingHandler : ICycleProcessingHandler
 
 - [ ] **Step 5: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~CycleProcessingHandlerTests"`
 Expected: PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs Wintime.Control.Tests.Unit/Helpers/PipelineTestFixtures.cs
+git add Control.Infrastructure/Handlers/CycleProcessingHandler.cs Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs Control.Tests.Unit/Helpers/PipelineTestFixtures.cs
 git commit -m "feat(cycles): open/close ImmCycle from currentCycle/lastCycle with composite-key identity"
 ```
 
@@ -1751,12 +1751,12 @@ git commit -m "feat(cycles): open/close ImmCycle from currentCycle/lastCycle wit
 ### Task 9: Даунстрим-потребители — nullable `EndTime`
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Handlers/UnplannedRunHandler.cs`
-- Modify: `Wintime.Control.Infrastructure/Reports/ReportService.cs`
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs`
-- Modify: `Wintime.Control.API/Controllers/UnplannedRunController.cs`
-- Modify: `Wintime.Control.Core/DTOs/Imm/TelemetryDashboardDto.cs`
-- Test: `Wintime.Control.Tests.Unit/Handlers/UnplannedRunHandlerTests.cs`
+- Modify: `Control.Infrastructure/Handlers/UnplannedRunHandler.cs`
+- Modify: `Control.Infrastructure/Reports/ReportService.cs`
+- Modify: `Control.API/Controllers/ImmController.cs`
+- Modify: `Control.API/Controllers/UnplannedRunController.cs`
+- Modify: `Control.Core/DTOs/Imm/TelemetryDashboardDto.cs`
+- Test: `Control.Tests.Unit/Handlers/UnplannedRunHandlerTests.cs`
 
 **Interfaces:**
 - Consumes: `ImmCycle.EndTime : DateTime?` (Task 6).
@@ -1864,7 +1864,7 @@ public class TelemetryCycleDto
 - [ ] **Step 5: Собрать решение**
 
 ```bash
-dotnet build Wintime.Control.sln
+dotnet build Control.sln
 ```
 
 Expected: PASS — все компиляционные ошибки, связанные с `EndTime : DateTime?`, устранены.
@@ -1872,7 +1872,7 @@ Expected: PASS — все компиляционные ошибки, связа�
 - [ ] **Step 6: Запустить весь unit-тестовый набор**
 
 ```bash
-dotnet test Wintime.Control.Tests.Unit
+dotnet test Control.Tests.Unit
 ```
 
 Expected: PASS. Если что-то из существующих `UnplannedRunHandlerTests`/`ReportService`-related тестов падает из-за смены типа — поправить конструирование тестовых `ImmCycle` (обычно достаточно, что `EndTime = ...` присваивание компилируется как есть).
@@ -1880,7 +1880,7 @@ Expected: PASS. Если что-то из существующих `UnplannedRun
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Control.Infrastructure/Handlers/UnplannedRunHandler.cs Wintime.Control.Infrastructure/Reports/ReportService.cs Wintime.Control.API/Controllers/ImmController.cs Wintime.Control.API/Controllers/UnplannedRunController.cs Wintime.Control.Core/DTOs/Imm/TelemetryDashboardDto.cs
+git add Control.Infrastructure/Handlers/UnplannedRunHandler.cs Control.Infrastructure/Reports/ReportService.cs Control.API/Controllers/ImmController.cs Control.API/Controllers/UnplannedRunController.cs Control.Core/DTOs/Imm/TelemetryDashboardDto.cs
 git commit -m "fix(cycles): guard open (EndTime=null) cycles out of duration aggregates, keep them in mold-wear aggregates"
 ```
 
@@ -1888,10 +1888,10 @@ git commit -m "fix(cycles): guard open (EndTime=null) cycles out of duration agg
 
 ## Final Verification
 
-- [ ] Полная сборка решения: `dotnet build Wintime.Control.sln`
-- [ ] Полный unit-тестовый набор: `dotnet test Wintime.Control.Tests.Unit`
-- [ ] Интеграционный набор (если есть БД для него в окружении): `dotnet test Wintime.Control.Tests.Integration` — особое внимание `TelemetryDashboardTests.cs`, `ImmListUnplannedCycleCountTests.cs`, `UnplannedRunJournalTests.cs`, `AssignTaskTests.cs`, `EpisodeEndClosedAtTests.cs` (все читают `ImmCycle.EndTime`).
-- [ ] Грep на мёртвые ссылки старого контракта: `grep -rn "injectionDuration\|cyclePause\|cycleStart\b\|cycleEnd\b" --include=*.cs Wintime.Control.Core Wintime.Control.Infrastructure Wintime.Control.API` — должно быть пусто вне комментариев/XML-доков, объясняющих историю.
+- [ ] Полная сборка решения: `dotnet build Control.sln`
+- [ ] Полный unit-тестовый набор: `dotnet test Control.Tests.Unit`
+- [ ] Интеграционный набор (если есть БД для него в окружении): `dotnet test Control.Tests.Integration` — особое внимание `TelemetryDashboardTests.cs`, `ImmListUnplannedCycleCountTests.cs`, `UnplannedRunJournalTests.cs`, `AssignTaskTests.cs`, `EpisodeEndClosedAtTests.cs` (все читают `ImmCycle.EndTime`).
+- [ ] Грep на мёртвые ссылки старого контракта: `grep -rn "injectionDuration\|cyclePause\|cycleStart\b\|cycleEnd\b" --include=*.cs Control.Core Control.Infrastructure Control.API` — должно быть пусто вне комментариев/XML-доков, объясняющих историю.
 - [ ] Обновить `CLAUDE.md`, раздел «Цикл литья и пауза — от коннектора, полный цикл — производный»: origin-предложение про `injectionDuration`/`cyclePause` заменить на описание вывода из `currentCycle`/`lastCycle` контракта v2 (составной ключ `(CycleNumber, StartTime)`, открытие/закрытие одной строки).
 - [ ] Написать ADR (`docs/adr/0011-mqtt-contract-v2-cycle-detection.md`, MADR-формат по `docs/adr/README.md`): решение перенести детекцию цикла на коннектор целиком, отменяет ADR-предшественник (если существовал для injectionDuration/cyclePause — по факту не был принят, отдельного ADR не было, только спека 2026-08-01), фиксирует композитный ключ идентичности и разделение "остаток ресурса" vs "агрегаты длительности" для открытых циклов.
 - [ ] Оповестить об известных ограничениях, вынесенных в беклог (не в этой задаче): детект зависших открытых циклов по таймауту устройства; `RollbackBindingAsync` не подхватывает открытые циклы при переназначении задания; фронтенд-компонент графика циклов не обновлён под nullable `End`.

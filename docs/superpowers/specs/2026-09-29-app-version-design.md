@@ -55,7 +55,7 @@
 Одна строка `0.9.0`, без префикса `v`, с завершающим переводом строки. Читающие стороны
 делают `trim`.
 
-### 2. Frontend — `Wintime-Control-Frontend/vite.config.js`
+### 2. Frontend — `Control-Frontend/vite.config.js`
 При загрузке конфига:
 - читает `../VERSION` (trim);
 - дата сборки — `new Date().toISOString()`;

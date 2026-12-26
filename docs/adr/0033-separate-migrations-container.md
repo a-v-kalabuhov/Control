@@ -6,7 +6,7 @@
 
 ## Контекст
 
-`Wintime.Control.API` при старте синхронно вызывал `Database.Migrate()` вместе с прикладными
+`Control.API` при старте синхронно вызывал `Database.Migrate()` вместе с прикладными
 сидами. Изменение схемы было побочным эффектом запуска web-приложения, а при нескольких
 экземплярах API возникала бы гонка за DDL. Для текущих одиночных Compose-установок нужен
 явный порядок: PostgreSQL готов → миграции успешны → API запущен. При штатном обновлении
@@ -15,7 +15,7 @@
 
 ## Решение
 
-1. `Wintime.Control.Migrations` — console application .NET 9, ссылающееся на Infrastructure
+1. `Control.Migrations` — console application .NET 9, ссылающееся на Infrastructure
    и использующее существующий `ControlDbContext`. Тестируемый runner принимает `IConfiguration`,
    вызывает `Database.MigrateAsync()` и возвращает `0` при успехе/no-op, `1` при ошибке.
 2. Тот же runner используется локально, в integration test factory и в production/dev Docker-

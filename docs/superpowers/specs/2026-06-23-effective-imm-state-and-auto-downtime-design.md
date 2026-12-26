@@ -201,7 +201,7 @@ public class Event : BaseEntity
 Миграция: `dotnet ef migrations add AddEventTaskIdCommentIsAuto`. FK `Event.TaskId → ShiftTasks.Id`
 (nullable, `OnDelete: SetNull` или `Restrict` — уточнить в плане согласно существующим связям).
 
-### Конфигурация: `DowntimeSettings` (новый, `Wintime.Control.Shared`)
+### Конфигурация: `DowntimeSettings` (новый, `Control.Shared`)
 
 ```csharp
 public class DowntimeSettings

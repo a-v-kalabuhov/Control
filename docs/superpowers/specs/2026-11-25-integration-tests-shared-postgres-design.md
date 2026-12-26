@@ -1,9 +1,9 @@
 # Integration-тесты: общий PostgreSQL и изолированные базы
 
 - **Дата:** 2026-11-25
-- **Актуализировано:** 2026-11-28 после TD-06 и ревью — схему эталонной БД применяет только `Wintime.Control.Migrations`, не API; уточнены проверка Resource Reaper, методика замеров, fault injection и диагностические счётчики
+- **Актуализировано:** 2026-11-28 после TD-06 и ревью — схему эталонной БД применяет только `Control.Migrations`, не API; уточнены проверка Resource Reaper, методика замеров, fault injection и диагностические счётчики
 - **Статус:** черновик для согласования
-- **Объём:** этап 1 ускорения `Wintime.Control.Tests.Integration`: 1A — общий PostgreSQL и изолированные БД; 1B — tmpfs для каталога данных общего сервера
+- **Объём:** этап 1 ускорения `Control.Tests.Integration`: 1A — общий PostgreSQL и изолированные БД; 1B — tmpfs для каталога данных общего сервера
 - **ADR:** не требуется — изменение ограничено тестовой инфраструктурой и не меняет продуктовые контракты
 
 ## Проблема и исходный замер
@@ -63,7 +63,7 @@
 
 | Актор | Сценарий и альтернативы | Команда / интерфейс | Проверка |
 | --- | --- | --- | --- |
-| Разработчик / CI | **UC-1.** Запускает все integration-тесты. Поднимается один контейнер и одна эталонная БД; каждый обычный класс работает в собственной копии. Тесты не меняют эталонную БД. | `dotnet test Wintime.Control.Tests.Integration` | Существующий полный прогон зелёный; `LatestDatabases_UseOneContainerAndIndependentState`; сравнение wall-clock |
+| Разработчик / CI | **UC-1.** Запускает все integration-тесты. Поднимается один контейнер и одна эталонная БД; каждый обычный класс работает в собственной копии. Тесты не меняют эталонную БД. | `dotnet test Control.Tests.Integration` | Существующий полный прогон зелёный; `LatestDatabases_UseOneContainerAndIndependentState`; сравнение wall-clock |
 | Разработчик | **UC-2.** Запускает тесты нескольких обычных классов. Эталонная БД создаётся лениво один раз, затем классы получают разные копии. Изменения пользователей, настроек и списков в одном классе не видны другому. | `CreateLatestDatabaseAsync()` | `LatestDatabases_UseOneContainerAndIndependentState`; `LatestTemplate_IsNotChangedByTestMutations` |
 | Разработчик / CI | **UC-3.** Запускает только migration-тесты. Эталонная БД последней схемы не создаётся. Каждый метод получает пустую изолированную БД и по-прежнему сам применяет `previous`, `target`, `Down` или `latest`. | `dotnet test ... --filter ...Migrations`, `CreateEmptyDatabaseAsync()` | Все существующие migration-тесты; `EmptyDatabases_StartWithoutApplicationSchema`; в отдельном migration-only testhost `ContainerStartCount = 1`, `TemplateInitializationCount = 0` |
 | Test runner | **UC-4.** Основная коллекция выполняется последовательно, а migration-тесты и классы вне коллекции могут работать параллельно. Запуск контейнера и эталонной БД потокобезопасен; имена БД не конфликтуют. | Общий `IntegrationPostgresServer` | `ConcurrentCreateAndDispose_UsesOneContainerAndUniqueNames`; повторные прогоны без flaky-ошибок |
@@ -106,10 +106,10 @@ Tmpfs не заменяет 1A: он сокращает стоимость ди�
 dotnet test / integration-testhost
 └── IntegrationPostgresServer (process-wide, async lazy)
     └── PostgreSqlContainer — ровно один на процесс
-        ├── wintime_it_template_latest
+        ├── control_it_template_latest
         │   └── MigrationRunner + прикладной Program seed + общие тестовые пользователи
-        ├── wintime_it_<guid> — отдельная БД каждого обычного класса
-        └── wintime_it_<guid> — отдельная пустая БД каждого migration-теста
+        ├── control_it_<guid> — отдельная БД каждого обычного класса
+        └── control_it_<guid> — отдельная пустая БД каждого migration-теста
 ```
 
 Общий сервер является статическим процессным компонентом, а не collection fixture. В используемом xUnit v2 нет встроенной assembly fixture, а сервер нужен одновременно:
@@ -124,7 +124,7 @@ dotnet test / integration-testhost
 
 ### `IntegrationPostgresServer`
 
-Новый компонент в `Wintime.Control.Tests.Integration/Infrastructure`:
+Новый компонент в `Control.Tests.Integration/Infrastructure`:
 
 ```csharp
 internal static class IntegrationPostgresServer
@@ -166,7 +166,7 @@ internal sealed class IntegrationTestDatabase : IAsyncDisposable
 
 Правила:
 
-- имя формируется только кодом: `wintime_it_` + `Guid.NewGuid():N`;
+- имя формируется только кодом: `control_it_` + `Guid.NewGuid():N`;
 - SQL-идентификаторы заключаются в двойные кавычки; внешний ввод в имя не передаётся;
 - `CREATE DATABASE` и `DROP DATABASE` выполняются отдельными командами вне транзакции;
 - lease не владеет контейнером и никогда его не останавливает;
@@ -183,7 +183,7 @@ internal sealed class IntegrationTestDatabase : IAsyncDisposable
 - отключение `MqttBackgroundService`;
 - замена `IEmulatorControlService` на `NoOpEmulatorControlService`.
 
-Эта же настройка применяется к специальному хосту инициализации эталонной БД и к обычным фабрикам классов. Host отвечает только за прикладную инициализацию: схема до его запуска применяется через `Wintime.Control.Migrations`. Production `Program.cs` и проект миграций этим этапом не меняются.
+Эта же настройка применяется к специальному хосту инициализации эталонной БД и к обычным фабрикам классов. Host отвечает только за прикладную инициализацию: схема до его запуска применяется через `Control.Migrations`. Production `Program.cs` и проект миграций этим этапом не меняются.
 
 ### Общий сид тестовых пользователей
 
@@ -199,12 +199,12 @@ internal sealed class IntegrationTestDatabase : IAsyncDisposable
 Эталонная БД создаётся один раз на процесс по первому запросу `CreateLatestDatabaseAsync()`:
 
 1. До запуска PostgreSQL проверяется `TestcontainersSettings.ResourceReaperEnabled` и через `ResourceReaper.GetAndStartDefaultAsync(...)` подтверждается доступность default Resource Reaper по алгоритму из описания `IntegrationPostgresServer`. Затем запускается общий контейнер `postgres:16-alpine` в той же Reaper session; сохраняются `ContainerId` и `ResourceReaperSessionId`. Ни один lease не выдаётся до успешного завершения этих проверок.
-2. Создаётся пустая `wintime_it_template_latest`.
-3. Для строки подключения эталонной БД вызывается существующий `Wintime.Control.Migrations.MigrationRunner.RunAsync` с `ConnectionStrings:DefaultConnection`, тестовым логгером и cancellation token. Отдельная копия логики миграций и запуск `Migrate` через API не создаются. Результат обязан быть `0`; ненулевой код означает faulted initialization этапа миграций, а последующие шаги не выполняются.
+2. Создаётся пустая `control_it_template_latest`.
+3. Для строки подключения эталонной БД вызывается существующий `Control.Migrations.MigrationRunner.RunAsync` с `ConnectionStrings:DefaultConnection`, тестовым логгером и cancellation token. Отдельная копия логики миграций и запуск `Migrate` через API не создаются. Результат обязан быть `0`; ненулевой код означает faulted initialization этапа миграций, а последующие шаги не выполняются.
 4. После успешного runner создаётся и запускается отдельный инициализационный `WebApplicationFactory<Program>` с той же строкой подключения и общей тестовой настройкой сервисов. `Program` выполняет только обычный прикладной seed, без `Database.Migrate()`/`MigrateAsync()`. Host создаётся через `await using`: шаг 5 выполняется внутри `try`, а остановка и освобождение host — в `finally` как при успехе, так и при любой ошибке прикладного или тестового сида.
 5. Выполняется общий `SeedTestUsersAsync`. Отдельная копия прикладных сидов не создаётся: они остаются в существующем `Program`.
 6. После успешной инициализации и освобождения host очищаются пулы соединений эталонной БД — и runner, и application host. Это не считается достаточным условием quiesce: `AppHeartbeatWorker` запускает записи через fire-and-forget `Task.Run`, которые завершение host не ожидает, а очистка пула не закрывает занятое соединение.
-7. Через административное подключение эталонная БД переводится в `ALLOW_CONNECTIONS = FALSE`, чтобы запретить новые подключения. Оставшиеся backend этой БД явно завершаются через `pg_terminate_backend` либо дожидаются завершения; затем повторный опрос `pg_stat_activity` с ограниченным таймаутом обязан подтвердить **ноль backend этой БД в любом состоянии** (`active`, `idle` и других) для `wintime_it_template_latest`. Пока это не подтверждено, клонирование запрещено; таймаут переводит инициализацию в faulted.
+7. Через административное подключение эталонная БД переводится в `ALLOW_CONNECTIONS = FALSE`, чтобы запретить новые подключения. Оставшиеся backend этой БД явно завершаются через `pg_terminate_backend` либо дожидаются завершения; затем повторный опрос `pg_stat_activity` с ограниченным таймаутом обязан подтвердить **ноль backend этой БД в любом состоянии** (`active`, `idle` и других) для `control_it_template_latest`. Пока это не подтверждено, клонирование запрещено; таймаут переводит инициализацию в faulted.
 8. Только после подтверждённого quiesce эталонная БД помечается `IS_TEMPLATE = TRUE` и становится доступной для `CREATE DATABASE ... TEMPLATE`. `ALLOW_CONNECTIONS = FALSE` сохраняет инвариант отсутствия подключений для всех последующих клонирований.
 
 В эталонную БД **не входят** случайные сущности фабрики `TestTemplate`, `TestImm`, `TestProductType`, `TestProduct` и `TestMold`. Они по-прежнему создаются отдельно для каждого класса.
@@ -368,8 +368,8 @@ Fault injection для тестов ошибок применяется толь
 
 ### Функциональная приёмка
 
-1. `dotnet test Wintime.Control.Tests.Unit` — зелёный.
-2. `dotnet test Wintime.Control.Tests.Integration` после сборки — полностью зелёный, включая все существующие и новые инфраструктурные тесты. Если на исходном commit были предсуществующие падения, их список зафиксирован заранее; они не скрываются и не устраняются изменением существующих утверждений ради приёмки.
+1. `dotnet test Control.Tests.Unit` — зелёный.
+2. `dotnet test Control.Tests.Integration` после сборки — полностью зелёный, включая все существующие и новые инфраструктурные тесты. Если на исходном commit были предсуществующие падения, их список зафиксирован заранее; они не скрываются и не устраняются изменением существующих утверждений ради приёмки.
 3. Отдельно зелёные:
    - один обычный класс;
    - один migration-метод;
@@ -390,8 +390,8 @@ Fault injection для тестов ошибок применяется толь
 Для каждого варианта решение собирается один раз, затем три независимых testhost запускаются с `--no-build` и разными именами TRX:
 
 ```powershell
-dotnet build Wintime.Control.sln
-dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-<variant>-<run>.trx"
+dotnet build Control.sln
+dotnet test Control.Tests.Integration --no-build --logger "trx;LogFileName=integration-<variant>-<run>.trx"
 ```
 
 Такие три прогона выполняются для baseline, затем для 1A и независимо для 1B. Сравниваются медианы и фиксируется разброс:
@@ -408,7 +408,7 @@ dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileNa
 Критерии 1A:
 
 - один контейнер на testhost, подтверждённый `ContainerStartCount = 1`;
-- в `Wintime.Control.Tests.Integration` не остаётся самостоятельных `PostgreSqlBuilder`/`PostgreSqlContainer` вне централизованного `IntegrationPostgresServer`;
+- в `Control.Tests.Integration` не остаётся самостоятельных `PostgreSqlBuilder`/`PostgreSqlContainer` вне централизованного `IntegrationPostgresServer`;
 - одна эталонная БД на testhost только при наличии обычных/latest-тестов, подтверждённая `TemplateInitializationCount = 1`; в migration-only testhost — `TemplateInitializationCount = 0`;
 - полное применение миграций к пустой эталонной БД — один раз через `MigrationRunner`; application hosts и фабрики классов схему не применяют;
 - медиана полного прогона 1A не превышает 50 % медианы трёх базовых прогонов исходного commit; предварительные 8 мин 5 с используются только как ориентир;
@@ -428,15 +428,15 @@ dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileNa
 
 Новые:
 
-- `Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs` — 1A: общий сервер и БД; 1B: централизованный tmpfs mount
-- `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestDatabase.cs`
+- `Control.Tests.Integration/Infrastructure/IntegrationPostgresServer.cs` — 1A: общий сервер и БД; 1B: централизованный tmpfs mount
+- `Control.Tests.Integration/Infrastructure/IntegrationTestDatabase.cs`
 - общий компонент настройки тестового host и/или сидов — по результатам минимального выделения из фабрики
-- `Wintime.Control.Tests.Integration/Infrastructure/IntegrationPostgresServerTests.cs`
+- `Control.Tests.Integration/Infrastructure/IntegrationPostgresServerTests.cs`
 
 Изменяемые:
 
-- `Wintime.Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`
-- одиннадцать файлов `Wintime.Control.Tests.Integration/Migrations`: десять `*MigrationTests.cs` и `MigrationRunnerTests.cs` — только жизненный цикл БД и строка подключения
+- `Control.Tests.Integration/Infrastructure/IntegrationTestFactory.cs`
+- одиннадцать файлов `Control.Tests.Integration/Migrations`: десять `*MigrationTests.cs` и `MigrationRunnerTests.cs` — только жизненный цикл БД и строка подключения
 
 Не изменяются:
 
@@ -457,5 +457,5 @@ dotnet test Wintime.Control.Tests.Integration --no-build --logger "trx;LogFileNa
 | `.WithReuse(true)` | Сохраняет состояние между процессами и рискует использовать устаревшую схему или грязные данные |
 | Сразу убрать `Collection("Integration")` | Меняет два фактора одновременно и не устраняет первопричину накладных расходов |
 | Отдельный сервер для migration-тестов | Даёт два контейнера вместо одного и усложняет измерение без необходимости |
-| Применять схему эталонной БД через API | Нарушает инвариант TD-06: схему во всех средах применяет только `Wintime.Control.Migrations`; API выполняет лишь прикладные сиды |
+| Применять схему эталонной БД через API | Нарушает инвариант TD-06: схему во всех средах применяет только `Control.Migrations`; API выполняет лишь прикладные сиды |
 | Повторная реализация production-сида в тестовом bootstrap | Риск расхождения с `Program.cs`; после `MigrationRunner` прикладные сиды эталонной БД выполняются через существующий host |

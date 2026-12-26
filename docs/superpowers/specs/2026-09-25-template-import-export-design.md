@@ -34,7 +34,7 @@
 
 ```json
 {
-  "format": "wintime-control-template",
+  "format": "control-template",
   "formatVersion": 1,
   "exportedAt": "2026-09-25T10:00:00.000Z",
   "template": {
@@ -74,7 +74,7 @@
   `{ name, manufacturer, model, version, author, connectorType, jsonConfigString }`
   или `throw new Error(<русский текст>)`. Проверки по порядку:
   1. текст — корректный JSON, иначе «Файл не является корректным JSON»;
-  2. `format === 'wintime-control-template'`, иначе «Файл не является шаблоном Wintime Control»;
+  2. `format === 'control-template'`, иначе «Файл не является шаблоном Control»;
   3. `formatVersion` указан, иначе «В файле не указана версия формата»; целое ≥ 1 и ≤ 1,
      иначе «Версия формата N не поддерживается»;
   4. `template` — объект, `template.name` — непустая строка, иначе «В файле нет наименования шаблона»;
@@ -119,7 +119,7 @@
   Сравнение — по данным, не побайтно: `exportedAt` всегда различается, а сервер
   переформатирует `jsonConfig` (отступы, `\uXXXX` для кириллицы).
 
-### xUnit — `Wintime.Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs`
+### xUnit — `Control.Tests.Integration/Templates/TemplateJsonConfigRoundTripTests.cs`
 
 Закрывает часть круга, невидимую фронтовому тесту: реальную сериализацию
 `System.Text.Json` и хранение в колонке `text`.

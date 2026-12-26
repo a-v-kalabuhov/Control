@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- **Роль — только `User.Role`** (enum `UserRole`); `[Authorize(Roles=…)]` через `Wintime.Control.Shared.Constants.Roles`. Никаких Identity-ролей.
+- **Роль — только `User.Role`** (enum `UserRole`); `[Authorize(Roles=…)]` через `Control.Shared.Constants.Roles`. Никаких Identity-ролей.
 - **DateTime → Postgres:** все `DateTime` в EF-запросах к `timestamptz` обязаны иметь `Kind=Utc`. Даты из query string приводить сразу: `DateTime.SpecifyKind(value, DateTimeKind.Utc)`.
 - **`Cavities` — снапшот** на момент цикла (`ImmCycle.Cavities`); fallback для старых записей (`=0`) — `Mold.Cavities`.
 - **Тип изделия обязателен** (ADR-0007): назначать эпизоду можно только задание, у ПФ которого есть `ProductTypeId`.
@@ -24,29 +24,29 @@
 ## File Structure
 
 **Backend (Core):**
-- Create `Wintime.Control.Core/Entities/UnplannedRun.cs` — сущность-конверт эпизода.
-- Create `Wintime.Control.Core/DTOs/Mqtt/CompletedCycle.cs` — контекст завершённого цикла для конвейера.
-- Create `Wintime.Control.Core/Policies/UnplannedRunAdjacency.cs` — чистые функции правила смежности (UC-5).
-- Create `Wintime.Control.Core/DTOs/UnplannedRun/UnplannedRunDto.cs`, `TaskCandidateDto.cs` — DTO журнала/кандидатов.
+- Create `Control.Core/Entities/UnplannedRun.cs` — сущность-конверт эпизода.
+- Create `Control.Core/DTOs/Mqtt/CompletedCycle.cs` — контекст завершённого цикла для конвейера.
+- Create `Control.Core/Policies/UnplannedRunAdjacency.cs` — чистые функции правила смежности (UC-5).
+- Create `Control.Core/DTOs/UnplannedRun/UnplannedRunDto.cs`, `TaskCandidateDto.cs` — DTO журнала/кандидатов.
 
 **Backend (Infrastructure):**
-- Create `Wintime.Control.Infrastructure/Handlers/ICycleHandler.cs` — интерфейс шага конвейера цикла.
-- Create `Wintime.Control.Infrastructure/Handlers/TaskOutputHandler.cs` — вынос логики выпуска/материала.
-- Create `Wintime.Control.Infrastructure/Handlers/UnplannedRunHandler.cs` — открытие эпизода для сироты.
-- Modify `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs` — оркестратор: детекция + Стадия 1 + вызов конвейера.
-- Modify `Wintime.Control.Infrastructure/Data/ControlDbContext.cs` — `DbSet<UnplannedRun>` + конфиг + partial-индексы.
-- Modify `Wintime.Control.Infrastructure/Services/InfrastructureServiceExtensions.cs` — регистрация `ICycleHandler`.
+- Create `Control.Infrastructure/Handlers/ICycleHandler.cs` — интерфейс шага конвейера цикла.
+- Create `Control.Infrastructure/Handlers/TaskOutputHandler.cs` — вынос логики выпуска/материала.
+- Create `Control.Infrastructure/Handlers/UnplannedRunHandler.cs` — открытие эпизода для сироты.
+- Modify `Control.Infrastructure/Handlers/CycleProcessingHandler.cs` — оркестратор: детекция + Стадия 1 + вызов конвейера.
+- Modify `Control.Infrastructure/Data/ControlDbContext.cs` — `DbSet<UnplannedRun>` + конфиг + partial-индексы.
+- Modify `Control.Infrastructure/Services/InfrastructureServiceExtensions.cs` — регистрация `ICycleHandler`.
 - Create migration `AddUnplannedRun` (через `dotnet ef`).
 
 **Backend (API):**
-- Create `Wintime.Control.API/Controllers/UnplannedRunController.cs` — GET список, GET candidates, POST assign.
-- Modify `Wintime.Control.API/Controllers/TasksController.cs` — закрытие эпизода в `StartTask`.
+- Create `Control.API/Controllers/UnplannedRunController.cs` — GET список, GET candidates, POST assign.
+- Modify `Control.API/Controllers/TasksController.cs` — закрытие эпизода в `StartTask`.
 
 **Frontend:**
-- Create `Wintime-Control-Frontend/src/api/unplannedRuns.js`.
-- Create `Wintime-Control-Frontend/src/views/unplanned/UnplannedRunLogView.vue`.
-- Modify `Wintime-Control-Frontend/src/router/index.js` — роут `unplanned-runs`.
-- Modify `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue` — пункт меню.
+- Create `Control-Frontend/src/api/unplannedRuns.js`.
+- Create `Control-Frontend/src/views/unplanned/UnplannedRunLogView.vue`.
+- Modify `Control-Frontend/src/router/index.js` — роут `unplanned-runs`.
+- Modify `Control-Frontend/src/layouts/DefaultLayout.vue` — пункт меню.
 
 **Docs:**
 - Create `docs/adr/0008-cycle-pipeline-and-unplanned-run.md`.
@@ -56,19 +56,19 @@
 ## Task 1: Сущность `UnplannedRun` + миграция + конфиг DbContext
 
 **Files:**
-- Create: `Wintime.Control.Core/Entities/UnplannedRun.cs`
-- Modify: `Wintime.Control.Infrastructure/Data/ControlDbContext.cs:26` (DbSet) и `:141` (конфиг в `OnModelCreating`)
-- Test: `Wintime.Control.Tests.Integration/UnplannedRuns/UnplannedRunPersistenceTests.cs`
+- Create: `Control.Core/Entities/UnplannedRun.cs`
+- Modify: `Control.Infrastructure/Data/ControlDbContext.cs:26` (DbSet) и `:141` (конфиг в `OnModelCreating`)
+- Test: `Control.Tests.Integration/UnplannedRuns/UnplannedRunPersistenceTests.cs`
 
 **Interfaces:**
 - Produces: сущность `UnplannedRun { Guid Id; Guid ImmId; DateTime StartTime; DateTime? ClosedAt; Guid? AssignedTaskId; string? AssignedByUserId; DateTime? AssignedAt; Imm Imm; ShiftTask? AssignedTask }`; `DbSet<UnplannedRun> UnplannedRuns`.
 
 - [ ] **Step 1: Создать сущность**
 
-`Wintime.Control.Core/Entities/UnplannedRun.cs`:
+`Control.Core/Entities/UnplannedRun.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Entities;
+namespace Control.Core.Entities;
 
 /// <summary>
 /// Эпизод «работы без задания» (PZP-04). Лёгкий конверт: число сирот-циклов,
@@ -128,23 +128,23 @@ public class UnplannedRun : BaseEntity
 
 Run:
 ```powershell
-dotnet ef migrations add AddUnplannedRun --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add AddUnplannedRun --project Control.Infrastructure --startup-project Control.API
 ```
-Expected: создан файл миграции в `Wintime.Control.Infrastructure/Migrations/*_AddUnplannedRun.cs` без ошибок. Открыть его и убедиться, что есть `CreateTable("UnplannedRuns")` и два `CreateIndex` с `filter:`.
+Expected: создан файл миграции в `Control.Infrastructure/Migrations/*_AddUnplannedRun.cs` без ошибок. Открыть его и убедиться, что есть `CreateTable("UnplannedRuns")` и два `CreateIndex` с `filter:`.
 
 - [ ] **Step 5: Написать интеграционный тест персистентности**
 
-`Wintime.Control.Tests.Integration/UnplannedRuns/UnplannedRunPersistenceTests.cs`:
+`Control.Tests.Integration/UnplannedRuns/UnplannedRunPersistenceTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace Wintime.Control.Tests.Integration.UnplannedRuns;
+namespace Control.Tests.Integration.UnplannedRuns;
 
 public class UnplannedRunPersistenceTests : IClassFixture<IntegrationTestFactory>
 {
@@ -172,14 +172,14 @@ public class UnplannedRunPersistenceTests : IClassFixture<IntegrationTestFactory
 
 Run:
 ```powershell
-dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~UnplannedRunPersistenceTests
+dotnet test Control.Tests.Integration --filter FullyQualifiedName~UnplannedRunPersistenceTests
 ```
 Expected: PASS (миграция применяется Testcontainers-ом, запись читается).
 
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Entities/UnplannedRun.cs Wintime.Control.Infrastructure/Data/ControlDbContext.cs Wintime.Control.Infrastructure/Migrations Wintime.Control.Tests.Integration/UnplannedRuns/UnplannedRunPersistenceTests.cs
+git add Control.Core/Entities/UnplannedRun.cs Control.Infrastructure/Data/ControlDbContext.cs Control.Infrastructure/Migrations Control.Tests.Integration/UnplannedRuns/UnplannedRunPersistenceTests.cs
 git commit -m "feat(PZP-04): сущность UnplannedRun + миграция + partial-индексы"
 ```
 
@@ -190,10 +190,10 @@ git commit -m "feat(PZP-04): сущность UnplannedRun + миграция + 
 Извлекаем из `CycleProcessingHandler` производную обработку в конвейер. Оркестратор оставляет детекцию + Стадию 1 (немедленное сохранение цикла) + последовательный вызов `ICycleHandler` в try/catch. **Логика выпуска пока переносится в оркестратор временно НЕ будет — она уедет в Task 3;** в этом таске оркестратор после Стадии 1 только вызывает (пока пустой) список хендлеров.
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/Mqtt/CompletedCycle.cs`
-- Create: `Wintime.Control.Infrastructure/Handlers/ICycleHandler.cs`
-- Modify: `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs`
-- Modify: `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
+- Create: `Control.Core/DTOs/Mqtt/CompletedCycle.cs`
+- Create: `Control.Infrastructure/Handlers/ICycleHandler.cs`
+- Modify: `Control.Infrastructure/Handlers/CycleProcessingHandler.cs`
+- Modify: `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs`
 
 **Interfaces:**
 - Produces: `record CompletedCycle(ImmCycle Cycle, ShiftTask? ActiveTask, string Mode)`; `interface ICycleHandler { Task HandleAsync(CompletedCycle cycle, CancellationToken ct = default); }`; конструктор `CycleProcessingHandler(ControlDbContext db, ICycleTracker tracker, IEnumerable<ICycleHandler> handlers, ILogger<CycleProcessingHandler> logger)`.
@@ -201,12 +201,12 @@ git commit -m "feat(PZP-04): сущность UnplannedRun + миграция + 
 
 - [ ] **Step 1: Создать `CompletedCycle`**
 
-`Wintime.Control.Core/DTOs/Mqtt/CompletedCycle.cs`:
+`Control.Core/DTOs/Mqtt/CompletedCycle.cs`:
 
 ```csharp
-using Wintime.Control.Core.Entities;
+using Control.Core.Entities;
 
-namespace Wintime.Control.Core.DTOs.Mqtt;
+namespace Control.Core.DTOs.Mqtt;
 
 /// <summary>
 /// Уже сохранённый (Стадия 1) завершённый цикл + контекст для конвейера ICycleHandler.
@@ -216,13 +216,13 @@ public record CompletedCycle(ImmCycle Cycle, ShiftTask? ActiveTask, string Mode)
 
 - [ ] **Step 2: Создать интерфейс `ICycleHandler`**
 
-`Wintime.Control.Infrastructure/Handlers/ICycleHandler.cs`:
+`Control.Infrastructure/Handlers/ICycleHandler.cs`:
 
 ```csharp
-using Wintime.Control.Core.DTOs.Mqtt;
+using Control.Core.DTOs.Mqtt;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 /// <summary>
 /// Шаг конвейера обработки завершённого цикла (Стадия 2). Исполняется поверх
@@ -236,25 +236,25 @@ public interface ICycleHandler
 
 - [ ] **Step 3: Написать падающий тест долговечности оркестратора**
 
-Заменить весь файл `Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` на версию, тестирующую ТОЛЬКО оркестрацию (выпуск переехал в Task 3). Ключевые тесты: (1) при завершении цикла `ImmCycle` сохранён; (2) сироты-цикл (нет задания, auto) сохранён с `TaskId=null`; (3) если хендлер стадии 2 бросает исключение — цикл всё равно в БД и вызваны все хендлеры.
+Заменить весь файл `Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs` на версию, тестирующую ТОЛЬКО оркестрацию (выпуск переехал в Task 3). Ключевые тесты: (1) при завершении цикла `ImmCycle` сохранён; (2) сироты-цикл (нет задания, auto) сохранён с `TaskId=null`; (3) если хендлер стадии 2 бросает исключение — цикл всё равно в БД и вызваны все хендлеры.
 
 ```csharp
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Handlers;
-using Wintime.Control.Tests.Unit.Helpers;
-using EntityTask = Wintime.Control.Core.Entities.ShiftTask;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
-using Imm = Wintime.Control.Core.Entities.Imm;
-using Mold = Wintime.Control.Core.Entities.Mold;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Handlers;
+using Control.Tests.Unit.Helpers;
+using EntityTask = Control.Core.Entities.ShiftTask;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
+using Imm = Control.Core.Entities.Imm;
+using Mold = Control.Core.Entities.Mold;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Tests.Unit.Handlers;
+namespace Control.Tests.Unit.Handlers;
 
 public class CycleProcessingHandlerTests
 {
@@ -324,28 +324,28 @@ public class CycleProcessingHandlerTests
 
 Run:
 ```powershell
-dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~CycleProcessingHandlerTests
+dotnet test Control.Tests.Unit --filter FullyQualifiedName~CycleProcessingHandlerTests
 ```
 Expected: ошибка компиляции (конструктор `CycleProcessingHandler` ещё старый, нет `ICycleHandler`). Это ожидаемо.
 
 - [ ] **Step 5: Отрефакторить оркестратор**
 
-Заменить `Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs` целиком:
+Заменить `Control.Infrastructure/Handlers/CycleProcessingHandler.cs` целиком:
 
 ```csharp
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Entities;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.Constants;
+using Control.Core.Entities;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
+using Control.Core.Interfaces;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 /// <summary>
 /// Оркестратор обработки циклов: детектирует завершение цикла по cycleCounter,
@@ -476,14 +476,14 @@ public class CycleProcessingHandler : ICycleProcessingHandler
 
 Run:
 ```powershell
-dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~CycleProcessingHandlerTests
+dotnet test Control.Tests.Unit --filter FullyQualifiedName~CycleProcessingHandlerTests
 ```
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/Mqtt/CompletedCycle.cs Wintime.Control.Infrastructure/Handlers/ICycleHandler.cs Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs Wintime.Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
+git add Control.Core/DTOs/Mqtt/CompletedCycle.cs Control.Infrastructure/Handlers/ICycleHandler.cs Control.Infrastructure/Handlers/CycleProcessingHandler.cs Control.Tests.Unit/Handlers/CycleProcessingHandlerTests.cs
 git commit -m "refactor(PZP-04): CycleProcessingHandler → оркестратор + конвейер ICycleHandler (двухстадийная долговечность)"
 ```
 
@@ -494,8 +494,8 @@ git commit -m "refactor(PZP-04): CycleProcessingHandler → оркестрато
 Логика подсчёта `ActualQuantity`/материала (ранее в монолите) становится первым `ICycleHandler`.
 
 **Files:**
-- Create: `Wintime.Control.Infrastructure/Handlers/TaskOutputHandler.cs`
-- Test: `Wintime.Control.Tests.Unit/Handlers/TaskOutputHandlerTests.cs`
+- Create: `Control.Infrastructure/Handlers/TaskOutputHandler.cs`
+- Test: `Control.Tests.Unit/Handlers/TaskOutputHandlerTests.cs`
 
 **Interfaces:**
 - Consumes: `CompletedCycle` (Task 2), `IEmulatorControlService`, `CycleProcessingPolicy.ShouldCountOutput`.
@@ -503,24 +503,24 @@ git commit -m "refactor(PZP-04): CycleProcessingHandler → оркестрато
 
 - [ ] **Step 1: Написать падающие тесты**
 
-`Wintime.Control.Tests.Unit/Handlers/TaskOutputHandlerTests.cs`:
+`Control.Tests.Unit/Handlers/TaskOutputHandlerTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Handlers;
-using EntityTask = Wintime.Control.Core.Entities.ShiftTask;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
-using Imm = Wintime.Control.Core.Entities.Imm;
-using ImmCycle = Wintime.Control.Core.Entities.ImmCycle;
-using Mold = Wintime.Control.Core.Entities.Mold;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Handlers;
+using EntityTask = Control.Core.Entities.ShiftTask;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
+using Imm = Control.Core.Entities.Imm;
+using ImmCycle = Control.Core.Entities.ImmCycle;
+using Mold = Control.Core.Entities.Mold;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Tests.Unit.Handlers;
+namespace Control.Tests.Unit.Handlers;
 
 public class TaskOutputHandlerTests
 {
@@ -572,23 +572,23 @@ public class TaskOutputHandlerTests
 
 - [ ] **Step 2: Запустить — убедиться, что падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~TaskOutputHandlerTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~TaskOutputHandlerTests`
 Expected: ошибка компиляции (`TaskOutputHandler` не существует).
 
 - [ ] **Step 3: Реализовать `TaskOutputHandler`**
 
-`Wintime.Control.Infrastructure/Handlers/TaskOutputHandler.cs`:
+`Control.Infrastructure/Handlers/TaskOutputHandler.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Interfaces;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 /// <summary>
 /// Стадия 2: учёт выпуска и материала активного InProgress-задания по завершённому циклу.
@@ -631,17 +631,17 @@ public class TaskOutputHandler : ICycleHandler
 }
 ```
 
-> Примечание: `ActiveTaskStatusMap` и `CycleProcessingPolicy` — существующие типы в `Wintime.Control.Core`. `task.Mold` уже загружен оркестратором через `Include(t => t.Mold)`.
+> Примечание: `ActiveTaskStatusMap` и `CycleProcessingPolicy` — существующие типы в `Control.Core`. `task.Mold` уже загружен оркестратором через `Include(t => t.Mold)`.
 
 - [ ] **Step 4: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~TaskOutputHandlerTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~TaskOutputHandlerTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Infrastructure/Handlers/TaskOutputHandler.cs Wintime.Control.Tests.Unit/Handlers/TaskOutputHandlerTests.cs
+git add Control.Infrastructure/Handlers/TaskOutputHandler.cs Control.Tests.Unit/Handlers/TaskOutputHandlerTests.cs
 git commit -m "feat(PZP-04): TaskOutputHandler — учёт выпуска/материала как шаг конвейера"
 ```
 
@@ -650,9 +650,9 @@ git commit -m "feat(PZP-04): TaskOutputHandler — учёт выпуска/ма�
 ## Task 4: `UnplannedRunHandler` — открытие эпизода для сироты + регистрация конвейера
 
 **Files:**
-- Create: `Wintime.Control.Infrastructure/Handlers/UnplannedRunHandler.cs`
-- Modify: `Wintime.Control.Infrastructure/Services/InfrastructureServiceExtensions.cs:63`
-- Test: `Wintime.Control.Tests.Unit/Handlers/UnplannedRunHandlerTests.cs`
+- Create: `Control.Infrastructure/Handlers/UnplannedRunHandler.cs`
+- Modify: `Control.Infrastructure/Services/InfrastructureServiceExtensions.cs:63`
+- Test: `Control.Tests.Unit/Handlers/UnplannedRunHandlerTests.cs`
 
 **Interfaces:**
 - Consumes: `CompletedCycle`, `DbSet<UnplannedRun>` (Task 1).
@@ -660,20 +660,20 @@ git commit -m "feat(PZP-04): TaskOutputHandler — учёт выпуска/ма�
 
 - [ ] **Step 1: Написать падающие тесты**
 
-`Wintime.Control.Tests.Unit/Handlers/UnplannedRunHandlerTests.cs`:
+`Control.Tests.Unit/Handlers/UnplannedRunHandlerTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Infrastructure.Handlers;
-using EntityTask = Wintime.Control.Core.Entities.ShiftTask;
-using EntityTaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Infrastructure.Handlers;
+using EntityTask = Control.Core.Entities.ShiftTask;
+using EntityTaskStatus = Control.Core.Enums.TaskStatus;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Tests.Unit.Handlers;
+namespace Control.Tests.Unit.Handlers;
 
 public class UnplannedRunHandlerTests
 {
@@ -733,21 +733,21 @@ public class UnplannedRunHandlerTests
 
 - [ ] **Step 2: Запустить — падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~UnplannedRunHandlerTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~UnplannedRunHandlerTests`
 Expected: ошибка компиляции (`UnplannedRunHandler` не существует).
 
 - [ ] **Step 3: Реализовать `UnplannedRunHandler`**
 
-`Wintime.Control.Infrastructure/Handlers/UnplannedRunHandler.cs`:
+`Control.Infrastructure/Handlers/UnplannedRunHandler.cs`:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.DTOs.Mqtt;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.DTOs.Mqtt;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
 using SystemTask = System.Threading.Tasks.Task;
 
-namespace Wintime.Control.Infrastructure.Handlers;
+namespace Control.Infrastructure.Handlers;
 
 /// <summary>
 /// Стадия 2: если завершённый цикл — сирота (нет активного задания), открывает
@@ -791,14 +791,14 @@ public class UnplannedRunHandler : ICycleHandler
 
 Run:
 ```powershell
-dotnet test Wintime.Control.Tests.Unit
+dotnet test Control.Tests.Unit
 ```
 Expected: PASS (все юнит-тесты зелёные, включая рефактор Task 2/3).
 
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add Wintime.Control.Infrastructure/Handlers/UnplannedRunHandler.cs Wintime.Control.Infrastructure/Services/InfrastructureServiceExtensions.cs Wintime.Control.Tests.Unit/Handlers/UnplannedRunHandlerTests.cs
+git add Control.Infrastructure/Handlers/UnplannedRunHandler.cs Control.Infrastructure/Services/InfrastructureServiceExtensions.cs Control.Tests.Unit/Handlers/UnplannedRunHandlerTests.cs
 git commit -m "feat(PZP-04): UnplannedRunHandler + регистрация конвейера цикла в DI"
 ```
 
@@ -807,28 +807,28 @@ git commit -m "feat(PZP-04): UnplannedRunHandler + регистрация кон
 ## Task 5: Закрытие эпизода в `StartTask`
 
 **Files:**
-- Modify: `Wintime.Control.API/Controllers/TasksController.cs:264-282`
-- Test: `Wintime.Control.Tests.Integration/UnplannedRuns/StartTaskClosesEpisodeTests.cs`
+- Modify: `Control.API/Controllers/TasksController.cs:264-282`
+- Test: `Control.Tests.Integration/UnplannedRuns/StartTaskClosesEpisodeTests.cs`
 
 **Interfaces:**
 - Consumes: `DbSet<UnplannedRun>`; существующий `StartTask` (`Issued→Setup`).
 
 - [ ] **Step 1: Написать падающий интеграционный тест**
 
-`Wintime.Control.Tests.Integration/UnplannedRuns/StartTaskClosesEpisodeTests.cs`:
+`Control.Tests.Integration/UnplannedRuns/StartTaskClosesEpisodeTests.cs`:
 
 ```csharp
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using EntityTask = Wintime.Control.Core.Entities.ShiftTask;
+using EntityTask = Control.Core.Entities.ShiftTask;
 
-namespace Wintime.Control.Tests.Integration.UnplannedRuns;
+namespace Control.Tests.Integration.UnplannedRuns;
 
 public class StartTaskClosesEpisodeTests : IClassFixture<IntegrationTestFactory>
 {
@@ -870,7 +870,7 @@ public class StartTaskClosesEpisodeTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Запустить — падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~StartTaskClosesEpisodeTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~StartTaskClosesEpisodeTests`
 Expected: FAIL (`ClosedAt` остаётся null).
 
 - [ ] **Step 3: Закрыть эпизод в `StartTask`**
@@ -892,13 +892,13 @@ Expected: FAIL (`ClosedAt` остаётся null).
 
 - [ ] **Step 4: Запустить тест**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~StartTaskClosesEpisodeTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~StartTaskClosesEpisodeTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.API/Controllers/TasksController.cs Wintime.Control.Tests.Integration/UnplannedRuns/StartTaskClosesEpisodeTests.cs
+git add Control.API/Controllers/TasksController.cs Control.Tests.Integration/UnplannedRuns/StartTaskClosesEpisodeTests.cs
 git commit -m "feat(PZP-04): закрытие эпизода работы без задания при StartTask"
 ```
 
@@ -907,22 +907,22 @@ git commit -m "feat(PZP-04): закрытие эпизода работы без
 ## Task 6: Правило смежности `UnplannedRunAdjacency` (чистые функции)
 
 **Files:**
-- Create: `Wintime.Control.Core/Policies/UnplannedRunAdjacency.cs`
-- Test: `Wintime.Control.Tests.Unit/Policies/UnplannedRunAdjacencyTests.cs`
+- Create: `Control.Core/Policies/UnplannedRunAdjacency.cs`
+- Test: `Control.Tests.Unit/Policies/UnplannedRunAdjacencyTests.cs`
 
 **Interfaces:**
 - Produces: статические функции `Overlaps(tStart,tEnd,eStart,eEnd)`, `AdjacentAfter(taskFirstActivity,eEnd,avgCycleSeconds)`, `AdjacentBefore(taskLastCycleEnd,eStart,avgCycleSeconds)`, `SameDate(taskDate,eStart)`; константа `ToleranceFactor = 1.5`.
 
 - [ ] **Step 1: Написать падающие тесты**
 
-`Wintime.Control.Tests.Unit/Policies/UnplannedRunAdjacencyTests.cs`:
+`Control.Tests.Unit/Policies/UnplannedRunAdjacencyTests.cs`:
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Policies;
+namespace Control.Tests.Unit.Policies;
 
 public class UnplannedRunAdjacencyTests
 {
@@ -962,15 +962,15 @@ public class UnplannedRunAdjacencyTests
 
 - [ ] **Step 2: Запустить — падает**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~UnplannedRunAdjacencyTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~UnplannedRunAdjacencyTests`
 Expected: ошибка компиляции.
 
 - [ ] **Step 3: Реализовать политику**
 
-`Wintime.Control.Core/Policies/UnplannedRunAdjacency.cs`:
+`Control.Core/Policies/UnplannedRunAdjacency.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Policies;
+namespace Control.Core.Policies;
 
 /// <summary>
 /// Правило смежности эпизода «работы без задания» и задания (PZP-04, UC-5).
@@ -1004,13 +1004,13 @@ public static class UnplannedRunAdjacency
 
 - [ ] **Step 4: Запустить тесты**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter FullyQualifiedName~UnplannedRunAdjacencyTests`
+Run: `dotnet test Control.Tests.Unit --filter FullyQualifiedName~UnplannedRunAdjacencyTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Policies/UnplannedRunAdjacency.cs Wintime.Control.Tests.Unit/Policies/UnplannedRunAdjacencyTests.cs
+git add Control.Core/Policies/UnplannedRunAdjacency.cs Control.Tests.Unit/Policies/UnplannedRunAdjacencyTests.cs
 git commit -m "feat(PZP-04): чистое правило смежности UnplannedRunAdjacency (UC-5)"
 ```
 
@@ -1019,10 +1019,10 @@ git commit -m "feat(PZP-04): чистое правило смежности Unpl
 ## Task 7: DTO + `UnplannedRunController` — список журнала и кандидаты
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/UnplannedRun/UnplannedRunDto.cs`
-- Create: `Wintime.Control.Core/DTOs/UnplannedRun/TaskCandidateDto.cs`
-- Create: `Wintime.Control.API/Controllers/UnplannedRunController.cs`
-- Test: `Wintime.Control.Tests.Integration/UnplannedRuns/UnplannedRunJournalTests.cs`
+- Create: `Control.Core/DTOs/UnplannedRun/UnplannedRunDto.cs`
+- Create: `Control.Core/DTOs/UnplannedRun/TaskCandidateDto.cs`
+- Create: `Control.API/Controllers/UnplannedRunController.cs`
+- Test: `Control.Tests.Integration/UnplannedRuns/UnplannedRunJournalTests.cs`
 
 **Interfaces:**
 - Produces: `GET /api/unplanned-runs`, `GET /api/unplanned-runs/{id}/candidates`. `UnplannedRunDto { Id, ImmId, ImmName, StartTime, EndTime, CycleCount, AvgCycleDuration, AssignedTaskId, AssignedTaskLabel, PersonnelName }`; `TaskCandidateDto { TaskId, Label, PersonnelName, Recommended }`.
@@ -1030,10 +1030,10 @@ git commit -m "feat(PZP-04): чистое правило смежности Unpl
 
 - [ ] **Step 1: Создать DTO**
 
-`Wintime.Control.Core/DTOs/UnplannedRun/UnplannedRunDto.cs`:
+`Control.Core/DTOs/UnplannedRun/UnplannedRunDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.UnplannedRun;
+namespace Control.Core.DTOs.UnplannedRun;
 
 public class UnplannedRunDto
 {
@@ -1051,10 +1051,10 @@ public class UnplannedRunDto
 }
 ```
 
-`Wintime.Control.Core/DTOs/UnplannedRun/TaskCandidateDto.cs`:
+`Control.Core/DTOs/UnplannedRun/TaskCandidateDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.UnplannedRun;
+namespace Control.Core.DTOs.UnplannedRun;
 
 public class TaskCandidateDto
 {
@@ -1067,22 +1067,22 @@ public class TaskCandidateDto
 
 - [ ] **Step 2: Написать падающий интеграционный тест (список + кандидаты)**
 
-`Wintime.Control.Tests.Integration/UnplannedRuns/UnplannedRunJournalTests.cs`:
+`Control.Tests.Integration/UnplannedRuns/UnplannedRunJournalTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.UnplannedRun;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.UnplannedRun;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using EntityTask = Wintime.Control.Core.Entities.ShiftTask;
+using EntityTask = Control.Core.Entities.ShiftTask;
 
-namespace Wintime.Control.Tests.Integration.UnplannedRuns;
+namespace Control.Tests.Integration.UnplannedRuns;
 
 public class UnplannedRunJournalTests : IClassFixture<IntegrationTestFactory>
 {
@@ -1150,24 +1150,24 @@ public class UnplannedRunJournalTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 3: Запустить — падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~UnplannedRunJournalTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~UnplannedRunJournalTests`
 Expected: FAIL/404 (контроллера нет).
 
 - [ ] **Step 4: Реализовать контроллер (список + кандидаты)**
 
-`Wintime.Control.API/Controllers/UnplannedRunController.cs`:
+`Control.API/Controllers/UnplannedRunController.cs`:
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.DTOs.UnplannedRun;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Shared.Constants;
+using Control.Core.DTOs.UnplannedRun;
+using Control.Core.Enums;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+using Control.Shared.Constants;
 
-namespace Wintime.Control.API.Controllers;
+namespace Control.API.Controllers;
 
 [ApiController]
 [Route("api/unplanned-runs")]
@@ -1358,19 +1358,19 @@ public class UnplannedRunController : ControllerBase
 
 Run:
 ```powershell
-dotnet build Wintime.Control.API
+dotnet build Control.API
 ```
 Expected: успешная сборка.
 
 - [ ] **Step 6: Запустить интеграционные тесты журнала**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~UnplannedRunJournalTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~UnplannedRunJournalTests`
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/UnplannedRun Wintime.Control.API/Controllers/UnplannedRunController.cs Wintime.Control.Tests.Integration/UnplannedRuns/UnplannedRunJournalTests.cs
+git add Control.Core/DTOs/UnplannedRun Control.API/Controllers/UnplannedRunController.cs Control.Tests.Integration/UnplannedRuns/UnplannedRunJournalTests.cs
 git commit -m "feat(PZP-04): журнал работы без задания — список + кандидаты (UC-4/UC-5)"
 ```
 
@@ -1379,9 +1379,9 @@ git commit -m "feat(PZP-04): журнал работы без задания —
 ## Task 8: Назначение задания эпизоду (`assign`) + переназначение
 
 **Files:**
-- Create: `Wintime.Control.Core/DTOs/UnplannedRun/AssignTaskRequestDto.cs`
-- Modify: `Wintime.Control.API/Controllers/UnplannedRunController.cs` (добавить `POST {id}/assign`)
-- Test: `Wintime.Control.Tests.Integration/UnplannedRuns/AssignTaskTests.cs`
+- Create: `Control.Core/DTOs/UnplannedRun/AssignTaskRequestDto.cs`
+- Modify: `Control.API/Controllers/UnplannedRunController.cs` (добавить `POST {id}/assign`)
+- Test: `Control.Tests.Integration/UnplannedRuns/AssignTaskTests.cs`
 
 **Interfaces:**
 - Produces: `POST /api/unplanned-runs/{id}/assign` с телом `{ Guid TaskId }`.
@@ -1389,10 +1389,10 @@ git commit -m "feat(PZP-04): журнал работы без задания —
 
 - [ ] **Step 1: Создать DTO запроса**
 
-`Wintime.Control.Core/DTOs/UnplannedRun/AssignTaskRequestDto.cs`:
+`Control.Core/DTOs/UnplannedRun/AssignTaskRequestDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.UnplannedRun;
+namespace Control.Core.DTOs.UnplannedRun;
 
 public class AssignTaskRequestDto
 {
@@ -1402,7 +1402,7 @@ public class AssignTaskRequestDto
 
 - [ ] **Step 2: Написать падающие тесты (назначение, чужой ТПА, переназначение)**
 
-`Wintime.Control.Tests.Integration/UnplannedRuns/AssignTaskTests.cs`:
+`Control.Tests.Integration/UnplannedRuns/AssignTaskTests.cs`:
 
 ```csharp
 using System.Net;
@@ -1410,15 +1410,15 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.DTOs.UnplannedRun;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.DTOs.UnplannedRun;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using EntityTask = Wintime.Control.Core.Entities.ShiftTask;
+using EntityTask = Control.Core.Entities.ShiftTask;
 
-namespace Wintime.Control.Tests.Integration.UnplannedRuns;
+namespace Control.Tests.Integration.UnplannedRuns;
 
 public class AssignTaskTests : IClassFixture<IntegrationTestFactory>
 {
@@ -1522,7 +1522,7 @@ public class AssignTaskTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 3: Запустить — падает**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~AssignTaskTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~AssignTaskTests`
 Expected: FAIL/404 (endpoint отсутствует).
 
 - [ ] **Step 4: Реализовать endpoint `assign`**
@@ -1639,22 +1639,22 @@ Expected: FAIL/404 (endpoint отсутствует).
 
 - [ ] **Step 5: Запустить тесты assign**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter FullyQualifiedName~AssignTaskTests`
+Run: `dotnet test Control.Tests.Integration --filter FullyQualifiedName~AssignTaskTests`
 Expected: PASS.
 
 - [ ] **Step 6: Полный прогон backend-тестов**
 
 Run:
 ```powershell
-dotnet test Wintime.Control.Tests.Unit
-dotnet test Wintime.Control.Tests.Integration
+dotnet test Control.Tests.Unit
+dotnet test Control.Tests.Integration
 ```
 Expected: всё зелёное.
 
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add Wintime.Control.Core/DTOs/UnplannedRun/AssignTaskRequestDto.cs Wintime.Control.API/Controllers/UnplannedRunController.cs Wintime.Control.Tests.Integration/UnplannedRuns/AssignTaskTests.cs
+git add Control.Core/DTOs/UnplannedRun/AssignTaskRequestDto.cs Control.API/Controllers/UnplannedRunController.cs Control.Tests.Integration/UnplannedRuns/AssignTaskTests.cs
 git commit -m "feat(PZP-04): назначение задания эпизоду + переназначение с откатом (UC-6/UC-7)"
 ```
 
@@ -1663,18 +1663,18 @@ git commit -m "feat(PZP-04): назначение задания эпизоду 
 ## Task 9: Фронтенд — журнал работы без задания
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/api/unplannedRuns.js`
-- Create: `Wintime-Control-Frontend/src/views/unplanned/UnplannedRunLogView.vue`
-- Modify: `Wintime-Control-Frontend/src/router/index.js` (после блока `downtimes`, :42)
-- Modify: `Wintime-Control-Frontend/src/layouts/DefaultLayout.vue` (после пункта «Журнал простоев», :45)
-- Test: `Wintime-Control-Frontend/src/views/unplanned/__tests__/unplannedRunLog.spec.js`
+- Create: `Control-Frontend/src/api/unplannedRuns.js`
+- Create: `Control-Frontend/src/views/unplanned/UnplannedRunLogView.vue`
+- Modify: `Control-Frontend/src/router/index.js` (после блока `downtimes`, :42)
+- Modify: `Control-Frontend/src/layouts/DefaultLayout.vue` (после пункта «Журнал простоев», :45)
+- Test: `Control-Frontend/src/views/unplanned/__tests__/unplannedRunLog.spec.js`
 
 **Interfaces:**
 - Consumes: `GET /api/unplanned-runs`, `GET /api/unplanned-runs/{id}/candidates`, `POST /api/unplanned-runs/{id}/assign`.
 
 - [ ] **Step 1: Создать API-модуль**
 
-`Wintime-Control-Frontend/src/api/unplannedRuns.js`:
+`Control-Frontend/src/api/unplannedRuns.js`:
 
 ```javascript
 import apiClient from './client'
@@ -1694,7 +1694,7 @@ export const unplannedRunsApi = {
 
 - [ ] **Step 2: Написать падающий Vitest на форматирование строки журнала**
 
-`Wintime-Control-Frontend/src/views/unplanned/__tests__/unplannedRunLog.spec.js`:
+`Control-Frontend/src/views/unplanned/__tests__/unplannedRunLog.spec.js`:
 
 ```javascript
 import { describe, it, expect } from 'vitest'
@@ -1713,12 +1713,12 @@ describe('formatRunStatus', () => {
 
 - [ ] **Step 3: Запустить — падает**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/views/unplanned`
+Run: `cd Control-Frontend && npx vitest run src/views/unplanned`
 Expected: FAIL (модуль `unplannedRunFormat` не существует).
 
 - [ ] **Step 4: Создать хелпер форматирования**
 
-`Wintime-Control-Frontend/src/views/unplanned/unplannedRunFormat.js`:
+`Control-Frontend/src/views/unplanned/unplannedRunFormat.js`:
 
 ```javascript
 export function formatRunStatus(run) {
@@ -1731,12 +1731,12 @@ export function formatRunStatus(run) {
 
 - [ ] **Step 5: Запустить — проходит**
 
-Run: `cd Wintime-Control-Frontend && npx vitest run src/views/unplanned`
+Run: `cd Control-Frontend && npx vitest run src/views/unplanned`
 Expected: PASS.
 
 - [ ] **Step 6: Создать вью журнала**
 
-`Wintime-Control-Frontend/src/views/unplanned/UnplannedRunLogView.vue` (по образцу `DowntimeLogView.vue` — Element Plus `el-table` + диалог назначения):
+`Control-Frontend/src/views/unplanned/UnplannedRunLogView.vue` (по образцу `DowntimeLogView.vue` — Element Plus `el-table` + диалог назначения):
 
 ```vue
 <template>
@@ -1881,7 +1881,7 @@ onMounted(load)
 
 Run:
 ```powershell
-cd Wintime-Control-Frontend
+cd Control-Frontend
 npx vitest run
 npm run build
 ```
@@ -1890,7 +1890,7 @@ Expected: тесты зелёные, сборка успешна.
 - [ ] **Step 10: Commit**
 
 ```powershell
-git add Wintime-Control-Frontend/src/api/unplannedRuns.js Wintime-Control-Frontend/src/views/unplanned Wintime-Control-Frontend/src/router/index.js Wintime-Control-Frontend/src/layouts/DefaultLayout.vue
+git add Control-Frontend/src/api/unplannedRuns.js Control-Frontend/src/views/unplanned Control-Frontend/src/router/index.js Control-Frontend/src/layouts/DefaultLayout.vue
 git commit -m "feat(PZP-04): фронт — журнал работы без задания + назначение (UC-4/UC-6)"
 ```
 
@@ -1957,9 +1957,9 @@ git commit -m "docs(PZP-04): ADR-0008 — конвейер цикла + Unplanne
 - [ ] **Полный прогон:**
 
 ```powershell
-dotnet test Wintime.Control.Tests.Unit
-dotnet test Wintime.Control.Tests.Integration
-cd Wintime-Control-Frontend && npx vitest run && npm run build
+dotnet test Control.Tests.Unit
+dotnet test Control.Tests.Integration
+cd Control-Frontend && npx vitest run && npm run build
 ```
 Expected: всё зелёное.
 

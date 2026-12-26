@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Control.Migrations": {
+      "commandName": "Project",
+      "environmentVariables": { "DOTNET_ENVIRONMENT": "Development" }
+    }
+  }
+}

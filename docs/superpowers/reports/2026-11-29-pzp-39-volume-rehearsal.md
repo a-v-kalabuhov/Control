@@ -7,7 +7,7 @@
 
 - Копия продуктовой БД в Docker-контейнере `f632b64c7707` (`wtctrl-smoke-postgres`),
   образ `postgres:16-alpine`, **PostgreSQL 16.16** — совпадает с продом.
-- БД `WintimeControlDb`, **171 792 640 строк** в `Telemetry`, 5 ТПА, 30 потоков
+- БД `ControlDb`, **171 792 640 строк** в `Telemetry`, 5 ТПА, 30 потоков
   (5 ТПА × 6 сигналов), данные 2026-10-14…2026-11-25.
 - Конфигурация PostgreSQL — дефолтная (`work_mem` 4 МБ, `max_wal_size` 1 ГБ).
 - Контейнерный лимит памяти: изначально 512 МБ → после первого OOM поднят до **8 ГБ**
@@ -50,7 +50,7 @@
 
 ## 2. Применение `Up`
 
-Штатный runner (`dotnet run --project Wintime.Control.Migrations`,
+Штатный runner (`dotnet run --project Control.Migrations`,
 `ConnectionStrings__DefaultConnection` через env; runner ставит `CommandTimeout=0`).
 
 ### Прогон №1 — неуспешный (OOM)

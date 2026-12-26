@@ -8,7 +8,7 @@
 
 Наладчик забыл принять задание: установил ПФ, настроил параметры, запустил ТПА. Станок в Auto выпускает
 изделия, но активного задания на ТПА нет → цикл пишется как **сирота**: `ImmCycle` с `TaskId = null`,
-`MoldId = null`, `Cavities = 0` (см. [CycleProcessingHandler.cs:99-111](../../../Wintime.Control.Infrastructure/Handlers/CycleProcessingHandler.cs#L99)),
+`MoldId = null`, `Cavities = 0` (см. [CycleProcessingHandler.cs:99-111](../../../Control.Infrastructure/Handlers/CycleProcessingHandler.cs#L99)),
 выпуск не засчитывается (`ShouldCountOutput` требует `InProgress`). Эффективный статус отрезка — `Unplanned`
 («работа без задания»). В результате продукция выпущена, а в системе не учтена; ресурс ПФ (смыкания) тоже
 не списан.

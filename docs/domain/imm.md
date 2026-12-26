@@ -15,7 +15,7 @@
 
 ## Код
 
-- Сущность: `Wintime.Control.Core.Entities.Imm`
+- Сущность: `Control.Core.Entities.Imm`
 - Связанные: `Template` (конфиг датчиков), `ShiftTask`, `ImmCycle`, `Event`, `ImmStatusHistory`
 
 ## Ключевые поля

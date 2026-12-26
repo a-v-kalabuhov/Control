@@ -112,7 +112,7 @@
 
 ### Новый enum `WorkMode`
 
-`Wintime.Control.Core/Enums/WorkMode.cs`:
+`Control.Core/Enums/WorkMode.cs`:
 
 ```csharp
 public enum WorkMode

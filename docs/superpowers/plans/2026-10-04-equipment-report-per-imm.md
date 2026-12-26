@@ -26,44 +26,44 @@
 ## Команды
 
 ```powershell
-dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~<Class>"
-dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~<Class>"   # нужен Postgres тестов
-cd Wintime-Control-Frontend; npx vitest run <path>
+dotnet test Control.Tests.Unit --filter "FullyQualifiedName~<Class>"
+dotnet test Control.Tests.Integration --filter "FullyQualifiedName~<Class>"   # нужен Postgres тестов
+cd Control-Frontend; npx vitest run <path>
 ```
 
 ## Карта файлов
 
 | Файл | Действие | Ответственность |
 |---|---|---|
-| `Wintime.Control.Core/Constants/EffectiveStatus.cs` | Modify | константа `NoData` |
-| `Wintime.Control.Core/Policies/EffectiveStatusTimeline.cs` | Modify | флаг `gapAsNoData` |
-| `Wintime.Control.Infrastructure/Reports/DailyStatusBreakdown.cs` | Create | ключи/подписи, нарезка по суткам, эффективность |
-| `Wintime.Control.Core/Interfaces/IEffectiveStatusHistoryService.cs` | Create | контракт пакетного сбора входов + `EffectiveStatusInputs` |
-| `Wintime.Control.Infrastructure/Services/EffectiveStatusHistoryService.cs` | Create | 3 запроса `ImmId IN (…)` |
-| `Wintime.Control.API/Controllers/ImmController.cs` | Modify | использовать сервис, удалить приватный сбор |
-| `Wintime.Control.API/Program.cs` | Modify | DI |
-| `Wintime.Control.Core/Enums/ArchiveFilter.cs` | Create | enum фильтра архива |
-| `Wintime.Control.Core/DTOs/Report/EquipmentReport*.cs` | Modify/Create/Delete | новый контракт |
-| `Wintime.Control.Core/DTOs/Report/ExportReportRequestDto.cs` | Modify | `Archive` |
-| `Wintime.Control.Infrastructure/Reports/IReportService.cs`, `ReportService.cs` | Modify | новый расчёт + Excel |
-| `Wintime.Control.API/Controllers/ReportsController.cs` | Modify | `archive`, 400 |
-| `Wintime-Control-Frontend/src/constants/effectiveStatus.js` | Modify | `NO_DATA_STATUS`, `REPORT_STATUS(_KEYS)` |
-| `Wintime-Control-Frontend/src/api/reports.js` | Modify | `paramsSerializer` |
-| `Wintime-Control-Frontend/src/utils/equipmentReport.js` | Create | метрики, форматирование, опция диаграммы |
-| `Wintime-Control-Frontend/src/stores/reports.js` | Modify | геттеры через utils |
-| `Wintime-Control-Frontend/src/components/reports/EffectiveStatusDayChart.vue` | Create | диаграмма одного ТПА |
-| `Wintime-Control-Frontend/src/components/reports/EquipmentImmRow.vue` | Create | строка ТПА |
-| `Wintime-Control-Frontend/src/views/reports/EquipmentReportView.vue` | Rewrite | фильтры, KPI, список, таблица |
-| `Wintime-Control-Frontend/src/components/reports/BarChart.vue` | Delete | больше не используется |
+| `Control.Core/Constants/EffectiveStatus.cs` | Modify | константа `NoData` |
+| `Control.Core/Policies/EffectiveStatusTimeline.cs` | Modify | флаг `gapAsNoData` |
+| `Control.Infrastructure/Reports/DailyStatusBreakdown.cs` | Create | ключи/подписи, нарезка по суткам, эффективность |
+| `Control.Core/Interfaces/IEffectiveStatusHistoryService.cs` | Create | контракт пакетного сбора входов + `EffectiveStatusInputs` |
+| `Control.Infrastructure/Services/EffectiveStatusHistoryService.cs` | Create | 3 запроса `ImmId IN (…)` |
+| `Control.API/Controllers/ImmController.cs` | Modify | использовать сервис, удалить приватный сбор |
+| `Control.API/Program.cs` | Modify | DI |
+| `Control.Core/Enums/ArchiveFilter.cs` | Create | enum фильтра архива |
+| `Control.Core/DTOs/Report/EquipmentReport*.cs` | Modify/Create/Delete | новый контракт |
+| `Control.Core/DTOs/Report/ExportReportRequestDto.cs` | Modify | `Archive` |
+| `Control.Infrastructure/Reports/IReportService.cs`, `ReportService.cs` | Modify | новый расчёт + Excel |
+| `Control.API/Controllers/ReportsController.cs` | Modify | `archive`, 400 |
+| `Control-Frontend/src/constants/effectiveStatus.js` | Modify | `NO_DATA_STATUS`, `REPORT_STATUS(_KEYS)` |
+| `Control-Frontend/src/api/reports.js` | Modify | `paramsSerializer` |
+| `Control-Frontend/src/utils/equipmentReport.js` | Create | метрики, форматирование, опция диаграммы |
+| `Control-Frontend/src/stores/reports.js` | Modify | геттеры через utils |
+| `Control-Frontend/src/components/reports/EffectiveStatusDayChart.vue` | Create | диаграмма одного ТПА |
+| `Control-Frontend/src/components/reports/EquipmentImmRow.vue` | Create | строка ТПА |
+| `Control-Frontend/src/views/reports/EquipmentReportView.vue` | Rewrite | фильтры, KPI, список, таблица |
+| `Control-Frontend/src/components/reports/BarChart.vue` | Delete | больше не используется |
 
 ---
 
 ### Task 1: `NoData` и флаг `gapAsNoData` в `EffectiveStatusTimeline`
 
 **Files:**
-- Modify: `Wintime.Control.Core/Constants/EffectiveStatus.cs` (после строки `Offline`)
-- Modify: `Wintime.Control.Core/Policies/EffectiveStatusTimeline.cs:19-57`
-- Test: `Wintime.Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs`
+- Modify: `Control.Core/Constants/EffectiveStatus.cs` (после строки `Offline`)
+- Modify: `Control.Core/Policies/EffectiveStatusTimeline.cs:19-57`
+- Test: `Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs`
 
 **Interfaces:**
 - Produces: `EffectiveStatus.NoData == "NoData"`; `EffectiveStatusTimeline.Build(IReadOnlyList<RawSegment> raw, IReadOnlyList<TaskInterval> tasks, IReadOnlyList<Interval> downtimes, DateTime from, DateTime to, bool gapAsNoData = false)`.
@@ -118,7 +118,7 @@ cd Wintime-Control-Frontend; npx vitest run <path>
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~EffectiveStatusTimelineTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~EffectiveStatusTimelineTests"`
 Expected: FAIL — compile error `'EffectiveStatus' does not contain a definition for 'NoData'` / no parameter `gapAsNoData`.
 
 - [ ] **Step 3: Implement**
@@ -168,13 +168,13 @@ Expected: FAIL — compile error `'EffectiveStatus' does not contain a definitio
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~EffectiveStatus"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~EffectiveStatus"`
 Expected: PASS (все тесты `EffectiveStatusTimelineTests` и `ImmEffectiveStatusTests`).
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Constants/EffectiveStatus.cs Wintime.Control.Core/Policies/EffectiveStatusTimeline.cs Wintime.Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs
+git add Control.Core/Constants/EffectiveStatus.cs Control.Core/Policies/EffectiveStatusTimeline.cs Control.Tests.Unit/Policies/EffectiveStatusTimelineTests.cs
 git commit -m "feat(effective-status): NoData status and gapAsNoData timeline option"
 ```
 
@@ -183,8 +183,8 @@ git commit -m "feat(effective-status): NoData status and gapAsNoData timeline op
 ### Task 2: `DailyStatusBreakdown` — нарезка по суткам и эффективность
 
 **Files:**
-- Create: `Wintime.Control.Infrastructure/Reports/DailyStatusBreakdown.cs`
-- Test: `Wintime.Control.Tests.Unit/Reports/DailyStatusBreakdownTests.cs`
+- Create: `Control.Infrastructure/Reports/DailyStatusBreakdown.cs`
+- Test: `Control.Tests.Unit/Reports/DailyStatusBreakdownTests.cs`
 
 **Interfaces:**
 - Consumes: `EffectiveSegment` (Core.Policies), `EffectiveStatus.NoData` (Task 1), `FactoryDay(DateTime Date, DateTime StartUtc, DateTime EndUtc)` (internal, `Infrastructure/Reports/FactoryCalendar.cs`).
@@ -199,12 +199,12 @@ git commit -m "feat(effective-status): NoData status and gapAsNoData timeline op
 
 ```csharp
 using FluentAssertions;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Reports;
+using Control.Core.Constants;
+using Control.Core.Policies;
+using Control.Infrastructure.Reports;
 using Xunit;
 
-namespace Wintime.Control.Tests.Unit.Reports;
+namespace Control.Tests.Unit.Reports;
 
 public class DailyStatusBreakdownTests
 {
@@ -292,16 +292,16 @@ public class DailyStatusBreakdownTests
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~DailyStatusBreakdownTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~DailyStatusBreakdownTests"`
 Expected: FAIL — `The name 'DailyStatusBreakdown' does not exist`.
 
-- [ ] **Step 3: Implement** `Wintime.Control.Infrastructure/Reports/DailyStatusBreakdown.cs`:
+- [ ] **Step 3: Implement** `Control.Infrastructure/Reports/DailyStatusBreakdown.cs`:
 
 ```csharp
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Policies;
+using Control.Core.Constants;
+using Control.Core.Policies;
 
-namespace Wintime.Control.Infrastructure.Reports;
+namespace Control.Infrastructure.Reports;
 
 /// <summary>
 /// Раскладка таймлайна эффективного состояния по локальным суткам завода (отчёт
@@ -370,13 +370,13 @@ internal static class DailyStatusBreakdown
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Unit --filter "FullyQualifiedName~DailyStatusBreakdownTests"`
+Run: `dotnet test Control.Tests.Unit --filter "FullyQualifiedName~DailyStatusBreakdownTests"`
 Expected: PASS (8 тестов, Theory считается за 3).
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Infrastructure/Reports/DailyStatusBreakdown.cs Wintime.Control.Tests.Unit/Reports/DailyStatusBreakdownTests.cs
+git add Control.Infrastructure/Reports/DailyStatusBreakdown.cs Control.Tests.Unit/Reports/DailyStatusBreakdownTests.cs
 git commit -m "feat(reports): DailyStatusBreakdown splits effective timeline by factory days"
 ```
 
@@ -385,11 +385,11 @@ git commit -m "feat(reports): DailyStatusBreakdown splits effective timeline by 
 ### Task 3: `IEffectiveStatusHistoryService` — пакетный сбор входов, вынос из `ImmController`
 
 **Files:**
-- Create: `Wintime.Control.Core/Interfaces/IEffectiveStatusHistoryService.cs`
-- Create: `Wintime.Control.Infrastructure/Services/EffectiveStatusHistoryService.cs`
-- Modify: `Wintime.Control.API/Controllers/ImmController.cs` (поля/конструктор строки 23-34; вызовы на строках 459 и 523; удалить метод 537-581)
-- Modify: `Wintime.Control.API/Program.cs:172` (рядом с `IShiftService`)
-- Test: `Wintime.Control.Tests.Integration/Imm/EffectiveStatusHistoryServiceTests.cs`
+- Create: `Control.Core/Interfaces/IEffectiveStatusHistoryService.cs`
+- Create: `Control.Infrastructure/Services/EffectiveStatusHistoryService.cs`
+- Modify: `Control.API/Controllers/ImmController.cs` (поля/конструктор строки 23-34; вызовы на строках 459 и 523; удалить метод 537-581)
+- Modify: `Control.API/Program.cs:172` (рядом с `IShiftService`)
+- Test: `Control.Tests.Integration/Imm/EffectiveStatusHistoryServiceTests.cs`
 
 **Interfaces:**
 - Consumes: `RawSegment`, `TaskInterval`, `Interval` (Core.Policies).
@@ -397,21 +397,21 @@ git commit -m "feat(reports): DailyStatusBreakdown splits effective timeline by 
   - `public record EffectiveStatusInputs(IReadOnlyList<RawSegment> Raw, IReadOnlyList<TaskInterval> Tasks, IReadOnlyList<Interval> Downtimes);`
   - `Task<IReadOnlyDictionary<Guid, EffectiveStatusInputs>> IEffectiveStatusHistoryService.GatherAsync(IReadOnlyCollection<Guid> immIds, DateTime fromUtc, DateTime toUtc, DateTime effectiveTo, CancellationToken ct = default)` — ключ есть для **каждого** id из `immIds` (пустые ряды, если данных нет).
 
-- [ ] **Step 1: Write the failing test** `Wintime.Control.Tests.Integration/Imm/EffectiveStatusHistoryServiceTests.cs`:
+- [ ] **Step 1: Write the failing test** `Control.Tests.Integration/Imm/EffectiveStatusHistoryServiceTests.cs`:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Constants;
+using Control.Core.Entities;
+using Control.Core.Enums;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Imm;
+namespace Control.Tests.Integration.Imm;
 
 [Collection("Integration")]
 public class EffectiveStatusHistoryServiceTests : IClassFixture<IntegrationTestFactory>
@@ -466,17 +466,17 @@ public class EffectiveStatusHistoryServiceTests : IClassFixture<IntegrationTestF
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~EffectiveStatusHistoryServiceTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~EffectiveStatusHistoryServiceTests"`
 Expected: FAIL — compile error `IEffectiveStatusHistoryService could not be found`.
 
 - [ ] **Step 3: Implement**
 
-`Wintime.Control.Core/Interfaces/IEffectiveStatusHistoryService.cs`:
+`Control.Core/Interfaces/IEffectiveStatusHistoryService.cs`:
 
 ```csharp
-using Wintime.Control.Core.Policies;
+using Control.Core.Policies;
 
-namespace Wintime.Control.Core.Interfaces;
+namespace Control.Core.Interfaces;
 
 /// <summary>Входные ряды <see cref="EffectiveStatusTimeline.Build"/> для одного ТПА.</summary>
 public record EffectiveStatusInputs(
@@ -501,16 +501,16 @@ public interface IEffectiveStatusHistoryService
 }
 ```
 
-`Wintime.Control.Infrastructure/Services/EffectiveStatusHistoryService.cs` (логика перенесена из `ImmController.GatherEffectiveStatusInputsAsync` без изменений, только `ImmId IN`):
+`Control.Infrastructure/Services/EffectiveStatusHistoryService.cs` (логика перенесена из `ImmController.GatherEffectiveStatusInputsAsync` без изменений, только `ImmId IN`):
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Wintime.Control.Core.Enums;
-using Wintime.Control.Core.Interfaces;
-using Wintime.Control.Core.Policies;
-using Wintime.Control.Infrastructure.Data;
+using Control.Core.Enums;
+using Control.Core.Interfaces;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
 
-namespace Wintime.Control.Infrastructure.Services;
+namespace Control.Infrastructure.Services;
 
 public class EffectiveStatusHistoryService : IEffectiveStatusHistoryService
 {
@@ -604,16 +604,16 @@ builder.Services.AddScoped<IEffectiveStatusHistoryService, EffectiveStatusHistor
 
 - [ ] **Step 4: Run tests to verify they pass (новый + регрессия контроллера)**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~EffectiveStatusHistory"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~EffectiveStatusHistory"`
 Expected: PASS — `EffectiveStatusHistoryServiceTests` (1) и существующие `EffectiveStatusHistoryTests` (2).
 
-Run: `dotnet build Wintime.Control.API`
+Run: `dotnet build Control.API`
 Expected: Build succeeded, 0 errors.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Core/Interfaces/IEffectiveStatusHistoryService.cs Wintime.Control.Infrastructure/Services/EffectiveStatusHistoryService.cs Wintime.Control.API/Controllers/ImmController.cs Wintime.Control.API/Program.cs Wintime.Control.Tests.Integration/Imm/EffectiveStatusHistoryServiceTests.cs
+git add Control.Core/Interfaces/IEffectiveStatusHistoryService.cs Control.Infrastructure/Services/EffectiveStatusHistoryService.cs Control.API/Controllers/ImmController.cs Control.API/Program.cs Control.Tests.Integration/Imm/EffectiveStatusHistoryServiceTests.cs
 git commit -m "refactor(effective-status): extract batch input gathering into service"
 ```
 
@@ -622,16 +622,16 @@ git commit -m "refactor(effective-status): extract batch input gathering into se
 ### Task 4: Новый расчёт отчёта, контракт API, фильтр архива
 
 **Files:**
-- Create: `Wintime.Control.Core/Enums/ArchiveFilter.cs`
-- Create: `Wintime.Control.Core/DTOs/Report/EquipmentReportDayDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Report/EquipmentReportDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Report/EquipmentReportImmItemDto.cs`
-- Delete: `Wintime.Control.Core/DTOs/Report/EquipmentReportDailyItemDto.cs`
-- Modify: `Wintime.Control.Core/DTOs/Report/ExportReportRequestDto.cs`
-- Modify: `Wintime.Control.Infrastructure/Reports/IReportService.cs:24`
-- Modify: `Wintime.Control.Infrastructure/Reports/ReportService.cs` (конструктор строки 14-21; метод 236-364)
-- Modify: `Wintime.Control.API/Controllers/ReportsController.cs:48-64, 99, 127`
-- Test: `Wintime.Control.Tests.Integration/Reports/EquipmentReportTests.cs`
+- Create: `Control.Core/Enums/ArchiveFilter.cs`
+- Create: `Control.Core/DTOs/Report/EquipmentReportDayDto.cs`
+- Modify: `Control.Core/DTOs/Report/EquipmentReportDto.cs`
+- Modify: `Control.Core/DTOs/Report/EquipmentReportImmItemDto.cs`
+- Delete: `Control.Core/DTOs/Report/EquipmentReportDailyItemDto.cs`
+- Modify: `Control.Core/DTOs/Report/ExportReportRequestDto.cs`
+- Modify: `Control.Infrastructure/Reports/IReportService.cs:24`
+- Modify: `Control.Infrastructure/Reports/ReportService.cs` (конструктор строки 14-21; метод 236-364)
+- Modify: `Control.API/Controllers/ReportsController.cs:48-64, 99, 127`
+- Test: `Control.Tests.Integration/Reports/EquipmentReportTests.cs`
 
 **Interfaces:**
 - Consumes: `IEffectiveStatusHistoryService.GatherAsync` (Task 3), `EffectiveStatusTimeline.Build(..., gapAsNoData)` (Task 1), `DailyStatusBreakdown.Split/Empty/Efficiency` (Task 2), `FactoryCalendar.Days`.
@@ -641,22 +641,22 @@ git commit -m "refactor(effective-status): extract batch input gathering into se
   - JSON: `{ dateFrom, dateTo, immData: [{ immId, immName, isActive, seconds: {Production…NoData}, totalCycles, avgCycleSeconds, efficiency|null, days: [{ date, seconds }] }] }`;
   - `GET /api/reports/equipment?dateFrom&dateTo&immIds=…&archive=exclude|include|only`; `ExportReportRequestDto.Archive`.
 
-- [ ] **Step 1: Write the failing tests** `Wintime.Control.Tests.Integration/Reports/EquipmentReportTests.cs`:
+- [ ] **Step 1: Write the failing tests** `Control.Tests.Integration/Reports/EquipmentReportTests.cs`:
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Wintime.Control.Core.Constants;
-using Wintime.Control.Core.DTOs.Report;
-using Wintime.Control.Core.Entities;
-using Wintime.Control.Infrastructure.Data;
-using Wintime.Control.Tests.Integration.Infrastructure;
+using Control.Core.Constants;
+using Control.Core.DTOs.Report;
+using Control.Core.Entities;
+using Control.Infrastructure.Data;
+using Control.Tests.Integration.Infrastructure;
 using Xunit;
-using TaskStatus = Wintime.Control.Core.Enums.TaskStatus;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
-namespace Wintime.Control.Tests.Integration.Reports;
+namespace Control.Tests.Integration.Reports;
 
 [Collection("Integration")]
 public class EquipmentReportTests : IClassFixture<IntegrationTestFactory>
@@ -780,15 +780,15 @@ public class EquipmentReportTests : IClassFixture<IntegrationTestFactory>
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~EquipmentReportTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~EquipmentReportTests"`
 Expected: FAIL — compile errors (`Days`, `Seconds`, `IsActive`, `Efficiency` не существуют в DTO).
 
 - [ ] **Step 3: Implement**
 
-`Wintime.Control.Core/Enums/ArchiveFilter.cs`:
+`Control.Core/Enums/ArchiveFilter.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.Enums;
+namespace Control.Core.Enums;
 
 /// <summary>Фильтр архивных (IsActive = false) сущностей в отчётах.</summary>
 public enum ArchiveFilter
@@ -802,7 +802,7 @@ public enum ArchiveFilter
 `EquipmentReportDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Report;
+namespace Control.Core.DTOs.Report;
 
 public class EquipmentReportDto
 {
@@ -815,7 +815,7 @@ public class EquipmentReportDto
 `EquipmentReportImmItemDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Report;
+namespace Control.Core.DTOs.Report;
 
 public class EquipmentReportImmItemDto
 {
@@ -839,7 +839,7 @@ public class EquipmentReportImmItemDto
 `EquipmentReportDayDto.cs`:
 
 ```csharp
-namespace Wintime.Control.Core.DTOs.Report;
+namespace Control.Core.DTOs.Report;
 
 public class EquipmentReportDayDto
 {
@@ -851,22 +851,22 @@ public class EquipmentReportDayDto
 }
 ```
 
-Удалить `EquipmentReportDailyItemDto.cs`: `git rm Wintime.Control.Core/DTOs/Report/EquipmentReportDailyItemDto.cs`.
+Удалить `EquipmentReportDailyItemDto.cs`: `git rm Control.Core/DTOs/Report/EquipmentReportDailyItemDto.cs`.
 
-`ExportReportRequestDto.cs` — добавить `using Wintime.Control.Core.Enums;` и поле:
+`ExportReportRequestDto.cs` — добавить `using Control.Core.Enums;` и поле:
 
 ```csharp
     public ArchiveFilter Archive { get; set; } = ArchiveFilter.Exclude; // для Equipment
 ```
 
-`IReportService.cs:24` — заменить сигнатуру (добавить `using Wintime.Control.Core.Enums;`):
+`IReportService.cs:24` — заменить сигнатуру (добавить `using Control.Core.Enums;`):
 
 ```csharp
     Task<EquipmentReportDto> GetEquipmentReportAsync(DateTime dateFrom, DateTime dateTo, List<Guid>? immIds = null,
         ArchiveFilter archive = ArchiveFilter.Exclude, CancellationToken ct = default);
 ```
 
-`ReportService.cs` — добавить `using Wintime.Control.Core.Interfaces;` и `using Wintime.Control.Core.Policies;`; конструктор:
+`ReportService.cs` — добавить `using Control.Core.Interfaces;` и `using Control.Core.Policies;`; конструктор:
 
 ```csharp
     private readonly ControlDbContext _context;
@@ -981,7 +981,7 @@ public class EquipmentReportDayDto
     }
 ```
 
-`ReportsController.cs` — добавить `using Wintime.Control.Core.Enums;`; эндпоинт:
+`ReportsController.cs` — добавить `using Control.Core.Enums;`; эндпоинт:
 
 ```csharp
     [HttpGet("equipment")]
@@ -1016,16 +1016,16 @@ public class EquipmentReportDayDto
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~EquipmentReportTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~EquipmentReportTests"`
 Expected: PASS (1 + 4 + 1 + 1 = 7 тестов).
 
-Run: `dotnet test Wintime.Control.Tests.Unit`
+Run: `dotnet test Control.Tests.Unit`
 Expected: PASS (ничего не сломано).
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add -A Wintime.Control.Core Wintime.Control.Infrastructure/Reports Wintime.Control.API/Controllers/ReportsController.cs Wintime.Control.Tests.Integration/Reports/EquipmentReportTests.cs
+git add -A Control.Core Control.Infrastructure/Reports Control.API/Controllers/ReportsController.cs Control.Tests.Integration/Reports/EquipmentReportTests.cs
 git commit -m "feat(reports): equipment report per-IMM daily effective status with archive filter"
 ```
 
@@ -1034,8 +1034,8 @@ git commit -m "feat(reports): equipment report per-IMM daily effective status wi
 ### Task 5: Excel-экспорт итоговой таблицы
 
 **Files:**
-- Modify: `Wintime.Control.Infrastructure/Reports/ReportService.cs` (метод `WriteEquipmentSheet` из Task 4)
-- Test: `Wintime.Control.Tests.Integration/Reports/EquipmentReportTests.cs` (добавить тест)
+- Modify: `Control.Infrastructure/Reports/ReportService.cs` (метод `WriteEquipmentSheet` из Task 4)
+- Test: `Control.Tests.Integration/Reports/EquipmentReportTests.cs` (добавить тест)
 
 **Interfaces:**
 - Consumes: `DailyStatusBreakdown.Keys/Labels/Empty/Efficiency` (Task 2), `EquipmentReportDto` (Task 4).
@@ -1080,7 +1080,7 @@ git commit -m "feat(reports): equipment report per-IMM daily effective status wi
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~Excel_Export_Has_Seven"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~Excel_Export_Has_Seven"`
 Expected: FAIL — `Sequence contains no matching element` (нет строки заголовка «ТПА»).
 
 - [ ] **Step 3: Implement** — заменить `WriteEquipmentSheet`:
@@ -1152,13 +1152,13 @@ Expected: FAIL — `Sequence contains no matching element` (нет строки 
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `dotnet test Wintime.Control.Tests.Integration --filter "FullyQualifiedName~EquipmentReportTests"`
+Run: `dotnet test Control.Tests.Integration --filter "FullyQualifiedName~EquipmentReportTests"`
 Expected: PASS (8 тестов).
 
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add Wintime.Control.Infrastructure/Reports/ReportService.cs Wintime.Control.Tests.Integration/Reports/EquipmentReportTests.cs
+git add Control.Infrastructure/Reports/ReportService.cs Control.Tests.Integration/Reports/EquipmentReportTests.cs
 git commit -m "feat(reports): equipment Excel export with effective status columns"
 ```
 
@@ -1167,13 +1167,13 @@ git commit -m "feat(reports): equipment Excel export with effective status colum
 ### Task 6: Фронт — `REPORT_STATUS`, сериализация `immIds`, метрики отчёта
 
 **Files:**
-- Modify: `Wintime-Control-Frontend/src/constants/effectiveStatus.js`
-- Modify: `Wintime-Control-Frontend/src/api/reports.js:10-12`
-- Create: `Wintime-Control-Frontend/src/utils/equipmentReport.js`
-- Modify: `Wintime-Control-Frontend/src/stores/reports.js:21-40`
-- Test: `Wintime-Control-Frontend/src/constants/__tests__/effectiveStatus.spec.js` (дополнить)
-- Test: `Wintime-Control-Frontend/src/api/__tests__/reports.spec.js`
-- Test: `Wintime-Control-Frontend/src/utils/__tests__/equipmentReport.spec.js`
+- Modify: `Control-Frontend/src/constants/effectiveStatus.js`
+- Modify: `Control-Frontend/src/api/reports.js:10-12`
+- Create: `Control-Frontend/src/utils/equipmentReport.js`
+- Modify: `Control-Frontend/src/stores/reports.js:21-40`
+- Test: `Control-Frontend/src/constants/__tests__/effectiveStatus.spec.js` (дополнить)
+- Test: `Control-Frontend/src/api/__tests__/reports.spec.js`
+- Test: `Control-Frontend/src/utils/__tests__/equipmentReport.spec.js`
 
 **Interfaces:**
 - Consumes: JSON контракт Task 4 (`immData[].seconds`, `.efficiency`, `.totalCycles`, `.days[]`).
@@ -1293,7 +1293,7 @@ describe('equipmentReport utils', () => {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd Wintime-Control-Frontend; npx vitest run src/constants src/api src/utils/__tests__/equipmentReport.spec.js`
+Run: `cd Control-Frontend; npx vitest run src/constants src/api src/utils/__tests__/equipmentReport.spec.js`
 Expected: FAIL — `REPORT_STATUS_KEYS` undefined; uri с `immIds[]=`; модуль `@/utils/equipmentReport` не найден.
 
 - [ ] **Step 3: Implement**
@@ -1446,9 +1446,9 @@ git commit -m "feat(reports-ui): report status palette, immIds serialization, fl
 ### Task 7: Компоненты `EffectiveStatusDayChart` и `EquipmentImmRow`
 
 **Files:**
-- Create: `Wintime-Control-Frontend/src/components/reports/EffectiveStatusDayChart.vue`
-- Create: `Wintime-Control-Frontend/src/components/reports/EquipmentImmRow.vue`
-- Test: `Wintime-Control-Frontend/src/components/reports/__tests__/EquipmentImmRow.spec.js`
+- Create: `Control-Frontend/src/components/reports/EffectiveStatusDayChart.vue`
+- Create: `Control-Frontend/src/components/reports/EquipmentImmRow.vue`
+- Test: `Control-Frontend/src/components/reports/__tests__/EquipmentImmRow.spec.js`
 
 **Interfaces:**
 - Consumes: `buildDayChartOption`, `toHours`, `formatEfficiency`, `efficiencyClass` (Task 6), `REPORT_STATUS(_KEYS)` (Task 6).
@@ -1628,9 +1628,9 @@ git commit -m "feat(reports-ui): per-IMM daily effective status chart row"
 ### Task 8: Переписать `EquipmentReportView` (фильтры, KPI, список, таблица), удалить `BarChart`
 
 **Files:**
-- Rewrite: `Wintime-Control-Frontend/src/views/reports/EquipmentReportView.vue`
-- Delete: `Wintime-Control-Frontend/src/components/reports/BarChart.vue`
-- Test: `Wintime-Control-Frontend/src/views/reports/__tests__/EquipmentReportView.spec.js`
+- Rewrite: `Control-Frontend/src/views/reports/EquipmentReportView.vue`
+- Delete: `Control-Frontend/src/components/reports/BarChart.vue`
+- Test: `Control-Frontend/src/views/reports/__tests__/EquipmentReportView.spec.js`
 
 **Interfaces:**
 - Consumes: `immApi.getList()` (`@/api/imm`, без параметров — все ТПА, поле `isActive`), стор `reports` (`loadEquipmentReport`, `exportToExcel`, геттеры Task 6), `EquipmentImmRow` (Task 7), `REPORT_STATUS(_KEYS)`, `toHours`, `formatEfficiency`, `sumSeconds`.
@@ -2005,9 +2005,9 @@ git commit -m "feat(reports-ui): equipment report with per-IMM rows, IMM and arc
 
 - [ ] **Step 1: Полные наборы тестов**
 
-Run (корень репо): `dotnet test Wintime.Control.Tests.Unit` → Expected: PASS, 0 failed.
-Run: `dotnet test Wintime.Control.Tests.Integration` → Expected: PASS, 0 failed.
-Run: `cd Wintime-Control-Frontend; npx vitest run` → Expected: PASS, 0 failed.
+Run (корень репо): `dotnet test Control.Tests.Unit` → Expected: PASS, 0 failed.
+Run: `dotnet test Control.Tests.Integration` → Expected: PASS, 0 failed.
+Run: `cd Control-Frontend; npx vitest run` → Expected: PASS, 0 failed.
 Run: `npm run build` → Expected: build без ошибок.
 
 - [ ] **Step 2: Ручная проверка в приложении** (скилл `run`): API + `npm run dev`, войти менеджером, открыть «Производительность оборудования», проверить:

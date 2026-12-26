@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Что это
-Wintime Control — веб-система управления производством для термопластавтоматов (ТПА):
+Control — веб-система управления производством для термопластавтоматов (ТПА):
 сбор телеметрии по MQTT, производственные задания, отчёты.
 Backend: ASP.NET Core 9 (`API` хостит SPA + `Core` + `Infrastructure` + `Shared`,
 `Emulator` — автономный MQTT-эмулятор оборудования). Frontend: Vue 3 + Vite
@@ -9,23 +9,23 @@ Backend: ASP.NET Core 9 (`API` хостит SPA + `Core` + `Infrastructure` + `S
 
 ## Команды (только неочевидное)
 ```powershell
-dotnet run --project Wintime.Control.Migrations  # применить миграции перед запуском API
-dotnet run --project Wintime.Control.API        # API на https://localhost:7001 (схема не меняется)
-dotnet run --project Wintime.Control.Emulator   # MQTT-эмулятор оборудования
+dotnet run --project Control.Migrations  # применить миграции перед запуском API
+dotnet run --project Control.API        # API на https://localhost:7001 (схема не меняется)
+dotnet run --project Control.Emulator   # MQTT-эмулятор оборудования
 
 # Миграции — важны ОБА флага:
-dotnet ef migrations add <Name> --project Wintime.Control.Infrastructure --startup-project Wintime.Control.API
+dotnet ef migrations add <Name> --project Control.Infrastructure --startup-project Control.API
 
 docker-compose up   # PostgreSQL + Mosquitto + API
 
 .\deploy\demo\deploy.ps1   # деплой демо-VPS (GHCR или -Delivery Scp, + ssh); ПЕРЕД ним поднять номер в VERSION (SemVer); -ResetDbOnly — сброс БД (сид + утилита DemoTools)
 ```
-Схему во всех средах применяет только `Wintime.Control.Migrations` (тот же runner локально,
+Схему во всех средах применяет только `Control.Migrations` (тот же runner локально,
 в integration-тестах и one-shot Docker-контейнере). API при старте не вызывает
 `Migrate`/`MigrateAsync`; его демо-/bootstrap-сиды остаются. В Compose API запускается только
 после `migrations: service_completed_successfully`; штатный update сначала останавливает API.
 См. ADR-0033.
-Frontend: `cd Wintime-Control-Frontend && npm run dev` — порт 3000, проксирует `/api` → `https://localhost:5001`.
+Frontend: `cd Control-Frontend && npm run dev` — порт 3000, проксирует `/api` → `https://localhost:5001`.
 
 ## Инварианты домена (нарушение = баг)
 
