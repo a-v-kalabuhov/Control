@@ -82,6 +82,25 @@ public class DemoTelemetryServiceTests
     }
 
     [Fact]
+    public async Task Min_gap_is_measured_from_publish_completion()
+    {
+        _source.Imms = [Snapshot(Job(plan: 4))];
+        var slow = TimeSpan.FromSeconds(2);
+        var completed = DateTime.MinValue;
+        _publisher.OnSent = m =>
+        {
+            if (m.LastCycle is null || completed != DateTime.MinValue) return;
+            _time.Advance(slow);
+            completed = Now;
+        };
+
+        await RunFor(30);
+
+        var closing = _publisher.Sent.FindIndex(m => m.LastCycle is not null);
+        _publisher.Sent[closing + 1].At.Should().BeOnOrAfter(completed + DemoMachine.MinMessageGap);
+    }
+
+    [Fact]
     public async Task Broker_outage_logs_once_and_does_not_replay()
     {
         _source.Imms = [Snapshot(Job())];
@@ -238,6 +257,7 @@ public class DemoTelemetryServiceTests
     {
         public bool Connected { get; set; } = true;
         public Func<Message, bool> Fails { get; set; } = _ => false;
+        public Action<Message> OnSent { get; set; } = _ => { };
         public List<Message> Sent { get; } = [];
         public List<Message> Failed { get; } = [];
 
@@ -253,6 +273,7 @@ public class DemoTelemetryServiceTests
             }
 
             Sent.Add(message);
+            OnSent(message);
             return Task.CompletedTask;
         }
     }

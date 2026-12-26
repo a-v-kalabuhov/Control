@@ -85,6 +85,9 @@ public sealed class DemoTelemetryService(
                 }
 
                 BrokerRestored();
+                // Пауза между сообщениями отсчитывается от фактической отправки, а не от начала такта:
+                // чтение БД и предыдущие публикации занимают время. Решения такта остаются по единому now.
+                state = state with { PublishedAtUtc = time.GetUtcNow().UtcDateTime };
             }
 
             _machines[imm.ImmId] = state;
