@@ -100,6 +100,28 @@ public class SmokePackageContractTests
         readme.Should().NotContain("docker-compose up");
     }
 
+    [Fact]
+    public void Demo_stand_connector_is_bound_to_free_seed_imm()
+    {
+        var seed = File.ReadAllText(Path.Combine(RepoRoot, "deploy", "demo", "seed", "seed_demo.sql"));
+        var number = Regex.Match(seed, @"\((\d), '[^']+',\s*\d, 'free'");
+        number.Success.Should().BeTrue("the seed must keep one IMM free for the emulator");
+        var idPrefix = Regex.Match(seed, @"\('(b3[0-9a-f-]+)' \|\| lpad\(n::text, 2, '0'\)\)::uuid AS id");
+        idPrefix.Success.Should().BeTrue("the seed must build IMM ids from a constant prefix");
+        var freeImmId = idPrefix.Groups[1].Value + number.Groups[1].Value.PadLeft(2, '0');
+
+        var script = File.ReadAllText(Path.Combine(RepoRoot, "deploy", "smoke-test", "demo-db.ps1"));
+
+        script.Should().Contain($"\"ConnectorAlias\" = 'machine-01'\nWHERE \"Id\" = '{freeImmId}'".ReplaceLineEndings(
+            script.Contains("\r\n") ? "\r\n" : "\n"));
+
+        var compose = File.ReadAllText(PackagePath("docker-compose.test-demo.yml"));
+        compose.Should().Contain("Connector__Source: control");
+        compose.Should().Contain("Connector__InstallationId: \"${INSTALLATION_ID:?");
+        compose.Should().Contain("connector_cache:/app/data");
+        compose.Should().NotContain("Connector__SourcePath");
+    }
+
     private static int ReadInt(string text, string key)
     {
         var match = Regex.Match(text, $"\"?{Regex.Escape(key)}\"?\\s*:\\s*\"?(\\d+)\"?");

@@ -1,6 +1,8 @@
 param(
     # Явный путь к репозиторию коннектора относительно этого скрипта (deploy/smoke-test)
-    [string]$ConnectorRepo
+    [string]$ConnectorRepo,
+    # Ветка, тег или коммит коннектора и эмулятора. origin/master — по последнему git fetch
+    [string]$ConnectorRef = "origin/master"
 )
 
 function Resolve-ConnectorRepository {
@@ -33,39 +35,54 @@ $ScriptDir   = $PSScriptRoot
 $ControlRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path   # корень репо Control
 $ConnRoot    = Resolve-ConnectorRepository -ControlRoot $ControlRoot -ScriptDir $ScriptDir -Override $ConnectorRepo
 
-Write-Host "==> 1/7 Сборка фронта API..."
+Write-Host "==> 1/8 Сборка фронта API..."
 Push-Location (Join-Path $ControlRoot "Wintime-Control-Frontend")
 npm ci
 npm run build
 Pop-Location
 
-Write-Host "==> 2/7 Publish + образ API..."
+Write-Host "==> 2/8 Publish + образ API..."
 Push-Location $ControlRoot
 dotnet publish Wintime.Control.API -c Release -o .\publish\api /p:UseAppHost=false /p:SkipFrontendBuild=true
 docker build -f Wintime.Control.API\Dockerfile.prod -t wintime/api:smoke-test .
 Pop-Location
 
-Write-Host "==> 3/7 Publish + образ migrations..."
+Write-Host "==> 3/8 Publish + образ migrations..."
 Push-Location $ControlRoot
 dotnet publish Wintime.Control.Migrations -c Release -o .\publish\migrations /p:UseAppHost=false
 docker build -f Wintime.Control.Migrations\Dockerfile.prod -t wintime/migrations:smoke-test .
 Pop-Location
 
-Write-Host "==> 4/7 Образ коннектора..."
-Push-Location $ConnRoot
-docker build -f Dockerfile -t wintime/connector:smoke-test .
+Write-Host "==> 4/8 Publish + образ demo-tools (только для demo-db.ps1, в dist не сохраняется)..."
+Push-Location $ControlRoot
+dotnet publish Wintime.Control.DemoTools -c Release -o .\publish\demo-tools /p:UseAppHost=false
+docker build -f Wintime.Control.DemoTools\Dockerfile.prod -t wintime/demo-tools:smoke-test .
 Pop-Location
 
-Write-Host "==> 5/7 Образ эмулятора Borche..."
-Push-Location $ConnRoot
-docker build -f Dockerfile.emulator -t wintime/emulator:smoke-test .
-Pop-Location
+# Коннектор и эмулятор — из зафиксированного состояния ветки, а не из рабочей папки: там могут быть
+# незапушенные мержи и незакоммиченные файлы. Checkout репозитория коннектора не меняется.
+$connCommit = git -C $ConnRoot rev-parse --short "$ConnectorRef^{commit}"
+$connSrc = Join-Path ([IO.Path]::GetTempPath()) "wtctrl-connector-$connCommit-$PID"
+New-Item -ItemType Directory -Force $connSrc | Out-Null
+try {
+    git -C $ConnRoot archive --format=zip -o "$connSrc.zip" $connCommit
+    Expand-Archive "$connSrc.zip" $connSrc -Force
 
-Write-Host "==> 6/7 Базовые образы..."
+    Write-Host "==> 5/8 Образ коннектора ($ConnectorRef, $connCommit)..."
+    docker build -f (Join-Path $connSrc "Dockerfile") -t wintime/connector:smoke-test $connSrc
+
+    Write-Host "==> 6/8 Образ эмулятора Borche ($ConnectorRef, $connCommit)..."
+    docker build -f (Join-Path $connSrc "Dockerfile.emulator") -t wintime/emulator:smoke-test $connSrc
+}
+finally {
+    Remove-Item $connSrc, "$connSrc.zip" -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host "==> 7/8 Базовые образы..."
 docker pull postgres:16-alpine
 docker pull eclipse-mosquitto:2.0
 
-Write-Host "==> 7/7 docker save -> dist\images ..."
+Write-Host "==> 8/8 docker save -> dist\images ..."
 $imgDir = Join-Path $ScriptDir "dist\images"
 New-Item -ItemType Directory -Force $imgDir | Out-Null
 docker save wintime/api:smoke-test        -o (Join-Path $imgDir "api.tar")
