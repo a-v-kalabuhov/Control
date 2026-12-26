@@ -18,16 +18,14 @@ namespace Control.API.Controllers;
 public class TasksController : ControllerBase
 {
     private readonly ControlDbContext _context;
-    private readonly IEmulatorControlService _emulator;
     private readonly IFactoryClock _factoryClock;
     private readonly IPlanningDefaultsService _planningDefaults;
     private readonly ITaskResultsService _taskResults;
 
-    public TasksController(ControlDbContext context, IEmulatorControlService emulator, IFactoryClock factoryClock,
+    public TasksController(ControlDbContext context, IFactoryClock factoryClock,
                            IPlanningDefaultsService planningDefaults, ITaskResultsService taskResults)
     {
         _context = context;
-        _emulator = emulator;
         _factoryClock = factoryClock;
         _planningDefaults = planningDefaults;
         _taskResults = taskResults;
@@ -592,7 +590,6 @@ public class TasksController : ControllerBase
             // Параллельный /start прошёл предварительную проверку: решает partial unique index.
             return BadRequest(activeTaskMessage);
         }
-        await _emulator.SetModeAsync(task.ImmId.ToString(), "manual");
 
         return Ok(new { message = "Наладка начата" });
     }
@@ -618,7 +615,6 @@ public class TasksController : ControllerBase
         task.CompleteSetup();
 
         await _context.SaveChangesAsync();
-        await _emulator.SetModeAsync(task.ImmId.ToString(), "auto");
 
         return Ok(new { message = "Наладка завершена, задание в работе" });
     }
@@ -637,7 +633,6 @@ public class TasksController : ControllerBase
         task.CancelSetup();
 
         await _context.SaveChangesAsync();
-        await _emulator.SetModeAsync(task.ImmId.ToString(), "idle");
 
         return Ok(new { message = "Наладка отменена" });
     }
@@ -674,7 +669,6 @@ public class TasksController : ControllerBase
         task.Complete(request.ActualQuantity, request.CompletionReason, request.DefectQuantity);
 
         await _context.SaveChangesAsync();
-        await _emulator.SetModeAsync(task.ImmId.ToString(), "idle");
 
         return Ok(new { message = "Задание завершено" });
     }

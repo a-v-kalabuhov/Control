@@ -2,7 +2,7 @@ name: wtctrl-demo
 
 # Публичное демо Control (controldemo.ru). DemoMode=true НАМЕРЕННО: открытые демо-аккаунты всех
 # ролей на экране входа — суть демо. Для клиентских установок — deploy/pzp/ (DemoMode=false).
-# Эмулятора нет: живых данных на демо нет, все ТПА «Нет связи» (живая телеметрия — BL-46).
+# Телеметрию всех активных ТПА генерирует сам API (DemoTelemetry, ADR-0038). У клиентов не включать.
 
 x-logging: &logging
   driver: json-file
@@ -69,6 +69,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       DemoMode: "true"
+      DemoTelemetry__Enabled: "true"
       # TLS завершает Kestrel: https на 8443 (снаружи 443), http на 8080 (снаружи 80) редиректит на https
       ASPNETCORE_URLS: "http://+:8080;https://+:8443"
       ASPNETCORE_HTTPS_PORT: "${HTTPS_PORT:-443}"

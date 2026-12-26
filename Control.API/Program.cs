@@ -10,6 +10,7 @@ using Serilog;
 using Control.Core.Entities;
 using Control.Infrastructure.Reports;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.DemoTelemetry;
 using Control.Infrastructure.Auth;
 using Control.Infrastructure.MQTT;
 using Control.Shared.Settings;
@@ -155,20 +156,6 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// Demo mode: route task state changes to emulator
-if (builder.Configuration.GetValue<bool>("DemoMode"))
-{
-    builder.Services.AddHttpClient<IEmulatorControlService, HttpEmulatorControlService>(client =>
-    {
-        client.BaseAddress = new Uri(
-            builder.Configuration["EmulatorSettings:BaseUrl"] ?? "http://localhost:5002");
-    });
-}
-else
-{
-    builder.Services.AddSingleton<IEmulatorControlService, NoOpEmulatorControlService>();
-}
-
 // Сервисы
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddSingleton<IRefreshTokenStore, MemoryRefreshTokenStore>();
@@ -217,6 +204,17 @@ builder.Services.AddImmStatusWorkers();
 builder.Services.AddSingleton<IMessageProcessor, MessageProcessor>();
 builder.Services.AddSingleton<IMqttService, MqttService>();
 builder.Services.AddHostedService<MqttBackgroundService>();
+
+switch (builder.Services.AddDemoTelemetry(builder.Configuration))
+{
+    case DemoTelemetryActivation.BlockedByDemoMode:
+        Log.Warning("DemoTelemetry:Enabled=true проигнорирован: DemoMode=false. " +
+                    "Эмуляция телеметрии на клиентской установке запрещена.");
+        break;
+    case DemoTelemetryActivation.On:
+        Log.Warning("Демо-телеметрия включена: данные ТПА вымышленные.");
+        break;
+}
 
 var app = builder.Build();
 

@@ -1,8 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using NSubstitute;
 using Control.Core.DTOs.Mqtt;
-using Control.Core.Interfaces;
 using Control.Infrastructure.Data;
 using Control.Infrastructure.Handlers;
 using EntityTask = Control.Core.Entities.ShiftTask;
@@ -16,8 +14,6 @@ namespace Control.Tests.Unit.Handlers;
 
 public class TaskOutputHandlerTests
 {
-    private readonly IEmulatorControlService _emulator = Substitute.For<IEmulatorControlService>();
-
     private static ControlDbContext CreateDb()
         => new(new DbContextOptionsBuilder<ControlDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
@@ -45,7 +41,7 @@ public class TaskOutputHandlerTests
         db.ImmCycles.Add(cycle);
         await db.SaveChangesAsync();
 
-        var sut = new TaskOutputHandler(db, _emulator);
+        var sut = new TaskOutputHandler(db);
         await sut.HandleAsync(new CompletedCycle(cycle, task, "auto"));
 
         var reloaded = await db.ShiftTasks.FindAsync(task.Id);
@@ -64,7 +60,7 @@ public class TaskOutputHandlerTests
         db.ImmCycles.Add(cycle);
         await db.SaveChangesAsync();
 
-        var sut = new TaskOutputHandler(db, _emulator);
+        var sut = new TaskOutputHandler(db);
         await sut.HandleAsync(new CompletedCycle(cycle, null, "auto")); // не должно бросить
     }
 }

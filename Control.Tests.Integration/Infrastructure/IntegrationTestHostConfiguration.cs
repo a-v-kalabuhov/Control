@@ -2,16 +2,14 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Control.Core.Interfaces;
 using Control.Infrastructure.Data;
-using Control.Infrastructure.Services;
 
 namespace Control.Tests.Integration.Infrastructure;
 
 /// <summary>
 /// Общая замена сервисов для тестовых WebApplicationFactory: строка подключения
-/// на контейнер, отключение MQTT, no-op эмулятор. Используется и обычными
-/// фабриками классов, и инициализационным хостом эталонной БД.
+/// на контейнер, отключение MQTT. Используется и обычными фабриками классов,
+/// и инициализационным хостом эталонной БД.
 /// </summary>
 internal static class IntegrationTestHostConfiguration
 {
@@ -37,12 +35,6 @@ internal static class IntegrationTestHostConfiguration
                        .AddInterceptors(new TelemetryTableSqlProbe.Interceptor()));
 
             RemoveHostedServicesByName(services, "MqttBackgroundService");
-
-            var emulatorDescriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(IEmulatorControlService));
-            if (emulatorDescriptor != null)
-                services.Remove(emulatorDescriptor);
-            services.AddSingleton<IEmulatorControlService, NoOpEmulatorControlService>();
         });
     }
 
