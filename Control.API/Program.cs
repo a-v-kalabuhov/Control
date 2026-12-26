@@ -155,20 +155,6 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// Demo mode: route task state changes to emulator
-if (builder.Configuration.GetValue<bool>("DemoMode"))
-{
-    builder.Services.AddHttpClient<IEmulatorControlService, HttpEmulatorControlService>(client =>
-    {
-        client.BaseAddress = new Uri(
-            builder.Configuration["EmulatorSettings:BaseUrl"] ?? "http://localhost:5002");
-    });
-}
-else
-{
-    builder.Services.AddSingleton<IEmulatorControlService, NoOpEmulatorControlService>();
-}
-
 // Сервисы
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddSingleton<IRefreshTokenStore, MemoryRefreshTokenStore>();

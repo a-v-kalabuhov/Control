@@ -17,12 +17,10 @@ namespace Control.Infrastructure.Handlers;
 public class TaskOutputHandler : ICycleHandler
 {
     private readonly ControlDbContext _db;
-    private readonly IEmulatorControlService _emulator;
 
-    public TaskOutputHandler(ControlDbContext db, IEmulatorControlService emulator)
+    public TaskOutputHandler(ControlDbContext db)
     {
         _db = db;
-        _emulator = emulator;
     }
 
     public async SystemTask HandleAsync(CompletedCycle completed, CancellationToken ct = default)
@@ -43,8 +41,6 @@ public class TaskOutputHandler : ICycleHandler
 
         task.ActualQuantity += cycle.Cavities;
         task.ActualMaterialWeightGrams += cycle.Cavities * task.PartWeightGrams + task.Product!.RunnerWeightGrams;
-        if (task.ActualQuantity >= task.PlanQuantity)
-            await _emulator.SetModeAsync(cycle.ImmId.ToString(), "idle", ct);
 
         await _db.SaveChangesAsync(ct);
     }
