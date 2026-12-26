@@ -64,3 +64,4 @@
 - [ADR-0034](0034-telemetry-iso-millisecond-timestamps.md) — Миллисекундные ISO-метки телеметрии и инвариант измерения *(уточняет ADR-0012)*
 - [ADR-0035](0035-telemetry-streams-compact-model.md) — Компактная модель телеметрии через справочник потоков, естественный ключ измерения и ограниченный откат
 - [ADR-0036](0036-demo-operational-layer-via-services.md) — Операционный слой демо-данных через сервисы сервера с подменёнными часами
+- [ADR-0037](0037-offline-jws-licensing-usr-modbus.md) — Офлайн-лицензирование USR-Modbus: подписанный JWS ES256, `licensed_imm_ids`, служебный MQTT bootstrap и per-tick барьер

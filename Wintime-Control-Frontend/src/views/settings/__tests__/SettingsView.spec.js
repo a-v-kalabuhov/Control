@@ -22,6 +22,13 @@ vi.mock('@/api/planning', () => ({
   planningApi: { getConflicts: vi.fn(() => Promise.resolve({ data: { taskCount: 0, items: [] } })) }
 }))
 
+vi.mock('@/api/licensing', () => ({
+  licensingApi: { get: vi.fn(() => Promise.resolve({ data: {
+    installationId: 'x', state: 'Blocked', reason: 'Missing', claims: null, configuredImmCount: 0,
+    unlicensedImms: [], unlicensedImmCount: null, inactiveLicensedImmIds: [], expiringSoon: false, daysRemaining: null
+  } })), preview: vi.fn(), confirm: vi.fn() }
+}))
+
 import { settingsApi } from '@/api/settings'
 import { planningApi } from '@/api/planning'
 

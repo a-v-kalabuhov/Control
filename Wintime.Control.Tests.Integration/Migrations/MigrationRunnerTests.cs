@@ -89,6 +89,49 @@ public class MigrationRunnerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EmptyDatabase_CreatesInstallationRow()
+    {
+        (await RunAsync(_db!.ConnectionString)).Should().Be(0);
+        (await ReadInstallationIdAsync(_db!.ConnectionString)).Should().Be(Guid.Parse(TestInstallationId));
+    }
+
+    [Fact]
+    public async Task SameId_SecondRun_Succeeds()
+    {
+        (await RunAsync(_db!.ConnectionString)).Should().Be(0);
+        (await RunAsync(_db!.ConnectionString)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task DifferentId_Fails_WithoutOverwrite()
+    {
+        (await RunAsync(_db!.ConnectionString)).Should().Be(0);
+        (await RunAsync(_db!.ConnectionString, Guid.NewGuid().ToString())).Should().NotBe(0);
+        (await ReadInstallationIdAsync(_db!.ConnectionString)).Should().Be(Guid.Parse(TestInstallationId));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-guid")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task MissingOrInvalidId_Fails(string? id)
+    {
+        (await RunAsync(_db!.ConnectionString, id)).Should().NotBe(0);
+        // Невалидный ID отклоняется до миграций: схема не создаётся вовсе.
+        (await GetMigrationsTableExistsAsync(_db!.ConnectionString)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ExistingDatabaseWithoutRow_GetsRowOnUpgrade()
+    {
+        await using (var db = NewContext(_db!.ConnectionString))
+            await db.Database.MigrateAsync();          // схема есть, строки нет — как при апгрейде
+        (await RunAsync(_db!.ConnectionString)).Should().Be(0);
+        (await ReadInstallationIdAsync(_db!.ConnectionString)).Should().Be(Guid.Parse(TestInstallationId));
+    }
+
+    [Fact]
     public async Task MissingConnectionString_ReturnsNonZero()
     {
         var configuration = new ConfigurationBuilder().Build();
@@ -115,15 +158,33 @@ public class MigrationRunnerTests : IAsyncLifetime
         result.Should().NotBe(0);
     }
 
-    private static Task<int> RunAsync(string connectionString) =>
-        MigrationRunner.RunAsync(
-            new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:DefaultConnection"] = connectionString
-                })
-                .Build(),
-            NullLogger.Instance);
+    internal const string TestInstallationId = "11111111-1111-1111-1111-111111111111";
+
+    private static Task<int> RunAsync(string connectionString, string? installationId = TestInstallationId)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:DefaultConnection"] = connectionString,
+                ["Installation:Id"] = installationId,
+            })
+            .Build();
+        return MigrationRunner.RunAsync(configuration, NullLogger.Instance);
+    }
+
+    private static async Task<bool> GetMigrationsTableExistsAsync(string cs)
+    {
+        await using var conn = new NpgsqlConnection(cs);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT to_regclass('public.\"__EFMigrationsHistory\"') IS NOT NULL", conn);
+        return (bool)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    private static async Task<Guid?> ReadInstallationIdAsync(string cs)
+    {
+        await using var db = NewContext(cs);
+        return await db.InstallationSettings.Select(s => (Guid?)s.InstallationId).SingleOrDefaultAsync();
+    }
 
     private static ControlDbContext NewContext(string connectionString) =>
         new(new DbContextOptionsBuilder<ControlDbContext>()

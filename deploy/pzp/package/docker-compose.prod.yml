@@ -38,6 +38,7 @@ services:
         condition: service_healthy
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControlDb;Username=postgres;Password=${DB_PASSWORD};"
+      Installation__Id: "${INSTALLATION_ID:?INSTALLATION_ID обязателен — сгенерируйте один раз и храните в .env}"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]

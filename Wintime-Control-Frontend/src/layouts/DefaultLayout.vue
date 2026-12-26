@@ -169,6 +169,7 @@
 
       <!-- Контент страницы -->
       <main class="p-6">
+        <LicenseWarningBanner v-if="showsLicenseWarning" />
         <router-view />
       </main>
     </div>
@@ -185,6 +186,7 @@ import { appVersionFor } from '@/utils/buildInfo'
 import { useAppInfoStore } from '@/stores/appInfo'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import PlanConflictsBadge from '@/components/planning/PlanConflictsBadge.vue'
+import LicenseWarningBanner from '@/components/common/LicenseWarningBanner.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -194,6 +196,8 @@ const appInfo = useAppInfoStore()
 const appVersion = computed(() => appVersionFor(appInfo.demoMode))
 
 const planConflicts = usePlanConflictsStore()
+// Роли endpoint'а 8.5; ShiftLead и другие вне списка не опрашивают (403).
+const showsLicenseWarning = computed(() => canAccess(['Admin', 'Manager', 'Adjuster', 'Observer', 'Operator']))
 // Реактивно: после перезагрузки страницы пользователь восстанавливается асинхронно (App.vue),
 // поэтому разовая проверка роли при setup не сработает.
 const watchesConflicts = computed(() => canAccess(['Admin', 'Manager', 'Observer']))

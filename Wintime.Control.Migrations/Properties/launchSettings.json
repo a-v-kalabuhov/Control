@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Wintime.Control.Migrations": {
+      "commandName": "Project",
+      "environmentVariables": { "DOTNET_ENVIRONMENT": "Development" }
+    }
+  }
+}
