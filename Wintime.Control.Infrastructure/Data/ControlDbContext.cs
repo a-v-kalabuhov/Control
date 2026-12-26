@@ -32,6 +32,8 @@ public class ControlDbContext : IdentityDbContext<User>
     public DbSet<Order> Orders { get; set; }
     public DbSet<PlanningDefaults> PlanningDefaults { get; set; }
     public DbSet<SecuritySettings> SecuritySettings { get; set; }
+    public DbSet<InstallationSettings> InstallationSettings { get; set; }
+    public DbSet<ConnectorLicense> ConnectorLicenses { get; set; }
     public DbSet<Material> Materials { get; set; }
     public DbSet<ProductRecipeIngredient> ProductRecipeIngredients { get; set; }
     public DbSet<ShiftTaskRecipeIngredient> ShiftTaskRecipeIngredients { get; set; }
@@ -307,6 +309,29 @@ public class ControlDbContext : IdentityDbContext<User>
             entity.ToTable("SecuritySettings", t =>
                 t.HasCheckConstraint("CK_SecuritySettings_Singleton", "\"Id\" = 1"));
             entity.HasData(new SecuritySettings { Id = 1, AllowWeakPasswords = false });
+        });
+
+        builder.Entity<InstallationSettings>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            // ID задаётся извне (INSTALLATION_ID): ни HasData, ни gen_random_uuid().
+            entity.Property(e => e.InstallationId).ValueGeneratedNever();
+            entity.ToTable("InstallationSettings", t =>
+            {
+                t.HasCheckConstraint("CK_InstallationSettings_Singleton", "\"Id\" = 1");
+                t.HasCheckConstraint("CK_InstallationSettings_NotEmpty",
+                    "\"InstallationId\" <> '00000000-0000-0000-0000-000000000000'");
+            });
+        });
+
+        builder.Entity<ConnectorLicense>(entity =>
+        {
+            entity.ToTable("ConnectorLicenses");
+            entity.HasKey(e => e.ConnectorType);
+            entity.Property(e => e.ConnectorType).HasMaxLength(50);
+            entity.Property(e => e.Token).HasColumnType("text").IsRequired();
+            entity.Property(e => e.UploadedById).HasMaxLength(450);
         });
 
         // Конфигурация UnplannedRun (PZP-04)

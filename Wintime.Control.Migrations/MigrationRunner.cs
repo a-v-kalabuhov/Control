@@ -20,6 +20,9 @@ public static class MigrationRunner
             return 1;
         }
 
+        // Невалидный Installation:Id не должен менять схему: проверяем до MigrateAsync.
+        if (!InstallationIdInitializer.TryGetConfiguredId(configuration, logger, out _)) return 1;
+
         try
         {
             var services = new ServiceCollection();
@@ -33,6 +36,9 @@ public static class MigrationRunner
             logger.LogInformation("Applying EF Core migrations.");
             await db.Database.MigrateAsync(cancellationToken);
             logger.LogInformation("EF Core migrations applied successfully.");
+
+            var installationResult = await InstallationIdInitializer.EnsureAsync(db, configuration, logger, cancellationToken);
+            if (installationResult != 0) return installationResult;
             return 0;
         }
         catch (Exception exception)

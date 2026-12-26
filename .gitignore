@@ -81,6 +81,9 @@ certs/
 # Brainstorm visual companion artifacts
 .superpowers/
 
+# Планы реализации — временные, только локально (решения переносятся в спеку или ADR)
+docs/superpowers/plans/
+
 # PZP deploy — сборочные артефакты и секреты (не в git)
 deploy/pzp/dist/
 deploy/pzp/package/images/

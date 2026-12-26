@@ -29,7 +29,8 @@ const stubs = {
   'el-icon': true,
   'el-avatar': true,
   'el-button': true,
-  PlanConflictsBadge: true
+  PlanConflictsBadge: true,
+  LicenseWarningBanner: true
 }
 
 describe('DefaultLayout: опрос конфликтов плана', () => {

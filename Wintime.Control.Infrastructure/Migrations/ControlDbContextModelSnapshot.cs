@@ -182,6 +182,28 @@ namespace Wintime.Control.Infrastructure.Migrations
                     b.ToTable("AppHeartbeat", (string)null);
                 });
 
+            modelBuilder.Entity("Wintime.Control.Core.Entities.ConnectorLicense", b =>
+                {
+                    b.Property<string>("ConnectorType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UploadedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UploadedById")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("ConnectorType");
+
+                    b.ToTable("ConnectorLicenses", (string)null);
+                });
+
             modelBuilder.Entity("Wintime.Control.Core.Entities.DowntimeReason", b =>
                 {
                     b.Property<Guid>("Id")
@@ -401,6 +423,24 @@ namespace Wintime.Control.Infrastructure.Migrations
                     b.HasIndex("ImmId", "ChangedAt");
 
                     b.ToTable("ImmStatusHistory", (string)null);
+                });
+
+            modelBuilder.Entity("Wintime.Control.Core.Entities.InstallationSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("InstallationSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InstallationSettings_NotEmpty", "\"InstallationId\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_InstallationSettings_Singleton", "\"Id\" = 1");
+                        });
                 });
 
             modelBuilder.Entity("Wintime.Control.Core.Entities.Material", b =>

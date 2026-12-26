@@ -77,6 +77,8 @@
       </el-form>
     </el-card>
 
+    <ConnectorLicenseSection />
+
     <div class="flex justify-end gap-4">
       <el-button @click="load">Отмена</el-button>
       <el-button type="primary" data-test="save" :loading="saving" @click="save">Сохранить</el-button>
@@ -90,6 +92,7 @@ import { ElMessage } from 'element-plus'
 import { settingsApi } from '@/api/settings'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import { apiErrorMessage } from '@/utils/apiError'
+import ConnectorLicenseSection from '@/components/settings/ConnectorLicenseSection.vue'
 
 const loading = ref(false)
 const saving = ref(false)

@@ -74,6 +74,15 @@
             </template>
           </el-input>
         </el-form-item>
+        <el-form-item v-if="!editingImm" label="ID ТПА" prop="id">
+          <el-input
+            v-model="form.id" data-test="imm-id-input" clearable
+            placeholder="Пусто — сгенерировать автоматически"
+          />
+          <div class="text-xs text-gray-500 mt-1">
+            Для позднего подключения Control: вставьте GUID из списка интегратора.
+          </div>
+        </el-form-item>
 
         <el-form-item label="Наименование" prop="name" required>
           <el-input v-model="form.name" placeholder="ТПА-05" />
@@ -172,6 +181,7 @@ const filters = reactive({
 })
 
 const form = reactive({
+  id: '',
   name: '',
   inventoryNumber: '',
   connectorAlias: '',
@@ -181,6 +191,12 @@ const form = reactive({
 })
 
 const rules = {
+  id: [{
+    validator: (_rule, value, cb) =>
+      !value || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim())
+        ? cb() : cb(new Error('Неверный формат GUID')),
+    trigger: 'blur'
+  }],
   name: [{ required: true, message: 'Введите наименование', trigger: 'blur' }],
   templateId: [{ required: true, message: 'Выберите шаблон', trigger: 'change' }]
 }
@@ -213,6 +229,7 @@ const loadTemplates = async () => {
 const showCreateModal = () => {
   editingImm.value = null
   Object.assign(form, {
+    id: '',
     name: '',
     inventoryNumber: '',
     connectorAlias: '',
@@ -248,14 +265,20 @@ const saveImm = async () => {
         await immApi.update(editingImm.value.id, form)
         ElMessage.success('ТПА обновлён')
       } else {
-        await immApi.create(form)
+        const { id, ...rest } = form
+        await immApi.create(id && id.trim() ? { ...rest, id: id.trim() } : rest)
         ElMessage.success('ТПА создан')
       }
 
       dialogVisible.value = false
       await loadImms()
     } catch (error) {
-      ElMessage.error('Ошибка сохранения ТПА')
+      const status = error?.response?.status
+      const code = error?.response?.data?.code
+      if (status === 409 && code === 'immIdConflict') ElMessage.error('ТПА с таким ID уже существует (в том числе в архиве)')
+      else if (status === 409 && code === 'inventoryNumberConflict') ElMessage.error('Инвентарный номер уже занят')
+      else if (status === 400 && !editingImm.value && !error?.response?.data?.message) ElMessage.error('Неверный ID ТПА')
+      else ElMessage.error(apiErrorMessage(error, 'Ошибка сохранения ТПА'))
     } finally {
       saving.value = false
     }
@@ -278,6 +301,8 @@ const deleteImm = async (imm) => {
     }
   }
 }
+
+defineExpose({ form, saveImm, showCreateModal, editImm })
 
 const formatDate = (date, withTime = true) => {
   return dayjs(date).format(withTime ? 'DD.MM.YYYY HH:mm' : 'DD.MM.YYYY')
