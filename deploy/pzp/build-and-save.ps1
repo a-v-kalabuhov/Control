@@ -18,13 +18,13 @@ function Resolve-ConnectorRepository {
     # Обычный checkout: Sources/Control -> Sources/Connectors. В native worktree
     # поднимаемся по предкам ControlRoot до того же каталога Sources.
     for ($ancestor = Get-Item $ControlRoot; $null -ne $ancestor.Parent; $ancestor = $ancestor.Parent) {
-        $candidate = Join-Path $ancestor.Parent.FullName "Connectors\Wintime.Connector.UsrModbus"
+        $candidate = Join-Path $ancestor.Parent.FullName "Connectors\Control.Connector.UsrModbus"
         if (Test-Path (Join-Path $candidate "Dockerfile") -PathType Leaf) {
             return (Resolve-Path $candidate).Path
         }
     }
 
-    throw "Не найден репозиторий Wintime.Connector.UsrModbus. Укажите его через -ConnectorRepo."
+    throw "Не найден репозиторий Control.Connector.UsrModbus. Укажите его через -ConnectorRepo."
 }
 
 $ErrorActionPreference = "Stop"

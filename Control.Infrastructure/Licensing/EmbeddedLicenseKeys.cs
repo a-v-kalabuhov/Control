@@ -1,4 +1,4 @@
-// Копия Wintime.Connector.UsrModbus.Licensing (CONN-04, фаза 1). Менять синхронно в обоих репозиториях; совпадение проверяют общие тест-векторы.
+// Копия Control.Connector.UsrModbus.Licensing (CONN-04, фаза 1). Менять синхронно в обоих репозиториях; совпадение проверяют общие тест-векторы.
 namespace Control.Infrastructure.Licensing;
 
 /// <summary>

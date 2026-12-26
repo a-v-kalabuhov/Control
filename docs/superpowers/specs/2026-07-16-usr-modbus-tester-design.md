@@ -28,7 +28,7 @@
   верификации (MQTT не публикуется, только отображение).
 - **Переиспользование Core, без дублирования.** Тестер не содержит собственного Modbus-слоя,
   типов конфига, декодеров и автомата состояния — всё берётся из
-  `Wintime.Connector.UsrModbus.Core`. Тестер добавляет только UI, логику калибровки и writer
+  `Control.Connector.UsrModbus.Core`. Тестер добавляет только UI, логику калибровки и writer
   конфигурации.
 - **Совместимость выхода.** `connector.json`, который пишет Тестер, обязан читаться боевым
   коннектором без изменений. Гарантируется круг-трипом через `Core.ConfigLoader` перед
@@ -36,13 +36,13 @@
 
 ## 3. Размещение и стек
 
-- Новый проект **`Wintime.Connector.UsrModbus.Tester`** в решении коннектора
-  (`e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus`), тип — консольное
+- Новый проект **`Control.Connector.UsrModbus.Tester`** в решении коннектора
+  (`e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus`), тип — консольное
   приложение, `net9.0`, кроссплатформенно.
-- Ссылка на проект **`Wintime.Connector.UsrModbus.Core`**.
+- Ссылка на проект **`Control.Connector.UsrModbus.Core`**.
 - UI — библиотека **Spectre.Console** (MIT): живые таблицы (`Live`), интерактивные
   меню/промпты, прогресс, цвет.
-- Тесты — новый проект **`Wintime.Connector.UsrModbus.Tester.Tests`** (xUnit), по конвенции
+- Тесты — новый проект **`Control.Connector.UsrModbus.Tester.Tests`** (xUnit), по конвенции
   CLAUDE.md.
 
 Переиспользуемые типы Core: `IModbusReader`/`NModbusReader`, `ConnectorConfig`, `DeviceConfig`,

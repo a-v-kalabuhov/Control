@@ -1,4 +1,4 @@
-// Копия Wintime.Connector.UsrModbus.Licensing (CONN-04, фаза 1). Менять синхронно в обоих репозиториях; совпадение проверяют общие тест-векторы.
+// Копия Control.Connector.UsrModbus.Licensing (CONN-04, фаза 1). Менять синхронно в обоих репозиториях; совпадение проверяют общие тест-векторы.
 namespace Control.Infrastructure.Licensing;
 
 /// <summary>base64url без padding (RFC 7515, приложение C).</summary>

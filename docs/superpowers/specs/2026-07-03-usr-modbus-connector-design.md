@@ -59,7 +59,7 @@ IoT-шлюз USR-IO424T-EWR (сухие контакты + аналог → Modb
 
 **Входит:**
 
-1. Промоушен и переименование ядра в структуру решения (`Wintime.Connector.UsrModbus`).
+1. Промоушен и переименование ядра в структуру решения (`Control.Connector.UsrModbus`).
 2. Мост `MachineState` → телеметрия Control (маппинг режима/счётчика/полей).
 3. Мультиустройство: по одному `ConnectorEngine` на ТПА, одновременный опрос (`Task.WhenAll`).
 4. `IMachineSource`: список ТПА из Control (API) или из файла; связка `ConnectorAlias` →
@@ -140,10 +140,10 @@ Control; двухузловой профиль на реальном желез�
 
 По эталону Keba/OpcUa, в `Sources/Connectors/`:
 
-- `Wintime.Connector.UsrModbus.Core` — из `UsrConnector.Core` (переименование неймспейсов),
+- `Control.Connector.UsrModbus.Core` — из `UsrConnector.Core` (переименование неймспейсов),
   generic-ядро, семантика заморожена.
-- `Wintime.Connector.UsrModbus.Core.Tests` — из `UsrConnector.Core.Tests`.
-- `Wintime.Connector.UsrModbus` — Host (`BackgroundService` + Generic Host): `IMachineSource`
+- `Control.Connector.UsrModbus.Core.Tests` — из `UsrConnector.Core.Tests`.
+- `Control.Connector.UsrModbus` — Host (`BackgroundService` + Generic Host): `IMachineSource`
   (`ControlApiClient`/`FileMachineSource`), `MqttPublisher`, `StateTelemetryMapper`,
   оркестратор мультиустройства, загрузка локальной конфигурации по alias.
 

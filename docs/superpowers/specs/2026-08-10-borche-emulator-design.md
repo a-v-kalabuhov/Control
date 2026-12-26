@@ -9,7 +9,7 @@
 > **Обновление 2026-10-28:** TUI из §8 (выбор одного ТПА, пауза пресета, «Разрыв связи» на время)
 > заменён одновременной эмуляцией нескольких ТПА: главная живая таблица, у каждого ТПА свой пресет,
 > ручное выключение ТПА; `DISCONNECT` пресета и ручной offline объединяются через ИЛИ. См. спеку в репозитории
-> коннектора `Wintime.Connector.UsrModbus`: `docs/superpowers/specs/2026-10-28-emulator-multi-machine-design.md`.
+> коннектора `Control.Connector.UsrModbus`: `docs/superpowers/specs/2026-10-28-emulator-multi-machine-design.md`.
 > Регистровая модель (§6) и формат пресетов и макросов (§7) не изменились.
 
 ## 1. Назначение
@@ -69,7 +69,7 @@ Modbus-slave стороны ТПА Borche, чтобы:
   указывать локальный адрес (`127.0.0.1` или `0.0.0.0`) и **разные порты для разных ТПА** —
   это ответственность того, кто готовит тестовый набор конфигов, эмулятор это не проверяет и не
   переопределяет.
-- Эмулятор переиспользует `Wintime.Connector.UsrModbus.Core` для схемы конфига
+- Эмулятор переиспользует `Control.Connector.UsrModbus.Core` для схемы конфига
   (`ConnectorConfig`, `DeviceConfig`, `RegisterDef`, `SignalRole`, `ModbusAccess`, `RawType`,
   `ConfigLoader`) — не дублирует и не придумывает свою схему.
 - Не эмулирует ничего, что коннектор не читает: например, причину аварии (см. UC3) — только то,
@@ -78,17 +78,17 @@ Modbus-slave стороны ТПА Borche, чтобы:
 
 ## 4. Архитектура и стек
 
-- Новый проект **`Wintime.Connector.UsrModbus.Emulator`** в решении коннектора
-  (`Sources/Connectors/Wintime.Connector.UsrModbus`), рядом с Тестером. Консольное приложение,
+- Новый проект **`Control.Connector.UsrModbus.Emulator`** в решении коннектора
+  (`Sources/Connectors/Control.Connector.UsrModbus`), рядом с Тестером. Консольное приложение,
   `net9.0`.
-- Ссылка на **`Wintime.Connector.UsrModbus.Core`** — конфиг и типы регистров без дублирования.
+- Ссылка на **`Control.Connector.UsrModbus.Core`** — конфиг и типы регистров без дублирования.
 - Modbus-slave: **NModbus** (уже используется в Core на стороне master, версия `3.0.*`) —
   `ModbusFactory.CreateSlaveNetwork` / `IModbusSlave` с `DefaultSlaveDataStore` (отдельные
   массивы для coils / discrete inputs / holding / input registers), TCP-listener на
   `device.host:device.port`.
 - UI — **Spectre.Console** (тот же стек, что у Тестера) — консольный TUI с Live-таблицами и
   меню.
-- Тесты — новый проект **`Wintime.Connector.UsrModbus.Emulator.Tests`** (xUnit).
+- Тесты — новый проект **`Control.Connector.UsrModbus.Emulator.Tests`** (xUnit).
 
 ## 5. Обнаружение эмулируемых ТПА
 

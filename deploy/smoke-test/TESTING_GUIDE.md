@@ -151,7 +151,7 @@ docker compose -f docker-compose.test-report.yml logs --tail 100 migrations
 
 ### 2.1. Device-конфиг (`machine-01.json`) — какие регистры и на чём
 
-Формат совпадает с конфигом самого коннектора (общая схема ядра `Wintime.Connector.UsrModbus.Core`) —
+Формат совпадает с конфигом самого коннектора (общая схема ядра `Control.Connector.UsrModbus.Core`) —
 одна и та же структура `device` / `stateMachine` / `registers`, разница только в смысле поля
 `device.host`:
 
