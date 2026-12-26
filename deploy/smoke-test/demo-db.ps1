@@ -2,14 +2,17 @@
 # Smoke-стенд с данными публичного демо (package\docker-compose.test-demo.yml, http://localhost:5000).
 #   .\demo-db.ps1 -Fresh      БД с нуля: миграции -> демо-аккаунты -> seed_demo.sql -> demo-tools -> эталонная копия.
 #                             Нужен в первый раз, после смены версии и когда даты сида устарели
-#   .\demo-db.ps1             быстрый сброс: рабочая БД пересоздаётся из эталонной копии
+#   .\demo-db.ps1             быстрый сброс: рабочая БД пересоздаётся из эталонной копии, изменения и лицензия теряются
+#   .\demo-db.ps1 -Start      запустить остановленный стенд без сброса: данные и лицензия сохраняются
 #   .\demo-db.ps1 -Emulator   консоль эмулятора (виртуальный ТПА-06)
 #   .\demo-db.ps1 -Stop       остановить стенд, данные сохраняются
 # Образы — build-and-save.ps1. Данные обычного стенда и стенда отчётов лежат в других томах и не меняются.
-param([switch]$Fresh, [switch]$Emulator, [switch]$Stop)
+# CmdletBinding: без него незнакомый параметр молча отбрасывается, и опечатка запускает сброс БД
+[CmdletBinding()]
+param([switch]$Fresh, [switch]$Start, [switch]$Emulator, [switch]$Stop)
 $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
-if (@($Fresh, $Emulator, $Stop).Where({ $_ }).Count -gt 1) { throw "-Fresh, -Emulator и -Stop взаимоисключающие" }
+if (@($Fresh, $Start, $Emulator, $Stop).Where({ $_ }).Count -gt 1) { throw "-Fresh, -Start, -Emulator и -Stop взаимоисключающие" }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
 $PackageDir = Join-Path $PSScriptRoot "package"
@@ -43,8 +46,8 @@ function Copy-Database([string]$From, [string]$To) {
     Invoke-Sql "CREATE DATABASE `"$To`" TEMPLATE `"$From`" STRATEGY FILE_COPY;"
 }
 
-function Start-Api {
-    try { docker compose -f $Compose up -d --force-recreate migrations api }
+function Start-Api([string[]]$UpArgs = @('--force-recreate')) {
+    try { docker compose -f $Compose up -d @UpArgs migrations api }
     catch {
         docker compose -f $Compose logs --tail 100 migrations api
         throw
@@ -112,16 +115,21 @@ if ($Fresh) {
     if ((Invoke-Sql "SELECT count(*) FROM pg_database WHERE datname = '$Snapshot';") -ne '1') {
         throw "Нет эталонной копии (прошлый -Fresh не завершился) — выполните .\demo-db.ps1 -Fresh"
     }
-    Write-Host "==> Восстанавливаю БД из эталона..."
-    docker compose -f $Compose stop api
-    Copy-Database $Snapshot $Db
+    if (-not $Start) {
+        Write-Host "==> Восстанавливаю БД из эталона..."
+        docker compose -f $Compose stop api
+        Copy-Database $Snapshot $Db
+    }
 }
 
-Write-Host "==> Привязываю ТПА-06 к коннектору..."
-Invoke-Sql $BindImmSql $Db
+if (-not $Start) {
+    Write-Host "==> Привязываю ТПА-06 к коннектору..."
+    Invoke-Sql $BindImmSql $Db
+}
 
 Write-Host "==> Запускаю API и коннектор..."
-Start-Api   # migrations применит к восстановленной БД миграции новее эталона
+# migrations применит к БД миграции новее эталона. При -Start работающие контейнеры не пересоздаются
+if ($Start) { Start-Api @() } else { Start-Api }
 docker compose -f $Compose up -d connector
 for ($i = 1; ; $i++) {
     try { if ((Invoke-WebRequest "http://localhost:5000/health" -TimeoutSec 5).StatusCode -eq 200) { break } } catch { }
@@ -134,7 +142,9 @@ for ($i = 1; ; $i++) {
 
 $seededAt = [DateTimeOffset]::Parse((Invoke-Sql "SELECT to_char(max(`"ClosedAt`") AT TIME ZONE 'UTC', 'YYYY-MM-DD`"T`"HH24:MI:SS`"Z`"') FROM `"ShiftClosures`";" $Db))
 Write-Host ("Готово за {0:mm\:ss}: http://localhost:5000, вход admin / Admin123!" -f $sw.Elapsed)
-Write-Host "Для данных с эмулятора загрузите лицензию: Настройки -> Лицензии коннекторов (после сброса БД — заново)"
+if (-not $Start) {
+    Write-Host "Для данных с эмулятора загрузите лицензию: Настройки -> Лицензии коннекторов (после сброса БД — заново)"
+}
 Write-Host ("Последняя закрытая смена в данных: {0:dd.MM.yyyy HH:mm}" -f $seededAt.LocalDateTime)
 if (([DateTimeOffset]::UtcNow - $seededAt).TotalHours -gt 48) {
     Write-Warning "Даты сида устарели: «текущих» смен и заданий может не быть. Обновить — .\demo-db.ps1 -Fresh"

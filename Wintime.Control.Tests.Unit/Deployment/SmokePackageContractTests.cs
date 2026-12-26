@@ -122,6 +122,15 @@ public class SmokePackageContractTests
         compose.Should().NotContain("Connector__SourcePath");
     }
 
+    [Fact]
+    public void Demo_stand_script_rejects_unknown_parameters()
+    {
+        var script = File.ReadAllText(Path.Combine(RepoRoot, "deploy", "smoke-test", "demo-db.ps1"));
+
+        script.Should().MatchRegex(@"(?m)^\[CmdletBinding\(\)\]\r?\nparam\(.*\[switch\]\$Start",
+            "otherwise a mistyped switch silently resets the database");
+    }
+
     private static int ReadInt(string text, string key)
     {
         var match = Regex.Match(text, $"\"?{Regex.Escape(key)}\"?\\s*:\\s*\"?(\\d+)\"?");
