@@ -65,3 +65,4 @@
 - [ADR-0035](0035-telemetry-streams-compact-model.md) — Компактная модель телеметрии через справочник потоков, естественный ключ измерения и ограниченный откат
 - [ADR-0036](0036-demo-operational-layer-via-services.md) — Операционный слой демо-данных через сервисы сервера с подменёнными часами
 - [ADR-0037](0037-offline-jws-licensing-usr-modbus.md) — Офлайн-лицензирование USR-Modbus: подписанный JWS ES256, `licensed_imm_ids`, служебный MQTT bootstrap и per-tick барьер
+- [ADR-0038](0038-demo-telemetry-in-api-via-mqtt.md) — Демо-телеметрия: служба в API с публикацией через MQTT, два флага включения

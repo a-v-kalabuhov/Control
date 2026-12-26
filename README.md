@@ -198,6 +198,11 @@ dotnet run --project Control.API
 dotnet run --project Control.Emulator
 ```
 
+Task actions no longer switch `Control.Emulator`. For automatic simulation, start the API with
+`DemoMode=true` and `DemoTelemetry__Enabled=true` (do not run both on the same machines) /
+Действия с заданием больше не переключают `Control.Emulator`. Для автоматической имитации задайте
+`DemoTelemetry__Enabled=true` (вместе с `DemoMode=true`; обе эмуляции на одних ТПА не запускать).
+
 ### 2. Frontend
 
 ```powershell
