@@ -1,0 +1,50 @@
+name: Mirror to GitVerse
+
+# Зеркалирует master в git@gitverse.ru:kontrol_spb/control.git.
+# Секрет GITVERSE_MIRROR_SSH_KEY — приватная часть отдельного SSH-ключа с правом записи на GitVerse.
+# Push без --force: если зеркало разошлось с GitHub, job упадёт, а не перезапишет историю.
+
+on:
+  push:
+    branches: [ "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-gitverse
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == 'a-v-kalabuhov/Control'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0  # нужна полная история
+          persist-credentials: false
+
+      - name: Push master to GitVerse
+        env:
+          MIRROR_SSH_KEY: ${{ secrets.GITVERSE_MIRROR_SSH_KEY }}
+          # Ключ сервера закреплён: при его смене push остановится до ручной проверки.
+          GITVERSE_HOST_KEY: "gitverse.ru ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCr4Mgh2eX+tkxoVcO4BQDDkC8HqJsUiKivWc0R6umR7eQM6kBsq/LgGgO7Xqts1oHl0/QhF307t7Icwf6S3pGRw5SkQC+VdIEzre/rDlDeVbU+Mzwc5GPCJB96OlOZMUVJ/xhHkw3vUowMMiShOZxpdBjKGpb/oD2hz5UY2aheDivjq1lCennAv0iN6CJfJFRHHWb6vgRMznxC8qoce3fVzcYzFd2gXA2iupdqI+6dUZsIuhDS76W3Yc/UrHOQey3NJZonsqXepfIh7GXjt4X0DQcw8fA2SMFoxmDyHMFVeTHLj1P/S1V+8NtOlqwT+ntCN4rNYtqXXbXNUw6OhThvuusmw21kgaCm9CjSSG54wf3lp+7bEn3Tkfu8Byb8hYRtqY4U+IRrSaDfdyUO8GKCNRFEnoC3c3AeTjPQF+jyx5bYbPZLPnVrPYWBNMwgA79OS/3BTOM4EuAOzLLTITew5nxjPnuwzMChr+j6+8aGaQAjNGWv7KbZxbCFxYkrwKo7Bb9wQsvGEUpzi5AGG00SrUkq1JjCf3Ep7YNqRA7HK6i8QukBOkwJ/LgI1csIG94AcWAhICoeal7XBRjZl/EiDrgbDJp/5TKtrvKzuMeRUiH6ATz6QDi2AcCFjcAv7I0HWlphwJvlN/Um0vg71h6zK/k053VhJucMxXODC6SCrw=="
+        run: |
+          if [ -z "$MIRROR_SSH_KEY" ]; then
+            echo "::error::Не задан секрет GITVERSE_MIRROR_SSH_KEY"
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/gitverse_key"
+          hosts="$RUNNER_TEMP/gitverse_known_hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$MIRROR_SSH_KEY" | tr -d '\r' > "$key"
+          printf '%s\n' "$GITVERSE_HOST_KEY" > "$hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$hosts"
+          git push git@gitverse.ru:kontrol_spb/control.git HEAD:refs/heads/master

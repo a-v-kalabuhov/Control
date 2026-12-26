@@ -35,7 +35,8 @@ const stubs = {
   Setting: true,
   Clock: true,
   Tools: true,
-  PlanConflictsBadge: true
+  PlanConflictsBadge: true,
+  LicenseWarningBanner: true
 }
 
 describe('DefaultLayout: план работ на смену', () => {

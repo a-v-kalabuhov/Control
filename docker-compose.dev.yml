@@ -41,6 +41,7 @@ services:
     container_name: wtctrl-dev-migrations
     environment:
       - ConnectionStrings__DefaultConnection=Host=postgres;Database=WintimeControlDb;Username=postgres;Password=password;
+      - Installation__Id=11111111-1111-1111-1111-111111111111
     depends_on:
       postgres:
         condition: service_healthy

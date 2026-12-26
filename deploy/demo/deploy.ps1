@@ -272,6 +272,8 @@ if ($ResetDbOnly) {
     # pull — явным списком: без имён compose пропускает сервисы с profiles (demo-tools)
     $pull = if ($Delivery -eq 'Registry') { " && docker compose pull $($Images -join ' ')" } else { "" }
     try {
+        $newInstallationId = [guid]::NewGuid().ToString()
+        Invoke-Remote "cd $Remote && (grep -q '^INSTALLATION_ID=.' .env || printf '\nINSTALLATION_ID=%s\n' $newInstallationId >> .env)"
         Invoke-Remote "cd $Remote && sed -i '/^API_TAG=/d;/^APP_VERSION=/d' .env && printf '\nAPP_VERSION=%s\n' $Version >> .env$pull"
         Invoke-Remote "cd $Remote && docker compose stop api"
         Invoke-Remote "cd $Remote && docker compose up -d --force-recreate migrations api"

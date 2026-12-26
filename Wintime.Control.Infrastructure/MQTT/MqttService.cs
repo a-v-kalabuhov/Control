@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MQTTnet;
@@ -24,6 +25,7 @@ public class MqttService : IMqttService, IDisposable
     private readonly MqttSettings _settings;
     private readonly IMessageProcessor _messageProcessor;
     private readonly ILogger<MqttService> _logger;
+    private readonly IServiceScopeFactory _scopeFactory;
     private bool _isConnected;
     private int _isReconnecting; // 0 = idle, 1 = reconnecting (Interlocked)
     private CancellationTokenSource? _reconnectCts;
@@ -36,12 +38,15 @@ public class MqttService : IMqttService, IDisposable
     /// <param name="settings">Настройки MQTT, полученные через <see cref="IOptions{MqttSettings}"/>.</param>
     /// <param name="messageProcessor">Обработчик входящих сообщений через очередь.</param>
     /// <param name="logger">Логгер для записи событий.</param>
+    /// <param name="scopeFactory">Фабрика scope для scoped-обработчика служебных запросов коннекторов.</param>
     public MqttService(
         IMqttClient mqttClient,
         IOptions<MqttSettings> settings,
         IMessageProcessor messageProcessor,
-        ILogger<MqttService> logger)
+        ILogger<MqttService> logger,
+        IServiceScopeFactory scopeFactory)
     {
+        _scopeFactory = scopeFactory;
         _mqttClient = mqttClient;
         _settings = settings.Value;
         _messageProcessor = messageProcessor;
@@ -131,7 +136,8 @@ public class MqttService : IMqttService, IDisposable
     {
         var topicFilters = new List<MqttTopicFilter>
         {
-            new MqttTopicFilterBuilder().WithTopic(_settings.Topics.Telemetry).WithAtMostOnceQoS().Build()
+            new MqttTopicFilterBuilder().WithTopic(_settings.Topics.Telemetry).WithAtMostOnceQoS().Build(),
+            new MqttTopicFilterBuilder().WithTopic(_settings.Topics.UsrModbusBootstrapRequest).WithAtLeastOnceQoS().Build()
         };
 
         var options = new MqttClientSubscribeOptions
@@ -139,8 +145,16 @@ public class MqttService : IMqttService, IDisposable
             TopicFilters = topicFilters,
         };
 
-        await _mqttClient.SubscribeAsync(options, cancellationToken);
-        _logger.LogInformation("Subscribed to topic: {Topic}", _settings.Topics.Telemetry);
+        var result = await _mqttClient.SubscribeAsync(options, cancellationToken);
+        foreach (var item in result.Items)
+        {
+            if (item.ResultCode is MqttClientSubscribeResultCode.GrantedQoS0
+                or MqttClientSubscribeResultCode.GrantedQoS1 or MqttClientSubscribeResultCode.GrantedQoS2) continue;
+            _logger.LogError("MQTT subscription rejected by broker: {Topic} -> {ResultCode}",
+                item.TopicFilter.Topic, item.ResultCode);
+        }
+        _logger.LogInformation("Subscribed to topics: {Telemetry}, {BootstrapRequest}",
+            _settings.Topics.Telemetry, _settings.Topics.UsrModbusBootstrapRequest);
     }
 
     /// <summary>
@@ -194,6 +208,13 @@ public class MqttService : IMqttService, IDisposable
 
             _logger.LogDebug("MQTT Message received. Topic: {Topic}, Payload: {Payload}", topic, payload);
 
+            if (topic == _settings.Topics.UsrModbusBootstrapRequest)
+            {
+                if (e.ApplicationMessage.Retain) return; // retained-запросы не обслуживаются
+                await ReplyBootstrapAsync(payload);
+                return;
+            }
+
             if (topic.Contains("/telemetry"))
             {
                 await ProcessTelemetry(topic, payload);
@@ -203,6 +224,21 @@ public class MqttService : IMqttService, IDisposable
         {
             _logger.LogError(ex, "Error processing MQTT message");
         }
+    }
+
+    private async System.Threading.Tasks.Task ReplyBootstrapAsync(string payload)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var json = await scope.ServiceProvider.GetRequiredService<MqttConnectorRequestHandler>()
+            .HandleRequestAsync(payload, CancellationToken.None);
+        if (json is null) return;
+        var message = new MqttApplicationMessageBuilder()
+            .WithTopic(_settings.Topics.UsrModbusBootstrapResponse)
+            .WithPayload(json)
+            .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
+            .WithRetainFlag(false)
+            .Build();
+        await _mqttClient.PublishAsync(message);
     }
 
     /// <summary>

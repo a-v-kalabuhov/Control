@@ -52,6 +52,7 @@ services:
         condition: service_healthy
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres;Database=WintimeControl_ReportTest;Username=postgres;Password=${DB_PASSWORD};"
+      Installation__Id: "${INSTALLATION_ID:?INSTALLATION_ID обязателен — сгенерируйте один раз и храните в .env}"
     restart: "no"
     mem_limit: 256m
     networks: [wtctrl]
@@ -89,8 +90,9 @@ services:
         condition: service_started
     environment:
       DOTNET_gcServer: "0"
-      Connector__Source: file
-      Connector__SourcePath: config/machines.json
+      # CONN-04: лицензия и список ТПА приходят из Control по MQTT; machines.json не используется.
+      Connector__Source: control
+      Connector__InstallationId: "${INSTALLATION_ID:?INSTALLATION_ID обязателен — сгенерируйте один раз и храните в .env}"
       Connector__ConfigDir: config
       Mqtt__BrokerHost: mosquitto
       Mqtt__Port: "1883"
@@ -98,6 +100,8 @@ services:
       # config-connector/ описывает "куда стучаться" - host: emulator (имя сервиса в этой compose-сети),
       # порт из config-emulator/*.json того же alias'а. См. TESTING_GUIDE.md §4.
       - ./config-connector:/app/config:ro
+      # Последний ответ Control (лицензия + список ТПА): без тома перезапуск при недоступном Control остановит опрос.
+      - connector_cache:/app/data
     restart: unless-stopped
     mem_limit: 256m
     networks: [wtctrl]
@@ -123,6 +127,7 @@ services:
 volumes:
   postgres_report_data:
   mosquitto_data:
+  connector_cache:
 
 networks:
   wtctrl:

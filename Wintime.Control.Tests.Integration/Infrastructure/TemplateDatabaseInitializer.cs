@@ -89,7 +89,8 @@ internal static class TemplateDatabaseInitializer
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = connectionString
+                ["ConnectionStrings:DefaultConnection"] = connectionString,
+                ["Installation:Id"] = "11111111-1111-1111-1111-111111111111"
             })
             .Build();
         return await MigrationRunner.RunAsync(configuration, new TextWriterLogger(diagnostics));

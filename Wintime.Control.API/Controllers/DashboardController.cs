@@ -21,17 +21,33 @@ public class DashboardController : ControllerBase
     private readonly IEffectiveStatusHistoryService _effectiveStatusHistory;
     private readonly IFactoryClock _factoryClock;
     private readonly ITaskResultsService _taskResults;
+    private readonly ILicenseWarningService _licenseWarning;
 
     public DashboardController(
         ControlDbContext context,
         IEffectiveStatusHistoryService effectiveStatusHistory,
         IFactoryClock factoryClock,
-        ITaskResultsService taskResults)
+        ITaskResultsService taskResults,
+        ILicenseWarningService licenseWarning)
     {
         _context = context;
         _effectiveStatusHistory = effectiveStatusHistory;
         _factoryClock = factoryClock;
         _taskResults = taskResults;
+        _licenseWarning = licenseWarning;
+    }
+
+    /// <summary>
+    /// Предупреждение о лицензии USR-Modbus по конфигурации Control (CONN-04, 8.5). Для Operator это
+    /// осознанно дополнительный разрешённый endpoint; ShiftLead недоступен. 200 + null — предупреждения нет.
+    /// </summary>
+    [HttpGet("license-warning")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Adjuster},{Roles.Observer},{Roles.Operator}")]
+    public async Task<IActionResult> GetLicenseWarning(CancellationToken ct)
+    {
+        var dto = await _licenseWarning.GetAsync(ct);
+        // Ok(null) превращается в 204 (HttpNoContentOutputFormatter) — фронту нужен явный JSON null.
+        return dto is null ? Content("null", "application/json") : Ok(dto);
     }
 
     /// <summary>Карточка ТПА литейщика: только текущая/последняя смена, окно считает сервер.</summary>

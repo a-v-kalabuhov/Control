@@ -260,8 +260,15 @@ public class ImmController : ControllerBase
         if (template == null)
             return BadRequest("Шаблон оборудования не найден");
 
+        if (request.Id == Guid.Empty)
+            return BadRequest(new { message = "ID ТПА не может быть пустым GUID" });
+        if (request.Id is { } explicitId &&
+            await _context.Imms.IgnoreQueryFilters().AnyAsync(i => i.Id == explicitId))
+            return Conflict(new { code = "immIdConflict", message = "ТПА с таким ID уже существует (в том числе в архиве)" });
+
         var imm = new Imm
         {
+            Id = request.Id ?? Guid.NewGuid(),
             Name = request.Name,
             InventoryNumber = request.InventoryNumber,
             ConnectorAlias = request.ConnectorAlias,
@@ -273,7 +280,20 @@ public class ImmController : ControllerBase
         };
 
         _context.Imms.Add(imm);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+                                           { SqlState: "23505", ConstraintName: "PK_Imms" })
+        {
+            return Conflict(new { code = "immIdConflict", message = "ТПА с таким ID уже существует (в том числе в архиве)" });
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+                                           { SqlState: "23505", ConstraintName: "IX_Imms_InventoryNumber" })
+        {
+            return Conflict(new { code = "inventoryNumberConflict", message = "Инвентарный номер уже занят" });
+        }
 
         var dto = new ImmDto
         {

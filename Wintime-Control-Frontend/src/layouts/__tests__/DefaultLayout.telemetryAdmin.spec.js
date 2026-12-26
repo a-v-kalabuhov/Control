@@ -25,7 +25,7 @@ const stubs = {
   'el-sub-menu': { template: '<div><slot name="title" /><slot /></div>' },
   'el-icon': true, 'el-avatar': true, 'el-button': true,
   Monitor: true, TrendCharts: true, Calendar: true, Notebook: true, DataLine: true,
-  Setting: true, Clock: true, Tools: true, PlanConflictsBadge: true
+  Setting: true, Clock: true, Tools: true, PlanConflictsBadge: true, LicenseWarningBanner: true
 }
 
 describe('DefaultLayout: администрирование телеметрии', () => {

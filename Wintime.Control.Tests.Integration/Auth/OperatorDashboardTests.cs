@@ -187,4 +187,12 @@ public class OperatorDashboardTests : IClassFixture<IntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Forbidden, saveShifts.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, createTask.StatusCode);
     }
+
+    [Fact]
+    public async Task Operator_CanReadLicenseWarning_ButNotLicensingSettings()
+    {
+        var client = await OperatorClientAsync();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/dashboard/license-warning")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/settings/licensing")).StatusCode);
+    }
 }

@@ -43,7 +43,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         IntegrationTestHostConfiguration.Configure(builder, ConnectionString);
 
-    public async Task InitializeAsync()
+    public virtual async Task InitializeAsync()
     {
         try
         {
@@ -76,7 +76,7 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         }
     }
 
-    public new async Task DisposeAsync()
+    public new virtual async Task DisposeAsync()
     {
         // Обе попытки независимы: ошибка host не отменяет освобождение lease.
         var hostError = await TryDisposeHostAsync();
@@ -221,6 +221,25 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
         });
         await db.SaveChangesAsync();
         return immId;
+    }
+
+    /// <summary>Активный ТПА с шаблоном Template.ConnectorType = usr-modbus (CONN-04).</summary>
+    public async Task<Guid> CreateUsrModbusImmAsync(Guid? id = null)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+        var template = await db.Templates.FirstOrDefaultAsync(t => t.ConnectorType == "usr-modbus");
+        if (template is null)
+        {
+            template = new Template { Id = Guid.NewGuid(), Name = "USR-Modbus test", JsonConfig = TestTemplateJson,
+                ConnectorType = "usr-modbus", IsActive = true, UpdatedAt = DateTime.UtcNow };
+            db.Templates.Add(template);
+        }
+        var imm = new Core.Entities.Imm { Id = id ?? Guid.NewGuid(), Name = "USR " + Guid.NewGuid().ToString("N")[..6],
+            TemplateId = template.Id, IsActive = true };
+        db.Imms.Add(imm);
+        await db.SaveChangesAsync();
+        return imm.Id;
     }
 
     /// <summary>

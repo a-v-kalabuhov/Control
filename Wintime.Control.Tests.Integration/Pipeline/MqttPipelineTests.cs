@@ -55,6 +55,25 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         row.ValueText.Should().BeNull();
     }
 
+    /// <summary>CONN-04, UC-10: Control не проверяет JWT на входящей телеметрии — сторонний коннектор легитимен.</summary>
+    [Fact]
+    public async Task ThirdPartyTelemetry_WithoutUsrModbusLicense_IsAccepted()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            db.ConnectorLicenses.RemoveRange(db.ConnectorLicenses);
+            await db.SaveChangesAsync();
+        }
+        var immId = await _factory.CreateFreshImmAsync();
+
+        await RunPipelineAsync(BuildContext(immId, temp: "42.0"));
+
+        using var check = _factory.Services.CreateScope();
+        (await check.ServiceProvider.GetRequiredService<ControlDbContext>().Telemetry
+            .AnyAsync(r => r.Stream.ImmId == immId)).Should().BeTrue();
+    }
+
     /// <summary>
     /// После обработки второго сообщения от того же ТПА в Telemetry должно быть
     /// ровно две строки — pipeline не пропускает и не дедуплицирует сообщения.
