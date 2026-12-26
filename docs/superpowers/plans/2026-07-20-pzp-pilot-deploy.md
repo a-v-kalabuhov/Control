@@ -92,7 +92,7 @@ Create `deploy/pzp/build-and-save.ps1`:
 ```powershell
 param(
     # Путь к репозиторию коннектора относительно этого скрипта (deploy/pzp)
-    [string]$ConnectorRepo = "..\..\..\Connectors\Wintime.Connector.UsrModbus",
+    [string]$ConnectorRepo = "..\..\..\Connectors\Control.Connector.UsrModbus",
     [string]$OutDir = ".\dist"
 )
 $ErrorActionPreference = "Stop"
@@ -295,7 +295,7 @@ Create `deploy/pzp/package/config/machines.json`:
 
 Скопировать пилотный сэмпл из репо коннектора как отправную точку (реальные IP/порт/UnitID проставляет Тестер на площадке):
 
-Run: `cp ../../Connectors/Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus/samples/config/machine-01.json deploy/pzp/package/config/machine-01.json`
+Run: `cp ../../Connectors/Control.Connector.UsrModbus/Control.Connector.UsrModbus/samples/config/machine-01.json deploy/pzp/package/config/machine-01.json`
 Expected: файл создан; содержит секции `device`/`profile`/`stateMachine`/`registers`.
 
 - [ ] **Step 6: Валидация compose**

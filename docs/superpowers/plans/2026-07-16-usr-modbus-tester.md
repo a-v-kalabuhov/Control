@@ -4,27 +4,27 @@
 
 **Goal:** Build a console TUI tool that commissions a USR-IO424T-EWR gateway on a real IMM — maps discrete inputs to signal roles with polarity detection, calibrates analog inputs to millimetres, generates a `connector.json` the production connector reads unchanged, and live-verifies any config through the reused state machine.
 
-**Architecture:** New console app `Wintime.Connector.UsrModbus.Tester` in the connector solution, referencing `Wintime.Connector.UsrModbus.Core`. The tool reuses Core for all Modbus I/O (`IModbusReader`/`NModbusReader`), config types, `ConfigLoader`, `ConnectorProfileValidator`, and `ConnectorEngine`+state machine. It adds only UI, calibration math, and a JSON writer. All calibration/config logic lives in pure, hardware-free units behind `IModbusReader`; Spectre.Console rendering and Modbus sockets are thin adapters verified by manual smoke.
+**Architecture:** New console app `Control.Connector.UsrModbus.Tester` in the connector solution, referencing `Control.Connector.UsrModbus.Core`. The tool reuses Core for all Modbus I/O (`IModbusReader`/`NModbusReader`), config types, `ConfigLoader`, `ConnectorProfileValidator`, and `ConnectorEngine`+state machine. It adds only UI, calibration math, and a JSON writer. All calibration/config logic lives in pure, hardware-free units behind `IModbusReader`; Spectre.Console rendering and Modbus sockets are thin adapters verified by manual smoke.
 
 **Tech Stack:** .NET 9 (`net9.0`), C# latest, Spectre.Console (TUI), xUnit (tests), NModbus (via Core, transitively).
 
 ## Global Constraints
 
 - **Read-only Modbus.** Only reading function codes (0x01–0x04) via Core's `IModbusReader`. Never write to the gateway in any mode, including verify (no MQTT publish — display only).
-- **Reuse Core, no duplication.** No own Modbus layer, config types, decoders, or state machine. Consume `Wintime.Connector.UsrModbus.Core` public API.
+- **Reuse Core, no duplication.** No own Modbus layer, config types, decoders, or state machine. Consume `Control.Connector.UsrModbus.Core` public API.
 - **Output compatibility.** Every `connector.json` the tool writes MUST round-trip through `Core.ConfigLoader.LoadFromJson` before being saved; if it does not parse, do not write the file.
 - **Target framework `net9.0`**, `Nullable` enable, `ImplicitUsings` enable — match sibling projects.
-- **Tests are xUnit** (`xunit` 2.9.*, `Microsoft.NET.Test.Sdk` 17.*, `xunit.runner.visualstudio` 2.8.*) — match `Wintime.Connector.UsrModbus.Tests.csproj`.
-- **Repo:** connector lives in its own git repo at `e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus` (branch master, no remote) — commits happen there, NOT in the Control repo.
+- **Tests are xUnit** (`xunit` 2.9.*, `Microsoft.NET.Test.Sdk` 17.*, `xunit.runner.visualstudio` 2.8.*) — match `Control.Connector.UsrModbus.Tests.csproj`.
+- **Repo:** connector lives in its own git repo at `e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus` (branch master, no remote) — commits happen there, NOT in the Control repo.
 - **Do not read self-clearing registers** `0x0030..0x0033` (they reset on read).
 - **Spec:** `docs/superpowers/specs/2026-07-16-usr-modbus-tester-design.md` (in the Control repo).
 
 ## File Structure
 
-All paths below are relative to `e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus`.
+All paths below are relative to `e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus`.
 
-New project `Wintime.Connector.UsrModbus.Tester/`:
-- `Wintime.Connector.UsrModbus.Tester.csproj` — console exe; refs Core + Spectre.Console.
+New project `Control.Connector.UsrModbus.Tester/`:
+- `Control.Connector.UsrModbus.Tester.csproj` — console exe; refs Core + Spectre.Console.
 - `Program.cs` — entry point; main-menu loop; wires modes.
 - `Session.cs` — mutable connection parameters (host/port/unitId/timeoutMs) + `IModbusReader` factory.
 - `Modbus/RawSignals.cs` — **pure** decoders: AI mV, PT100 temperature, counter wrap-delta.
@@ -40,8 +40,8 @@ New project `Wintime.Connector.UsrModbus.Tester/`:
 - `Wizard/WizardScreen.cs` — Spectre-driven wizard orchestration (thin).
 - `Verify/VerifyScreen.cs` — loads a config, runs `ConnectorEngine`, renders `MachineState` (thin).
 
-New test project `Wintime.Connector.UsrModbus.Tester.Tests/`:
-- `Wintime.Connector.UsrModbus.Tester.Tests.csproj` — xUnit; refs Tester + Core.
+New test project `Control.Connector.UsrModbus.Tester.Tests/`:
+- `Control.Connector.UsrModbus.Tester.Tests.csproj` — xUnit; refs Tester + Core.
 - `FakeModbusReader.cs` — scripted `IModbusReader` test double.
 - `RawSignalsTests.cs`, `RawPollerTests.cs`, `ConnectionCheckerTests.cs`, `LinearFitTests.cs`, `PolarityDetectorTests.cs`, `ConfigDraftTests.cs`, `ConnectorJsonWriterTests.cs`.
 
@@ -52,18 +52,18 @@ Thin adapters (`RawMonitorScreen`, `WizardScreen`, `VerifyScreen`, `Program`) ar
 ### Task 1: Scaffold projects + raw signal decoders
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester/Wintime.Connector.UsrModbus.Tester.csproj`
-- Create: `Wintime.Connector.UsrModbus.Tester/Modbus/RawSignals.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/Wintime.Connector.UsrModbus.Tester.Tests.csproj`
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/RawSignalsTests.cs`
-- Modify: `Wintime.Connector.UsrModbus.slnx`
+- Create: `Control.Connector.UsrModbus.Tester/Control.Connector.UsrModbus.Tester.csproj`
+- Create: `Control.Connector.UsrModbus.Tester/Modbus/RawSignals.cs`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/Control.Connector.UsrModbus.Tester.Tests.csproj`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/RawSignalsTests.cs`
+- Modify: `Control.Connector.UsrModbus.slnx`
 
 **Interfaces:**
 - Produces: `RawSignals.MilliVolts(ushort raw) → int`; `RawSignals.TemperatureC(ushort raw) → double`; `RawSignals.CounterDelta(ushort prev, ushort curr) → int`.
 
 - [ ] **Step 1: Create the Tester project file**
 
-Create `Wintime.Connector.UsrModbus.Tester/Wintime.Connector.UsrModbus.Tester.csproj`:
+Create `Control.Connector.UsrModbus.Tester/Control.Connector.UsrModbus.Tester.csproj`:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -74,7 +74,7 @@ Create `Wintime.Connector.UsrModbus.Tester/Wintime.Connector.UsrModbus.Tester.cs
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>Wintime.Connector.UsrModbus.Tester</RootNamespace>
+    <RootNamespace>Control.Connector.UsrModbus.Tester</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -82,7 +82,7 @@ Create `Wintime.Connector.UsrModbus.Tester/Wintime.Connector.UsrModbus.Tester.cs
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Wintime.Connector.UsrModbus.Core\Wintime.Connector.UsrModbus.Core.csproj" />
+    <ProjectReference Include="..\Control.Connector.UsrModbus.Core\Control.Connector.UsrModbus.Core.csproj" />
   </ItemGroup>
 
 </Project>
@@ -90,16 +90,16 @@ Create `Wintime.Connector.UsrModbus.Tester/Wintime.Connector.UsrModbus.Tester.cs
 
 - [ ] **Step 2: Create a temporary Program.cs so the exe builds**
 
-Create `Wintime.Connector.UsrModbus.Tester/Program.cs`:
+Create `Control.Connector.UsrModbus.Tester/Program.cs`:
 
 ```csharp
 // Temporary entry point — replaced by the main menu in Task 10.
-System.Console.WriteLine("Wintime USR-Modbus Tester");
+System.Console.WriteLine("Control USR-Modbus Tester");
 ```
 
 - [ ] **Step 3: Create the test project file**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/Wintime.Connector.UsrModbus.Tester.Tests.csproj`:
+Create `Control.Connector.UsrModbus.Tester.Tests/Control.Connector.UsrModbus.Tester.Tests.csproj`:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -119,8 +119,8 @@ Create `Wintime.Connector.UsrModbus.Tester.Tests/Wintime.Connector.UsrModbus.Tes
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Wintime.Connector.UsrModbus.Tester\Wintime.Connector.UsrModbus.Tester.csproj" />
-    <ProjectReference Include="..\Wintime.Connector.UsrModbus.Core\Wintime.Connector.UsrModbus.Core.csproj" />
+    <ProjectReference Include="..\Control.Connector.UsrModbus.Tester\Control.Connector.UsrModbus.Tester.csproj" />
+    <ProjectReference Include="..\Control.Connector.UsrModbus.Core\Control.Connector.UsrModbus.Core.csproj" />
   </ItemGroup>
 
 </Project>
@@ -128,22 +128,22 @@ Create `Wintime.Connector.UsrModbus.Tester.Tests/Wintime.Connector.UsrModbus.Tes
 
 - [ ] **Step 4: Register both projects in the solution**
 
-Modify `Wintime.Connector.UsrModbus.slnx` — add two `<Project>` lines inside `<Solution>`:
+Modify `Control.Connector.UsrModbus.slnx` — add two `<Project>` lines inside `<Solution>`:
 
 ```xml
-  <Project Path="Wintime.Connector.UsrModbus.Tester/Wintime.Connector.UsrModbus.Tester.csproj" />
-  <Project Path="Wintime.Connector.UsrModbus.Tester.Tests/Wintime.Connector.UsrModbus.Tester.Tests.csproj" />
+  <Project Path="Control.Connector.UsrModbus.Tester/Control.Connector.UsrModbus.Tester.csproj" />
+  <Project Path="Control.Connector.UsrModbus.Tester.Tests/Control.Connector.UsrModbus.Tester.Tests.csproj" />
 ```
 
 - [ ] **Step 5: Write the failing test**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/RawSignalsTests.cs`:
+Create `Control.Connector.UsrModbus.Tester.Tests/RawSignalsTests.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Tester.Modbus;
+using Control.Connector.UsrModbus.Tester.Modbus;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tester.Tests;
+namespace Control.Connector.UsrModbus.Tester.Tests;
 
 public class RawSignalsTests
 {
@@ -173,15 +173,15 @@ public class RawSignalsTests
 
 - [ ] **Step 6: Run the test to verify it fails**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter RawSignalsTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter RawSignalsTests`
 Expected: FAIL — `RawSignals` does not exist (build error).
 
 - [ ] **Step 7: Implement RawSignals**
 
-Create `Wintime.Connector.UsrModbus.Tester/Modbus/RawSignals.cs`:
+Create `Control.Connector.UsrModbus.Tester/Modbus/RawSignals.cs`:
 
 ```csharp
-namespace Wintime.Connector.UsrModbus.Tester.Modbus;
+namespace Control.Connector.UsrModbus.Tester.Modbus;
 
 /// <summary>
 /// Stateless decoding of raw USR-IO424 register words to physical values.
@@ -202,18 +202,18 @@ public static class RawSignals
 
 - [ ] **Step 8: Run the test to verify it passes**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter RawSignalsTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter RawSignalsTests`
 Expected: PASS (all cases).
 
 - [ ] **Step 9: Verify the whole solution builds**
 
-Run: `dotnet build Wintime.Connector.UsrModbus.slnx`
+Run: `dotnet build Control.Connector.UsrModbus.slnx`
 Expected: Build succeeded, 0 errors.
 
 - [ ] **Step 10: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester Wintime.Connector.UsrModbus.Tester.Tests Wintime.Connector.UsrModbus.slnx
+git add Control.Connector.UsrModbus.Tester Control.Connector.UsrModbus.Tester.Tests Control.Connector.UsrModbus.slnx
 git commit -m "feat(tester): scaffold Tester projects + raw signal decoders"
 ```
 
@@ -222,21 +222,21 @@ git commit -m "feat(tester): scaffold Tester projects + raw signal decoders"
 ### Task 2: Fake Modbus reader (test double)
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/FakeModbusReader.cs`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/FakeModbusReader.cs`
 
 **Interfaces:**
-- Produces: `FakeModbusReader` implementing `Wintime.Connector.UsrModbus.Core.IModbusReader`; ctor takes optional seed maps; mutator methods `SetDiscreteInputs(ushort start, params bool[] bits)`, `SetInputRegisters(ushort start, params ushort[] words)`, `SetHoldingRegisters(ushort start, params ushort[] words)`, `SetCoils(ushort start, params bool[] bits)`; property `int ReadCount`.
+- Produces: `FakeModbusReader` implementing `Control.Connector.UsrModbus.Core.IModbusReader`; ctor takes optional seed maps; mutator methods `SetDiscreteInputs(ushort start, params bool[] bits)`, `SetInputRegisters(ushort start, params ushort[] words)`, `SetHoldingRegisters(ushort start, params ushort[] words)`, `SetCoils(ushort start, params bool[] bits)`; property `int ReadCount`.
 
 This task has no separate test — the double is exercised by every later test task. Its deliverable is verified when Task 3's tests compile and pass.
 
 - [ ] **Step 1: Implement the fake reader**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/FakeModbusReader.cs`:
+Create `Control.Connector.UsrModbus.Tester.Tests/FakeModbusReader.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Tester.Tests;
+namespace Control.Connector.UsrModbus.Tester.Tests;
 
 /// <summary>
 /// Scripted <see cref="IModbusReader"/> for tests. Returns values seeded per address;
@@ -302,13 +302,13 @@ public sealed class FakeModbusReader : IModbusReader
 
 - [ ] **Step 2: Verify it compiles**
 
-Run: `dotnet build Wintime.Connector.UsrModbus.Tester.Tests`
+Run: `dotnet build Control.Connector.UsrModbus.Tester.Tests`
 Expected: Build succeeded.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester.Tests/FakeModbusReader.cs
+git add Control.Connector.UsrModbus.Tester.Tests/FakeModbusReader.cs
 git commit -m "test(tester): add FakeModbusReader test double"
 ```
 
@@ -317,9 +317,9 @@ git commit -m "test(tester): add FakeModbusReader test double"
 ### Task 3: Raw poll snapshot
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester/Modbus/RawSnapshot.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester/Modbus/RawPoller.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/RawPollerTests.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Modbus/RawSnapshot.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Modbus/RawPoller.cs`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/RawPollerTests.cs`
 
 **Interfaces:**
 - Consumes: `RawSignals` (Task 1), `IModbusReader`, `FakeModbusReader` (Task 2).
@@ -327,13 +327,13 @@ git commit -m "test(tester): add FakeModbusReader test double"
 
 - [ ] **Step 1: Write the failing test**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/RawPollerTests.cs`:
+Create `Control.Connector.UsrModbus.Tester.Tests/RawPollerTests.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Tester.Modbus;
+using Control.Connector.UsrModbus.Tester.Modbus;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tester.Tests;
+namespace Control.Connector.UsrModbus.Tester.Tests;
 
 public class RawPollerTests
 {
@@ -368,15 +368,15 @@ public class RawPollerTests
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter RawPollerTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter RawPollerTests`
 Expected: FAIL — `RawSnapshot`/`RawPoller` not defined.
 
 - [ ] **Step 3: Implement RawSnapshot**
 
-Create `Wintime.Connector.UsrModbus.Tester/Modbus/RawSnapshot.cs`:
+Create `Control.Connector.UsrModbus.Tester/Modbus/RawSnapshot.cs`:
 
 ```csharp
-namespace Wintime.Connector.UsrModbus.Tester.Modbus;
+namespace Control.Connector.UsrModbus.Tester.Modbus;
 
 /// <summary>One raw poll of the gateway — undecoded topology, physical values where trivial.</summary>
 public sealed record RawSnapshot
@@ -391,12 +391,12 @@ public sealed record RawSnapshot
 
 - [ ] **Step 4: Implement RawPoller**
 
-Create `Wintime.Connector.UsrModbus.Tester/Modbus/RawPoller.cs`:
+Create `Control.Connector.UsrModbus.Tester/Modbus/RawPoller.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Tester.Modbus;
+namespace Control.Connector.UsrModbus.Tester.Modbus;
 
 /// <summary>
 /// Reads a single <see cref="RawSnapshot"/> using fixed USR-IO424 addresses. Read-only.
@@ -426,13 +426,13 @@ public static class RawPoller
 
 - [ ] **Step 5: Run to verify it passes**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter RawPollerTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter RawPollerTests`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester/Modbus Wintime.Connector.UsrModbus.Tester.Tests/RawPollerTests.cs
+git add Control.Connector.UsrModbus.Tester/Modbus Control.Connector.UsrModbus.Tester.Tests/RawPollerTests.cs
 git commit -m "feat(tester): raw poll snapshot over fixed USR addresses"
 ```
 
@@ -441,9 +441,9 @@ git commit -m "feat(tester): raw poll snapshot over fixed USR addresses"
 ### Task 4: Connection checker (MCU identity)
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester/Connection/McuIdentity.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester/Connection/ConnectionChecker.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/ConnectionCheckerTests.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Connection/McuIdentity.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Connection/ConnectionChecker.cs`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/ConnectionCheckerTests.cs`
 
 **Interfaces:**
 - Consumes: `IModbusReader`, `FakeModbusReader`.
@@ -451,13 +451,13 @@ git commit -m "feat(tester): raw poll snapshot over fixed USR addresses"
 
 - [ ] **Step 1: Write the failing test**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/ConnectionCheckerTests.cs`:
+Create `Control.Connector.UsrModbus.Tester.Tests/ConnectionCheckerTests.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Tester.Connection;
+using Control.Connector.UsrModbus.Tester.Connection;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tester.Tests;
+namespace Control.Connector.UsrModbus.Tester.Tests;
 
 public class ConnectionCheckerTests
 {
@@ -486,15 +486,15 @@ public class ConnectionCheckerTests
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter ConnectionCheckerTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter ConnectionCheckerTests`
 Expected: FAIL — types not defined.
 
 - [ ] **Step 3: Implement McuIdentity**
 
-Create `Wintime.Connector.UsrModbus.Tester/Connection/McuIdentity.cs`:
+Create `Control.Connector.UsrModbus.Tester/Connection/McuIdentity.cs`:
 
 ```csharp
-namespace Wintime.Connector.UsrModbus.Tester.Connection;
+namespace Control.Connector.UsrModbus.Tester.Connection;
 
 /// <summary>MCU version identity read from USR diagnostic registers 0x00B4/0x00B5.</summary>
 public sealed record McuIdentity
@@ -510,12 +510,12 @@ public sealed record McuIdentity
 
 - [ ] **Step 4: Implement ConnectionChecker**
 
-Create `Wintime.Connector.UsrModbus.Tester/Connection/ConnectionChecker.cs`:
+Create `Control.Connector.UsrModbus.Tester/Connection/ConnectionChecker.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Tester.Connection;
+namespace Control.Connector.UsrModbus.Tester.Connection;
 
 /// <summary>
 /// Confirms a reachable Modbus node is really a USR-IO424 by reading its MCU version
@@ -538,13 +538,13 @@ public static class ConnectionChecker
 
 - [ ] **Step 5: Run to verify it passes**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter ConnectionCheckerTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter ConnectionCheckerTests`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester/Connection Wintime.Connector.UsrModbus.Tester.Tests/ConnectionCheckerTests.cs
+git add Control.Connector.UsrModbus.Tester/Connection Control.Connector.UsrModbus.Tester.Tests/ConnectionCheckerTests.cs
 git commit -m "feat(tester): connection identity check via MCU version registers"
 ```
 
@@ -553,22 +553,22 @@ git commit -m "feat(tester): connection identity check via MCU version registers
 ### Task 5: Linear calibration math
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester/Calibration/LinearFit.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/LinearFitTests.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Calibration/LinearFit.cs`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/LinearFitTests.cs`
 
 **Interfaces:**
 - Produces: `LinearFit` record `{ double Scale, double Offset }`; `LinearFit.TwoPoint(double mmA, double mvA, double mmB, double mvB) → LinearFit`; `LinearFit.OnePoint(double mm, double mv) → LinearFit`; both throw `ArgumentException` on degenerate input (equal mV / zero mV).
 
 - [ ] **Step 1: Write the failing test**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/LinearFitTests.cs`:
+Create `Control.Connector.UsrModbus.Tester.Tests/LinearFitTests.cs`:
 
 ```csharp
 using System;
-using Wintime.Connector.UsrModbus.Tester.Calibration;
+using Control.Connector.UsrModbus.Tester.Calibration;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tester.Tests;
+namespace Control.Connector.UsrModbus.Tester.Tests;
 
 public class LinearFitTests
 {
@@ -619,15 +619,15 @@ public class LinearFitTests
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter LinearFitTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter LinearFitTests`
 Expected: FAIL — `LinearFit` not defined.
 
 - [ ] **Step 3: Implement LinearFit**
 
-Create `Wintime.Connector.UsrModbus.Tester/Calibration/LinearFit.cs`:
+Create `Control.Connector.UsrModbus.Tester/Calibration/LinearFit.cs`:
 
 ```csharp
-namespace Wintime.Connector.UsrModbus.Tester.Calibration;
+namespace Control.Connector.UsrModbus.Tester.Calibration;
 
 /// <summary>Linear calibration mm = Scale · mV + Offset for an analog input.</summary>
 public sealed record LinearFit
@@ -659,13 +659,13 @@ public sealed record LinearFit
 
 - [ ] **Step 4: Run to verify it passes**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter LinearFitTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter LinearFitTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester/Calibration/LinearFit.cs Wintime.Connector.UsrModbus.Tester.Tests/LinearFitTests.cs
+git add Control.Connector.UsrModbus.Tester/Calibration/LinearFit.cs Control.Connector.UsrModbus.Tester.Tests/LinearFitTests.cs
 git commit -m "feat(tester): two-point and one-point analog calibration math"
 ```
 
@@ -674,21 +674,21 @@ git commit -m "feat(tester): two-point and one-point analog calibration math"
 ### Task 6: Polarity / changed-DI detection
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester/Calibration/PolarityDetector.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/PolarityDetectorTests.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Calibration/PolarityDetector.cs`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/PolarityDetectorTests.cs`
 
 **Interfaces:**
 - Produces: `DiChange` record `{ int? Index, bool Invert, DiChangeKind Kind }`; enum `DiChangeKind { Single, None, Ambiguous }`; `PolarityDetector.Detect(bool[] before, bool[] after) → DiChange`. `Invert = true` when the activated input reads `false` in its active state (NC contact: transition 1→0).
 
 - [ ] **Step 1: Write the failing test**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/PolarityDetectorTests.cs`:
+Create `Control.Connector.UsrModbus.Tester.Tests/PolarityDetectorTests.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Tester.Calibration;
+using Control.Connector.UsrModbus.Tester.Calibration;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tester.Tests;
+namespace Control.Connector.UsrModbus.Tester.Tests;
 
 public class PolarityDetectorTests
 {
@@ -738,15 +738,15 @@ public class PolarityDetectorTests
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter PolarityDetectorTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter PolarityDetectorTests`
 Expected: FAIL — types not defined.
 
 - [ ] **Step 3: Implement PolarityDetector**
 
-Create `Wintime.Connector.UsrModbus.Tester/Calibration/PolarityDetector.cs`:
+Create `Control.Connector.UsrModbus.Tester/Calibration/PolarityDetector.cs`:
 
 ```csharp
-namespace Wintime.Connector.UsrModbus.Tester.Calibration;
+namespace Control.Connector.UsrModbus.Tester.Calibration;
 
 public enum DiChangeKind { Single, None, Ambiguous }
 
@@ -788,13 +788,13 @@ public static class PolarityDetector
 
 - [ ] **Step 4: Run to verify it passes**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter PolarityDetectorTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter PolarityDetectorTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester/Calibration/PolarityDetector.cs Wintime.Connector.UsrModbus.Tester.Tests/PolarityDetectorTests.cs
+git add Control.Connector.UsrModbus.Tester/Calibration/PolarityDetector.cs Control.Connector.UsrModbus.Tester.Tests/PolarityDetectorTests.cs
 git commit -m "feat(tester): changed-DI and polarity detection"
 ```
 
@@ -803,8 +803,8 @@ git commit -m "feat(tester): changed-DI and polarity detection"
 ### Task 7: connector.json writer with round-trip guarantee
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester/Wizard/ConnectorJsonWriter.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/ConnectorJsonWriterTests.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Wizard/ConnectorJsonWriter.cs`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/ConnectorJsonWriterTests.cs`
 
 **Interfaces:**
 - Consumes: Core `ConnectorConfig`, `DeviceConfig`, `RegisterDef`, `SignalRole`, `ModbusAccess`, `ConfigLoader`.
@@ -812,15 +812,15 @@ git commit -m "feat(tester): changed-DI and polarity detection"
 
 - [ ] **Step 1: Write the failing test**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/ConnectorJsonWriterTests.cs`:
+Create `Control.Connector.UsrModbus.Tester.Tests/ConnectorJsonWriterTests.cs`:
 
 ```csharp
 using System.Linq;
-using Wintime.Connector.UsrModbus.Core;
-using Wintime.Connector.UsrModbus.Tester.Wizard;
+using Control.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Tester.Wizard;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tester.Tests;
+namespace Control.Connector.UsrModbus.Tester.Tests;
 
 public class ConnectorJsonWriterTests
 {
@@ -874,20 +874,20 @@ public class ConnectorJsonWriterTests
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter ConnectorJsonWriterTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter ConnectorJsonWriterTests`
 Expected: FAIL — `ConnectorJsonWriter` not defined.
 
 - [ ] **Step 3: Implement ConnectorJsonWriter**
 
-Create `Wintime.Connector.UsrModbus.Tester/Wizard/ConnectorJsonWriter.cs`:
+Create `Control.Connector.UsrModbus.Tester/Wizard/ConnectorJsonWriter.cs`:
 
 ```csharp
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Tester.Wizard;
+namespace Control.Connector.UsrModbus.Tester.Wizard;
 
 /// <summary>
 /// Serializes a <see cref="ConnectorConfig"/> to the JSON schema that
@@ -948,13 +948,13 @@ public static class ConnectorJsonWriter
 
 - [ ] **Step 4: Run to verify it passes**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter ConnectorJsonWriterTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter ConnectorJsonWriterTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester/Wizard/ConnectorJsonWriter.cs Wintime.Connector.UsrModbus.Tester.Tests/ConnectorJsonWriterTests.cs
+git add Control.Connector.UsrModbus.Tester/Wizard/ConnectorJsonWriter.cs Control.Connector.UsrModbus.Tester.Tests/ConnectorJsonWriterTests.cs
 git commit -m "feat(tester): connector.json writer with Core round-trip guarantee"
 ```
 
@@ -963,8 +963,8 @@ git commit -m "feat(tester): connector.json writer with Core round-trip guarante
 ### Task 8: Config draft (mutable working model + validate gate)
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester/Wizard/ConfigDraft.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester.Tests/ConfigDraftTests.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Wizard/ConfigDraft.cs`
+- Create: `Control.Connector.UsrModbus.Tester.Tests/ConfigDraftTests.cs`
 
 **Interfaces:**
 - Consumes: Core `ConnectorConfig`, `DeviceConfig`, `RegisterDef`, `SignalRole`, `ModbusAccess`, `MachineProfile`, `ConnectorProfileValidator`, `InvalidConfigException`.
@@ -972,15 +972,15 @@ git commit -m "feat(tester): connector.json writer with Core round-trip guarante
 
 - [ ] **Step 1: Write the failing test**
 
-Create `Wintime.Connector.UsrModbus.Tester.Tests/ConfigDraftTests.cs`:
+Create `Control.Connector.UsrModbus.Tester.Tests/ConfigDraftTests.cs`:
 
 ```csharp
 using System.Linq;
-using Wintime.Connector.UsrModbus.Core;
-using Wintime.Connector.UsrModbus.Tester.Wizard;
+using Control.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Tester.Wizard;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tester.Tests;
+namespace Control.Connector.UsrModbus.Tester.Tests;
 
 public class ConfigDraftTests
 {
@@ -1047,17 +1047,17 @@ public class ConfigDraftTests
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter ConfigDraftTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter ConfigDraftTests`
 Expected: FAIL — `ConfigDraft` not defined.
 
 - [ ] **Step 3: Implement ConfigDraft**
 
-Create `Wintime.Connector.UsrModbus.Tester/Wizard/ConfigDraft.cs`:
+Create `Control.Connector.UsrModbus.Tester/Wizard/ConfigDraft.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Tester.Wizard;
+namespace Control.Connector.UsrModbus.Tester.Wizard;
 
 /// <summary>
 /// Mutable working model the wizard edits. Starts empty (build from scratch) or from an
@@ -1141,13 +1141,13 @@ public sealed class ConfigDraft
 
 - [ ] **Step 4: Run to verify it passes**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.Tester.Tests --filter ConfigDraftTests`
+Run: `dotnet test Control.Connector.UsrModbus.Tester.Tests --filter ConfigDraftTests`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester/Wizard/ConfigDraft.cs Wintime.Connector.UsrModbus.Tester.Tests/ConfigDraftTests.cs
+git add Control.Connector.UsrModbus.Tester/Wizard/ConfigDraft.cs Control.Connector.UsrModbus.Tester.Tests/ConfigDraftTests.cs
 git commit -m "feat(tester): mutable config draft with skip-friendly edits + validate gate"
 ```
 
@@ -1158,11 +1158,11 @@ git commit -m "feat(tester): mutable config draft with skip-friendly edits + val
 This task wires the pure units into Spectre.Console screens. Its logic is thin; verification is by manual smoke against a real or simulated gateway, not xUnit. Fold all UI glue here so a reviewer sees the whole interactive surface at once.
 
 **Files:**
-- Create: `Wintime.Connector.UsrModbus.Tester/Session.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester/Modbus/RawMonitorScreen.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester/Connection/ConnectScreen.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester/Wizard/WizardScreen.cs`
-- Create: `Wintime.Connector.UsrModbus.Tester/Verify/VerifyScreen.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Session.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Modbus/RawMonitorScreen.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Connection/ConnectScreen.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Wizard/WizardScreen.cs`
+- Create: `Control.Connector.UsrModbus.Tester/Verify/VerifyScreen.cs`
 
 **Interfaces:**
 - Consumes: everything from Tasks 1–8, Core `NModbusReader`, `ConnectorEngine`, `ConfigLoader`, `MachineState`.
@@ -1170,12 +1170,12 @@ This task wires the pure units into Spectre.Console screens. Its logic is thin; 
 
 - [ ] **Step 1: Implement Session**
 
-Create `Wintime.Connector.UsrModbus.Tester/Session.cs`:
+Create `Control.Connector.UsrModbus.Tester/Session.cs`:
 
 ```csharp
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Tester;
+namespace Control.Connector.UsrModbus.Tester;
 
 /// <summary>Connection parameters shared across screens; opens fresh readers on demand.</summary>
 public sealed class Session
@@ -1194,13 +1194,13 @@ public sealed class Session
 
 - [ ] **Step 2: Implement ConnectScreen**
 
-Create `Wintime.Connector.UsrModbus.Tester/Connection/ConnectScreen.cs`. Prompt for host/port/unitId/timeout via `AnsiConsole.Ask`, store into `Session`, then open a reader, call `ConnectionChecker.ReadIdentity`, and print the MCU versions (or the exception). Read-only.
+Create `Control.Connector.UsrModbus.Tester/Connection/ConnectScreen.cs`. Prompt for host/port/unitId/timeout via `AnsiConsole.Ask`, store into `Session`, then open a reader, call `ConnectionChecker.ReadIdentity`, and print the MCU versions (or the exception). Read-only.
 
 ```csharp
 using Spectre.Console;
-using Wintime.Connector.UsrModbus.Tester.Connection;
+using Control.Connector.UsrModbus.Tester.Connection;
 
-namespace Wintime.Connector.UsrModbus.Tester.Connection;
+namespace Control.Connector.UsrModbus.Tester.Connection;
 
 public static class ConnectScreen
 {
@@ -1230,13 +1230,13 @@ public static class ConnectScreen
 
 - [ ] **Step 3: Implement RawMonitorScreen**
 
-Create `Wintime.Connector.UsrModbus.Tester/Modbus/RawMonitorScreen.cs`. Use `AnsiConsole.Live(table)` refreshing at the session interval; each tick call `RawPoller.Poll` and rebuild rows for DI, relays, AI (mV), temperature, counters. Exit on key press. Keep the counter-delta display using `RawSignals.CounterDelta` against the previous snapshot. Catch read exceptions per-tick and show "нет связи" without crashing.
+Create `Control.Connector.UsrModbus.Tester/Modbus/RawMonitorScreen.cs`. Use `AnsiConsole.Live(table)` refreshing at the session interval; each tick call `RawPoller.Poll` and rebuild rows for DI, relays, AI (mV), temperature, counters. Exit on key press. Keep the counter-delta display using `RawSignals.CounterDelta` against the previous snapshot. Catch read exceptions per-tick and show "нет связи" without crashing.
 
 ```csharp
 using Spectre.Console;
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Tester.Modbus;
+namespace Control.Connector.UsrModbus.Tester.Modbus;
 
 public static class RawMonitorScreen
 {
@@ -1286,7 +1286,7 @@ public static class RawMonitorScreen
 
 - [ ] **Step 4: Implement WizardScreen**
 
-Create `Wintime.Connector.UsrModbus.Tester/Wizard/WizardScreen.cs`. Orchestrate the spec's steps:
+Create `Control.Connector.UsrModbus.Tester/Wizard/WizardScreen.cs`. Orchestrate the spec's steps:
 1. Ask source: **С нуля** (`ConfigDraft.NewEmpty()`) or **Загрузить** (`AnsiConsole.Ask` path → `ConfigLoader.LoadFromFile` → `ConfigDraft.FromConfig`).
 2. Each step offered via `SelectionPrompt` with an explicit **«Пропустить»** choice.
 3. Profile step → `draft.SetProfile`.
@@ -1313,13 +1313,13 @@ private static double AverageMilliVolts(Session session, ushort address, int sam
 
 - [ ] **Step 5: Implement VerifyScreen**
 
-Create `Wintime.Connector.UsrModbus.Tester/Verify/VerifyScreen.cs`. Ask for a config path (default the just-written one), `ConfigLoader.LoadFromFile`, build `new ConnectorEngine(cfg, () => session.OpenReader())` (host/port/timeout come from cfg.Device — build the reader from cfg, not the session, so verify honours the file), subscribe to `StateUpdated`, run `engine.RunAsync(cts.Token)` on a background task, and live-render `MachineState` (Mode, CycleCounter, cushion from `Fields[WellKnownFields.Cushion]`, positions, LastCycleCompletion). Cancel on key press. No MQTT.
+Create `Control.Connector.UsrModbus.Tester/Verify/VerifyScreen.cs`. Ask for a config path (default the just-written one), `ConfigLoader.LoadFromFile`, build `new ConnectorEngine(cfg, () => session.OpenReader())` (host/port/timeout come from cfg.Device — build the reader from cfg, not the session, so verify honours the file), subscribe to `StateUpdated`, run `engine.RunAsync(cts.Token)` on a background task, and live-render `MachineState` (Mode, CycleCounter, cushion from `Fields[WellKnownFields.Cushion]`, positions, LastCycleCompletion). Cancel on key press. No MQTT.
 
 ```csharp
 using Spectre.Console;
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Tester.Verify;
+namespace Control.Connector.UsrModbus.Tester.Verify;
 
 public static class VerifyScreen
 {
@@ -1366,13 +1366,13 @@ public static class VerifyScreen
 
 - [ ] **Step 6: Build**
 
-Run: `dotnet build Wintime.Connector.UsrModbus.slnx`
+Run: `dotnet build Control.Connector.UsrModbus.slnx`
 Expected: Build succeeded, 0 errors.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester/Session.cs Wintime.Connector.UsrModbus.Tester/Modbus/RawMonitorScreen.cs Wintime.Connector.UsrModbus.Tester/Connection/ConnectScreen.cs Wintime.Connector.UsrModbus.Tester/Wizard/WizardScreen.cs Wintime.Connector.UsrModbus.Tester/Verify/VerifyScreen.cs
+git add Control.Connector.UsrModbus.Tester/Session.cs Control.Connector.UsrModbus.Tester/Modbus/RawMonitorScreen.cs Control.Connector.UsrModbus.Tester/Connection/ConnectScreen.cs Control.Connector.UsrModbus.Tester/Wizard/WizardScreen.cs Control.Connector.UsrModbus.Tester/Verify/VerifyScreen.cs
 git commit -m "feat(tester): connect/monitor/wizard/verify screens"
 ```
 
@@ -1381,23 +1381,23 @@ git commit -m "feat(tester): connect/monitor/wizard/verify screens"
 ### Task 10: Main menu + wire-up + docs
 
 **Files:**
-- Modify: `Wintime.Connector.UsrModbus.Tester/Program.cs`
-- Modify: `Wintime.Connector.UsrModbus/TESTING_ONSITE.md`
+- Modify: `Control.Connector.UsrModbus.Tester/Program.cs`
+- Modify: `Control.Connector.UsrModbus/TESTING_ONSITE.md`
 
 **Interfaces:**
 - Consumes: `Session`, `ConnectScreen`, `RawMonitorScreen`, `WizardScreen`, `VerifyScreen`.
 
 - [ ] **Step 1: Replace Program.cs with the menu loop**
 
-Overwrite `Wintime.Connector.UsrModbus.Tester/Program.cs`:
+Overwrite `Control.Connector.UsrModbus.Tester/Program.cs`:
 
 ```csharp
 using Spectre.Console;
-using Wintime.Connector.UsrModbus.Tester;
-using Wintime.Connector.UsrModbus.Tester.Connection;
-using Wintime.Connector.UsrModbus.Tester.Modbus;
-using Wintime.Connector.UsrModbus.Tester.Verify;
-using Wintime.Connector.UsrModbus.Tester.Wizard;
+using Control.Connector.UsrModbus.Tester;
+using Control.Connector.UsrModbus.Tester.Connection;
+using Control.Connector.UsrModbus.Tester.Modbus;
+using Control.Connector.UsrModbus.Tester.Verify;
+using Control.Connector.UsrModbus.Tester.Wizard;
 
 var session = new Session();
 
@@ -1430,28 +1430,28 @@ while (true)
 
 - [ ] **Step 2: Build and run the menu smoke**
 
-Run: `dotnet run --project Wintime.Connector.UsrModbus.Tester`
+Run: `dotnet run --project Control.Connector.UsrModbus.Tester`
 Expected: FIGlet banner + 5-item menu renders; arrow keys move; "Выход" exits cleanly. (No gateway needed for this smoke — Connect/Monitor/Verify will simply report no connection.)
 
 - [ ] **Step 3: Cross-reference the Tester from the on-site runbook**
 
-In `Wintime.Connector.UsrModbus/TESTING_ONSITE.md`, under the intro (after line 18, the paragraph mentioning the external tool), add:
+In `Control.Connector.UsrModbus/TESTING_ONSITE.md`, under the intro (after line 18, the paragraph mentioning the external tool), add:
 
 ```markdown
-> **Тестер (`Wintime.Connector.UsrModbus.Tester`)** автоматизирует ступени 0/1/3 этого runbook и
-> проверку конфига без MQTT: `dotnet run --project Wintime.Connector.UsrModbus.Tester`. Внешние
+> **Тестер (`Control.Connector.UsrModbus.Tester`)** автоматизирует ступени 0/1/3 этого runbook и
+> проверку конфига без MQTT: `dotnet run --project Control.Connector.UsrModbus.Tester`. Внешние
 > тулы (`modpoll`, MQTT Explorer) остаются запасным вариантом.
 ```
 
 - [ ] **Step 4: Full test + build gate**
 
-Run: `dotnet test Wintime.Connector.UsrModbus.slnx`
+Run: `dotnet test Control.Connector.UsrModbus.slnx`
 Expected: All tests pass (existing connector tests + new Tester tests), build clean.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Wintime.Connector.UsrModbus.Tester/Program.cs Wintime.Connector.UsrModbus/TESTING_ONSITE.md
+git add Control.Connector.UsrModbus.Tester/Program.cs Control.Connector.UsrModbus/TESTING_ONSITE.md
 git commit -m "feat(tester): main menu wiring + on-site runbook cross-reference"
 ```
 

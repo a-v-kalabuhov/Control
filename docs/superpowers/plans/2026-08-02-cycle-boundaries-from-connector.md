@@ -853,7 +853,7 @@ Create `docs/adr/0011-cycle-boundaries-from-connector.md`, following the format 
 - Защита от протухшей или переставленной защёлки (`cycleEnd(N) > cycleEnd(N−1)`,
   `cycleEnd(N) ≥ cycleStart(N)`) — при нарушении цикл пишется по запасному пути с
   предупреждением в лог, а не с ошибочными значениями.
-- Реализация на стороне коннектора (`Wintime.Connector.UsrModbus`) — отдельная задача
+- Реализация на стороне коннектора (`Control.Connector.UsrModbus`) — отдельная задача
   вне этого репозитория; включение контракта на пилоте должно ждать её готовности.
 ```
 
@@ -884,4 +884,4 @@ git commit -m "docs: ADR-0011 for connector-measured cycle boundaries, update CL
 - [ ] Run the integration test suite if present: `dotnet test` (whole solution) — confirm no project outside `Control.Tests.Unit` references `injectionDuration`/`cyclePause`/`ReadIntSensor`/the old 3-field `CycleState` construction pattern in a way that would break.
 - [ ] Grep the solution for any remaining `injectionDuration`/`cyclePause` string literals (`grep -rn "injectionDuration\|cyclePause" --include=*.cs`) — should return nothing outside historical spec/ADR prose.
 
-Connector-side implementation (`Sources/Connectors/Wintime.Connector.UsrModbus`) is a separate, out-of-scope follow-up — this plan only prepares Control to consume the new contract and to keep working via the fallback path until the connector ships it.
+Connector-side implementation (`Sources/Connectors/Control.Connector.UsrModbus`) is a separate, out-of-scope follow-up — this plan only prepares Control to consume the new contract and to keep working via the fallback path until the connector ships it.

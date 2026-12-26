@@ -99,7 +99,7 @@ if (!app.Environment.IsDevelopment() && builder.Configuration.GetValue("Https:Re
 control-pzp-deploy/
 ├─ images/
 │   ├─ api.tar            # .NET 9 + SPA
-│   ├─ connector.tar      # Wintime.Connector.UsrModbus
+│   ├─ connector.tar      # Control.Connector.UsrModbus
 │   ├─ postgres.tar       # postgres:16-alpine
 │   └─ mosquitto.tar      # eclipse-mosquitto:2.0
 ├─ docker-compose.prod.yml # ПЗП-вариант: api + postgres + mosquitto + connector (без эмулятора)

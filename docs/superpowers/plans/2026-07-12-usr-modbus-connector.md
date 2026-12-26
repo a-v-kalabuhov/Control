@@ -4,7 +4,7 @@
 
 **Goal:** Достроить над готовым ядром `UsrConnector.Core` верхний слой интеграции с Control: публикацию `MachineState` как телеметрии в MQTT-контракте Control для множества ТПА одновременно, в кроссплатформенном контейнере.
 
-**Architecture:** Ядро (`UsrConnector.Core` + тесты) переносится и переименовывается в `Wintime.Connector.UsrModbus.Core(.Tests)` — семантика автомата **не меняется**. Новый Host-проект `Wintime.Connector.UsrModbus` (Generic Host + `BackgroundService`): `IMachineSource` (Control API или файл) даёт список ТПА → по `ConnectorAlias` грузится локальный `config/<alias>.json` → на каждый ТПА свой `ConnectorEngine` (все опрашиваются одновременно, `Task.WhenAll`) → `StateTelemetryMapper` превращает `MachineState` в `{mode, sensors}` → `MqttPublisher` шлёт в `control/imm/{immId}/telemetry`. В `Offline` публикация подавляется.
+**Architecture:** Ядро (`UsrConnector.Core` + тесты) переносится и переименовывается в `Control.Connector.UsrModbus.Core(.Tests)` — семантика автомата **не меняется**. Новый Host-проект `Control.Connector.UsrModbus` (Generic Host + `BackgroundService`): `IMachineSource` (Control API или файл) даёт список ТПА → по `ConnectorAlias` грузится локальный `config/<alias>.json` → на каждый ТПА свой `ConnectorEngine` (все опрашиваются одновременно, `Task.WhenAll`) → `StateTelemetryMapper` превращает `MachineState` в `{mode, sensors}` → `MqttPublisher` шлёт в `control/imm/{immId}/telemetry`. В `Offline` публикация подавляется.
 
 **Tech Stack:** .NET 9 (net9.0, кроссплатформенно), NModbus 3.0.*, MQTTnet 5.0.1.1416, `Microsoft.Extensions.Hosting` 9.0.0, xUnit 2.9.*, Docker.
 
@@ -21,9 +21,9 @@
 - **Имена сенсоров = `ParameterName` шаблона ТПА** в Control. Поле счётчика циклов называется `cycleCounter`.
 - **Числа — инвариантная культура** (десятичная точка); `bool` → `true`/`false`.
 - **Версии пакетов**: `MQTTnet` `5.0.1.1416`, `NModbus` `3.0.*`, `Microsoft.Extensions.Hosting` `9.0.0`, `xunit` `2.9.*`, `Microsoft.NET.Test.Sdk` `17.*`.
-- **Размещение**: коннектор — **отдельный git-репозиторий** в `e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus/` (вне репо Control, как приватные коннекторы Keba/OpcUa). Все `git`-команды задач 1–8 выполняются **в этом каталоге**, после `git init` в задаче 1.
+- **Размещение**: коннектор — **отдельный git-репозиторий** в `e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus/` (вне репо Control, как приватные коннекторы Keba/OpcUa). Все `git`-команды задач 1–8 выполняются **в этом каталоге**, после `git init` в задаче 1.
 
-Обозначение: `$CONN` = `e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus`.
+Обозначение: `$CONN` = `e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus`.
 
 ---
 
@@ -32,18 +32,18 @@
 Целевой репозиторий `$CONN`:
 
 ```
-Wintime.Connector.UsrModbus.slnx
+Control.Connector.UsrModbus.slnx
 CLAUDE.md                              # инварианты коннектора (перенос из ядра + Host-слой)
 STATE_MACHINE.md  ARCHITECTURE.md      # перенесены из code_new (док ядра)
 Dockerfile  .dockerignore
-Wintime.Connector.UsrModbus.Core/      # ЯДРО (перенос+переименование, семантика заморожена)
-  *.cs  Wintime.Connector.UsrModbus.Core.csproj
-Wintime.Connector.UsrModbus.Core.Tests/
-  *.cs  Wintime.Connector.UsrModbus.Core.Tests.csproj
-Wintime.Connector.UsrModbus/           # HOST (новый)
+Control.Connector.UsrModbus.Core/      # ЯДРО (перенос+переименование, семантика заморожена)
+  *.cs  Control.Connector.UsrModbus.Core.csproj
+Control.Connector.UsrModbus.Core.Tests/
+  *.cs  Control.Connector.UsrModbus.Core.Tests.csproj
+Control.Connector.UsrModbus/           # HOST (новый)
   Program.cs
   appsettings.json  appsettings.Development.json
-  Wintime.Connector.UsrModbus.csproj
+  Control.Connector.UsrModbus.csproj
   Models/    Settings.cs  MachineDescriptor.cs
   Mapping/   StateTelemetryMapper.cs
   Api/       IMachineSource.cs  FileMachineSource.cs  ControlApiClient.cs  MachineParser.cs
@@ -52,8 +52,8 @@ Wintime.Connector.UsrModbus/           # HOST (новый)
   Workers/   UsrModbusPollingWorker.cs
   samples/config/machine-01.json       # пример устройства (по alias)
   samples/machines.json                # пример списка для Source=file
-Wintime.Connector.UsrModbus.Tests/     # тесты HOST-слоя (новый)
-  *.cs  Wintime.Connector.UsrModbus.Tests.csproj
+Control.Connector.UsrModbus.Tests/     # тесты HOST-слоя (новый)
+  *.cs  Control.Connector.UsrModbus.Tests.csproj
 ```
 
 Ответственность файлов Host:
@@ -70,11 +70,11 @@ Wintime.Connector.UsrModbus.Tests/     # тесты HOST-слоя (новый)
 **Files:**
 - Create dir: `$CONN/`
 - Copy from: `docs/tasks/usr424-modbus-connector/code_new/UsrConnector.Core/*`, `.../UsrConnector.Core.Tests/*`, `.../STATE_MACHINE.md`, `.../ARCHITECTURE.md`, `.../CLAUDE.md`
-- Create: `$CONN/Wintime.Connector.UsrModbus.slnx`
+- Create: `$CONN/Control.Connector.UsrModbus.slnx`
 
 **Interfaces:**
 - Produces (публичный API ядра, потребляется задачами 4–7):
-  - `Wintime.Connector.UsrModbus.Core.ConnectorConfig`, `ConfigLoader.LoadFromFile(string) : ConnectorConfig`, `ConfigLoader.LoadFromJson(string)`
+  - `Control.Connector.UsrModbus.Core.ConnectorConfig`, `ConfigLoader.LoadFromFile(string) : ConnectorConfig`, `ConfigLoader.LoadFromJson(string)`
   - `ConnectorEngine(ConnectorConfig config, Func<IModbusReader> readerFactory, DateTimeOffset? startUtc = null)`; свойство `MachineState? Latest`; событие `event Action<MachineState>? StateUpdated`; метод `Task RunAsync(CancellationToken)`
   - `NModbusReader(string host, int port, int timeoutMs) : IModbusReader`
   - `MachineState { MachineMode Mode; long CycleCounter; CycleCompletion LastCycleCompletion; DateTimeOffset TimestampUtc; IReadOnlyDictionary<string, object?> Fields }`
@@ -86,47 +86,47 @@ Wintime.Connector.UsrModbus.Tests/     # тесты HOST-слоя (новый)
 
 Run (Git Bash):
 ```bash
-CONN="e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
+CONN="e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
 SRC="e:/Projects/Control/Sources/Control/docs/tasks/usr424-modbus-connector/code_new"
 mkdir -p "$CONN"
-cp -r "$SRC/UsrConnector.Core"        "$CONN/Wintime.Connector.UsrModbus.Core"
-cp -r "$SRC/UsrConnector.Core.Tests"  "$CONN/Wintime.Connector.UsrModbus.Core.Tests"
+cp -r "$SRC/UsrConnector.Core"        "$CONN/Control.Connector.UsrModbus.Core"
+cp -r "$SRC/UsrConnector.Core.Tests"  "$CONN/Control.Connector.UsrModbus.Core.Tests"
 cp "$SRC/STATE_MACHINE.md" "$SRC/ARCHITECTURE.md" "$SRC/CLAUDE.md" "$CONN/"
 ```
 
 - [ ] **Step 2: Переименовать файлы проектов**
 
 ```bash
-CONN="e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
-mv "$CONN/Wintime.Connector.UsrModbus.Core/UsrConnector.Core.csproj" \
-   "$CONN/Wintime.Connector.UsrModbus.Core/Wintime.Connector.UsrModbus.Core.csproj"
-mv "$CONN/Wintime.Connector.UsrModbus.Core.Tests/UsrConnector.Core.Tests.csproj" \
-   "$CONN/Wintime.Connector.UsrModbus.Core.Tests/Wintime.Connector.UsrModbus.Core.Tests.csproj"
+CONN="e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
+mv "$CONN/Control.Connector.UsrModbus.Core/UsrConnector.Core.csproj" \
+   "$CONN/Control.Connector.UsrModbus.Core/Control.Connector.UsrModbus.Core.csproj"
+mv "$CONN/Control.Connector.UsrModbus.Core.Tests/UsrConnector.Core.Tests.csproj" \
+   "$CONN/Control.Connector.UsrModbus.Core.Tests/Control.Connector.UsrModbus.Core.Tests.csproj"
 ```
 
 - [ ] **Step 3: Заменить неймспейсы во всех .cs и .csproj**
 
-Замена токена `UsrConnector` → `Wintime.Connector.UsrModbus` (покрывает `namespace UsrConnector.Core`, `UsrConnector.Core.Tests`, `using`, `RootNamespace`, `ProjectReference`):
+Замена токена `UsrConnector` → `Control.Connector.UsrModbus` (покрывает `namespace UsrConnector.Core`, `UsrConnector.Core.Tests`, `using`, `RootNamespace`, `ProjectReference`):
 ```bash
-CONN="e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
-find "$CONN" \( -name '*.cs' -o -name '*.csproj' \) -exec sed -i 's/UsrConnector/Wintime.Connector.UsrModbus/g' {} +
+CONN="e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
+find "$CONN" \( -name '*.cs' -o -name '*.csproj' \) -exec sed -i 's/UsrConnector/Control.Connector.UsrModbus/g' {} +
 ```
 
 - [ ] **Step 4: Починить ProjectReference в тест-проекте**
 
-Путь ссылки в тестах после переименования папок. Открыть `$CONN/Wintime.Connector.UsrModbus.Core.Tests/Wintime.Connector.UsrModbus.Core.Tests.csproj` и убедиться, что ссылка указывает на новый путь:
+Путь ссылки в тестах после переименования папок. Открыть `$CONN/Control.Connector.UsrModbus.Core.Tests/Control.Connector.UsrModbus.Core.Tests.csproj` и убедиться, что ссылка указывает на новый путь:
 ```xml
-<ProjectReference Include="..\Wintime.Connector.UsrModbus.Core\Wintime.Connector.UsrModbus.Core.csproj" />
+<ProjectReference Include="..\Control.Connector.UsrModbus.Core\Control.Connector.UsrModbus.Core.csproj" />
 ```
-(sed из Step 3 заменил имя внутри пути `UsrConnector.Core` → `Wintime.Connector.UsrModbus.Core`; проверить, что папка в пути тоже верна — при необходимости поправить вручную.)
+(sed из Step 3 заменил имя внутри пути `UsrConnector.Core` → `Control.Connector.UsrModbus.Core`; проверить, что папка в пути тоже верна — при необходимости поправить вручную.)
 
 - [ ] **Step 5: Создать solution-файл**
 
-Create `$CONN/Wintime.Connector.UsrModbus.slnx`:
+Create `$CONN/Control.Connector.UsrModbus.slnx`:
 ```xml
 <Solution>
-  <Project Path="Wintime.Connector.UsrModbus.Core/Wintime.Connector.UsrModbus.Core.csproj" />
-  <Project Path="Wintime.Connector.UsrModbus.Core.Tests/Wintime.Connector.UsrModbus.Core.Tests.csproj" />
+  <Project Path="Control.Connector.UsrModbus.Core/Control.Connector.UsrModbus.Core.csproj" />
+  <Project Path="Control.Connector.UsrModbus.Core.Tests/Control.Connector.UsrModbus.Core.Tests.csproj" />
 </Solution>
 ```
 
@@ -134,19 +134,19 @@ Create `$CONN/Wintime.Connector.UsrModbus.slnx`:
 
 Run:
 ```bash
-cd "e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
-dotnet build Wintime.Connector.UsrModbus.slnx
-dotnet test  Wintime.Connector.UsrModbus.slnx
+cd "e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
+dotnet build Control.Connector.UsrModbus.slnx
+dotnet test  Control.Connector.UsrModbus.slnx
 ```
 Expected: build succeeds; все тесты ядра PASS (~25). Если сборка падает на ошибках компиляции (ядро генерировалось без SDK и ранее не компилировалось) — исправить **только** синтаксис/компиляцию, **не** трогая семантику автомата; повторять до зелёного.
 
 - [ ] **Step 7: Инициализировать репозиторий и закоммитить**
 
 ```bash
-cd "e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
+cd "e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
 printf 'bin/\nobj/\n' > .gitignore
 git init -q && git add -A
-git commit -q -m "chore: promote UsrConnector core as Wintime.Connector.UsrModbus.Core (green)"
+git commit -q -m "chore: promote UsrConnector core as Control.Connector.UsrModbus.Core (green)"
 ```
 
 ---
@@ -154,19 +154,19 @@ git commit -q -m "chore: promote UsrConnector core as Wintime.Connector.UsrModbu
 ## Task 2: Скелет Host-проекта (сборка зелёная)
 
 **Files:**
-- Create: `$CONN/Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus.csproj`
-- Create: `$CONN/Wintime.Connector.UsrModbus/Program.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus/Models/Settings.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus/appsettings.json`
-- Create: `$CONN/Wintime.Connector.UsrModbus/appsettings.Development.json`
-- Modify: `$CONN/Wintime.Connector.UsrModbus.slnx`
+- Create: `$CONN/Control.Connector.UsrModbus/Control.Connector.UsrModbus.csproj`
+- Create: `$CONN/Control.Connector.UsrModbus/Program.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Models/Settings.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/appsettings.json`
+- Create: `$CONN/Control.Connector.UsrModbus/appsettings.Development.json`
+- Modify: `$CONN/Control.Connector.UsrModbus.slnx`
 
 **Interfaces:**
-- Produces: `Wintime.Connector.UsrModbus.Models.MqttSettings`, `Wintime.Connector.UsrModbus.Models.ConnectorSettings` (см. код ниже).
+- Produces: `Control.Connector.UsrModbus.Models.MqttSettings`, `Control.Connector.UsrModbus.Models.ConnectorSettings` (см. код ниже).
 
 - [ ] **Step 1: Создать csproj Host**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus.csproj`:
+Create `$CONN/Control.Connector.UsrModbus/Control.Connector.UsrModbus.csproj`:
 ```xml
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
@@ -176,12 +176,12 @@ Create `$CONN/Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus.csproj`:
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>Wintime.Connector.UsrModbus</RootNamespace>
-    <AssemblyName>Wintime.Connector.UsrModbus</AssemblyName>
+    <RootNamespace>Control.Connector.UsrModbus</RootNamespace>
+    <AssemblyName>Control.Connector.UsrModbus</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Wintime.Connector.UsrModbus.Tests" />
+    <InternalsVisibleTo Include="Control.Connector.UsrModbus.Tests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -190,7 +190,7 @@ Create `$CONN/Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus.csproj`:
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Wintime.Connector.UsrModbus.Core\Wintime.Connector.UsrModbus.Core.csproj" />
+    <ProjectReference Include="..\Control.Connector.UsrModbus.Core\Control.Connector.UsrModbus.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -202,9 +202,9 @@ Create `$CONN/Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus.csproj`:
 
 - [ ] **Step 2: Модели настроек**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Models/Settings.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Models/Settings.cs`:
 ```csharp
-namespace Wintime.Connector.UsrModbus.Models;
+namespace Control.Connector.UsrModbus.Models;
 
 /// <summary>Настройки подключения к MQTT-брокеру Control.</summary>
 public sealed class MqttSettings
@@ -236,9 +236,9 @@ public sealed class ConnectorSettings
 
 - [ ] **Step 3: Минимальный Program.cs**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Program.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Program.cs`:
 ```csharp
-using Wintime.Connector.UsrModbus.Models;
+using Control.Connector.UsrModbus.Models;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -255,7 +255,7 @@ host.Run();
 
 - [ ] **Step 4: appsettings**
 
-Create `$CONN/Wintime.Connector.UsrModbus/appsettings.json`:
+Create `$CONN/Control.Connector.UsrModbus/appsettings.json`:
 ```json
 {
   "Logging": { "LogLevel": { "Default": "Information", "Microsoft.Hosting.Lifetime": "Information" } },
@@ -274,7 +274,7 @@ Create `$CONN/Wintime.Connector.UsrModbus/appsettings.json`:
 }
 ```
 
-Create `$CONN/Wintime.Connector.UsrModbus/appsettings.Development.json`:
+Create `$CONN/Control.Connector.UsrModbus/appsettings.Development.json`:
 ```json
 {
   "Connector": { "Source": "file", "SourcePath": "samples/machines.json", "ConfigDir": "samples/config" }
@@ -284,9 +284,9 @@ Create `$CONN/Wintime.Connector.UsrModbus/appsettings.Development.json`:
 - [ ] **Step 5: Добавить Host в solution, собрать**
 
 ```bash
-cd "e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
-dotnet sln Wintime.Connector.UsrModbus.slnx add Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus.csproj
-dotnet build Wintime.Connector.UsrModbus.slnx
+cd "e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
+dotnet sln Control.Connector.UsrModbus.slnx add Control.Connector.UsrModbus/Control.Connector.UsrModbus.csproj
+dotnet build Control.Connector.UsrModbus.slnx
 ```
 Expected: build succeeds.
 
@@ -301,21 +301,21 @@ git add -A && git commit -q -m "feat: host skeleton (settings, DI, appsettings)"
 ## Task 3: StateTelemetryMapper (TDD)
 
 **Files:**
-- Create: `$CONN/Wintime.Connector.UsrModbus.Tests/Wintime.Connector.UsrModbus.Tests.csproj`
-- Create: `$CONN/Wintime.Connector.UsrModbus.Tests/StateTelemetryMapperTests.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus/Mapping/StateTelemetryMapper.cs`
-- Modify: `$CONN/Wintime.Connector.UsrModbus.slnx`
+- Create: `$CONN/Control.Connector.UsrModbus.Tests/Control.Connector.UsrModbus.Tests.csproj`
+- Create: `$CONN/Control.Connector.UsrModbus.Tests/StateTelemetryMapperTests.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Mapping/StateTelemetryMapper.cs`
+- Modify: `$CONN/Control.Connector.UsrModbus.slnx`
 
 **Interfaces:**
 - Consumes: `MachineState`, `MachineMode`, `WellKnownFields` (Core, Task 1).
 - Produces:
-  - `Wintime.Connector.UsrModbus.Mapping.TelemetryMessage(string Mode, IReadOnlyDictionary<string,string> Sensors)`
-  - `Wintime.Connector.UsrModbus.Mapping.StateTelemetryMapper.Map(MachineState state) : TelemetryMessage?` (null = не публиковать)
+  - `Control.Connector.UsrModbus.Mapping.TelemetryMessage(string Mode, IReadOnlyDictionary<string,string> Sensors)`
+  - `Control.Connector.UsrModbus.Mapping.StateTelemetryMapper.Map(MachineState state) : TelemetryMessage?` (null = не публиковать)
   - `StateTelemetryMapper.CycleCounterField` = `"cycleCounter"`
 
 - [ ] **Step 1: Создать тест-проект**
 
-Create `$CONN/Wintime.Connector.UsrModbus.Tests/Wintime.Connector.UsrModbus.Tests.csproj`:
+Create `$CONN/Control.Connector.UsrModbus.Tests/Control.Connector.UsrModbus.Tests.csproj`:
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -334,8 +334,8 @@ Create `$CONN/Wintime.Connector.UsrModbus.Tests/Wintime.Connector.UsrModbus.Test
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Wintime.Connector.UsrModbus\Wintime.Connector.UsrModbus.csproj" />
-    <ProjectReference Include="..\Wintime.Connector.UsrModbus.Core\Wintime.Connector.UsrModbus.Core.csproj" />
+    <ProjectReference Include="..\Control.Connector.UsrModbus\Control.Connector.UsrModbus.csproj" />
+    <ProjectReference Include="..\Control.Connector.UsrModbus.Core\Control.Connector.UsrModbus.Core.csproj" />
   </ItemGroup>
 
 </Project>
@@ -343,19 +343,19 @@ Create `$CONN/Wintime.Connector.UsrModbus.Tests/Wintime.Connector.UsrModbus.Test
 
 Run:
 ```bash
-cd "e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
-dotnet sln Wintime.Connector.UsrModbus.slnx add Wintime.Connector.UsrModbus.Tests/Wintime.Connector.UsrModbus.Tests.csproj
+cd "e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
+dotnet sln Control.Connector.UsrModbus.slnx add Control.Connector.UsrModbus.Tests/Control.Connector.UsrModbus.Tests.csproj
 ```
 
 - [ ] **Step 2: Написать падающие тесты**
 
-Create `$CONN/Wintime.Connector.UsrModbus.Tests/StateTelemetryMapperTests.cs`:
+Create `$CONN/Control.Connector.UsrModbus.Tests/StateTelemetryMapperTests.cs`:
 ```csharp
-using Wintime.Connector.UsrModbus.Core;
-using Wintime.Connector.UsrModbus.Mapping;
+using Control.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Mapping;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tests;
+namespace Control.Connector.UsrModbus.Tests;
 
 public class StateTelemetryMapperTests
 {
@@ -420,18 +420,18 @@ public class StateTelemetryMapperTests
 
 Run:
 ```bash
-dotnet test Wintime.Connector.UsrModbus.slnx --filter FullyQualifiedName~StateTelemetryMapperTests
+dotnet test Control.Connector.UsrModbus.slnx --filter FullyQualifiedName~StateTelemetryMapperTests
 ```
 Expected: FAIL — тип `StateTelemetryMapper` не найден (не скомпилируется).
 
 - [ ] **Step 4: Реализовать маппер**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Mapping/StateTelemetryMapper.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Mapping/StateTelemetryMapper.cs`:
 ```csharp
 using System.Globalization;
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Mapping;
+namespace Control.Connector.UsrModbus.Mapping;
 
 /// <summary>Готовое к публикации сообщение телеметрии Control.</summary>
 public sealed record TelemetryMessage(string Mode, IReadOnlyDictionary<string, string> Sensors);
@@ -484,7 +484,7 @@ public static class StateTelemetryMapper
 
 Run:
 ```bash
-dotnet test Wintime.Connector.UsrModbus.slnx --filter FullyQualifiedName~StateTelemetryMapperTests
+dotnet test Control.Connector.UsrModbus.slnx --filter FullyQualifiedName~StateTelemetryMapperTests
 ```
 Expected: PASS (все кейсы).
 
@@ -499,26 +499,26 @@ git add -A && git commit -q -m "feat: StateTelemetryMapper (MachineState -> Cont
 ## Task 4: Источник списка ТПА (IMachineSource: file + api) (TDD)
 
 **Files:**
-- Create: `$CONN/Wintime.Connector.UsrModbus/Models/MachineDescriptor.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus/Api/IMachineSource.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus/Api/MachineParser.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus/Api/FileMachineSource.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus/Api/ControlApiClient.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus.Tests/MachineParserTests.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Models/MachineDescriptor.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Api/IMachineSource.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Api/MachineParser.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Api/FileMachineSource.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Api/ControlApiClient.cs`
+- Create: `$CONN/Control.Connector.UsrModbus.Tests/MachineParserTests.cs`
 
 **Interfaces:**
 - Produces:
-  - `Wintime.Connector.UsrModbus.Models.MachineDescriptor { Guid ImmId; string ImmName; string? ConnectorAlias }`
-  - `Wintime.Connector.UsrModbus.Api.IMachineSource.GetMachinesAsync(CancellationToken) : Task<List<MachineDescriptor>>`
-  - `Wintime.Connector.UsrModbus.Api.MachineParser.Parse(string json) : List<MachineDescriptor>`
+  - `Control.Connector.UsrModbus.Models.MachineDescriptor { Guid ImmId; string ImmName; string? ConnectorAlias }`
+  - `Control.Connector.UsrModbus.Api.IMachineSource.GetMachinesAsync(CancellationToken) : Task<List<MachineDescriptor>>`
+  - `Control.Connector.UsrModbus.Api.MachineParser.Parse(string json) : List<MachineDescriptor>`
   - `FileMachineSource(ConnectorSettings) : IMachineSource`, `ControlApiClient(ConnectorSettings, ILogger<ControlApiClient>) : IMachineSource`
   - `ControlApiClient.ConnectorType` = `"usr-modbus"`
 
 - [ ] **Step 1: Модель и интерфейс**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Models/MachineDescriptor.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Models/MachineDescriptor.cs`:
 ```csharp
-namespace Wintime.Connector.UsrModbus.Models;
+namespace Control.Connector.UsrModbus.Models;
 
 /// <summary>ТПА, полученный от Control: идентификатор + alias для связки с локальным конфигом.</summary>
 public sealed class MachineDescriptor
@@ -529,11 +529,11 @@ public sealed class MachineDescriptor
 }
 ```
 
-Create `$CONN/Wintime.Connector.UsrModbus/Api/IMachineSource.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Api/IMachineSource.cs`:
 ```csharp
-using Wintime.Connector.UsrModbus.Models;
+using Control.Connector.UsrModbus.Models;
 
-namespace Wintime.Connector.UsrModbus.Api;
+namespace Control.Connector.UsrModbus.Api;
 
 public interface IMachineSource
 {
@@ -543,12 +543,12 @@ public interface IMachineSource
 
 - [ ] **Step 2: Написать падающие тесты парсера**
 
-Create `$CONN/Wintime.Connector.UsrModbus.Tests/MachineParserTests.cs`:
+Create `$CONN/Control.Connector.UsrModbus.Tests/MachineParserTests.cs`:
 ```csharp
-using Wintime.Connector.UsrModbus.Api;
+using Control.Connector.UsrModbus.Api;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tests;
+namespace Control.Connector.UsrModbus.Tests;
 
 public class MachineParserTests
 {
@@ -579,19 +579,19 @@ public class MachineParserTests
 
 Run:
 ```bash
-dotnet test Wintime.Connector.UsrModbus.slnx --filter FullyQualifiedName~MachineParserTests
+dotnet test Control.Connector.UsrModbus.slnx --filter FullyQualifiedName~MachineParserTests
 ```
 Expected: FAIL — `MachineParser` не найден.
 
 - [ ] **Step 4: Реализовать парсер**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Api/MachineParser.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Api/MachineParser.cs`:
 ```csharp
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Wintime.Connector.UsrModbus.Models;
+using Control.Connector.UsrModbus.Models;
 
-namespace Wintime.Connector.UsrModbus.Api;
+namespace Control.Connector.UsrModbus.Api;
 
 public static class MachineParser
 {
@@ -626,17 +626,17 @@ public static class MachineParser
 
 Run:
 ```bash
-dotnet test Wintime.Connector.UsrModbus.slnx --filter FullyQualifiedName~MachineParserTests
+dotnet test Control.Connector.UsrModbus.slnx --filter FullyQualifiedName~MachineParserTests
 ```
 Expected: PASS.
 
 - [ ] **Step 6: Реализовать FileMachineSource и ControlApiClient**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Api/FileMachineSource.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Api/FileMachineSource.cs`:
 ```csharp
-using Wintime.Connector.UsrModbus.Models;
+using Control.Connector.UsrModbus.Models;
 
-namespace Wintime.Connector.UsrModbus.Api;
+namespace Control.Connector.UsrModbus.Api;
 
 /// <summary>Список ТПА из локального JSON-файла (Source="file"). Формат — как ответ API.</summary>
 public sealed class FileMachineSource : IMachineSource
@@ -652,13 +652,13 @@ public sealed class FileMachineSource : IMachineSource
 }
 ```
 
-Create `$CONN/Wintime.Connector.UsrModbus/Api/ControlApiClient.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Api/ControlApiClient.cs`:
 ```csharp
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
-using Wintime.Connector.UsrModbus.Models;
+using Control.Connector.UsrModbus.Models;
 
-namespace Wintime.Connector.UsrModbus.Api;
+namespace Control.Connector.UsrModbus.Api;
 
 /// <summary>Список ТПА из Control (Source="api"): GET /api/connectors/usr-modbus/machines.</summary>
 public sealed class ControlApiClient : IMachineSource
@@ -694,7 +694,7 @@ public sealed class ControlApiClient : IMachineSource
 
 Run:
 ```bash
-dotnet build Wintime.Connector.UsrModbus.slnx
+dotnet build Control.Connector.UsrModbus.slnx
 ```
 Expected: build succeeds.
 ```bash
@@ -706,21 +706,21 @@ git add -A && git commit -q -m "feat: IMachineSource (file + Control API) with p
 ## Task 5: AliasConfigLoader (TDD)
 
 **Files:**
-- Create: `$CONN/Wintime.Connector.UsrModbus/Config/AliasConfigLoader.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus.Tests/AliasConfigLoaderTests.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Config/AliasConfigLoader.cs`
+- Create: `$CONN/Control.Connector.UsrModbus.Tests/AliasConfigLoaderTests.cs`
 
 **Interfaces:**
 - Consumes: `ConnectorConfig`, `ConfigLoader.LoadFromFile` (Core, Task 1).
-- Produces: `Wintime.Connector.UsrModbus.Config.AliasConfigLoader.TryLoad(string configDir, string alias, out ConnectorConfig? config) : bool`
+- Produces: `Control.Connector.UsrModbus.Config.AliasConfigLoader.TryLoad(string configDir, string alias, out ConnectorConfig? config) : bool`
 
 - [ ] **Step 1: Написать падающие тесты**
 
-Create `$CONN/Wintime.Connector.UsrModbus.Tests/AliasConfigLoaderTests.cs`:
+Create `$CONN/Control.Connector.UsrModbus.Tests/AliasConfigLoaderTests.cs`:
 ```csharp
-using Wintime.Connector.UsrModbus.Config;
+using Control.Connector.UsrModbus.Config;
 using Xunit;
 
-namespace Wintime.Connector.UsrModbus.Tests;
+namespace Control.Connector.UsrModbus.Tests;
 
 public class AliasConfigLoaderTests : IDisposable
 {
@@ -763,17 +763,17 @@ public class AliasConfigLoaderTests : IDisposable
 
 Run:
 ```bash
-dotnet test Wintime.Connector.UsrModbus.slnx --filter FullyQualifiedName~AliasConfigLoaderTests
+dotnet test Control.Connector.UsrModbus.slnx --filter FullyQualifiedName~AliasConfigLoaderTests
 ```
 Expected: FAIL — `AliasConfigLoader` не найден.
 
 - [ ] **Step 3: Реализовать загрузчик**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Config/AliasConfigLoader.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Config/AliasConfigLoader.cs`:
 ```csharp
-using Wintime.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Core;
 
-namespace Wintime.Connector.UsrModbus.Config;
+namespace Control.Connector.UsrModbus.Config;
 
 /// <summary>Загрузка конфигурации устройства по alias: &lt;configDir&gt;/&lt;alias&gt;.json.</summary>
 public static class AliasConfigLoader
@@ -793,7 +793,7 @@ public static class AliasConfigLoader
 
 Run:
 ```bash
-dotnet test Wintime.Connector.UsrModbus.slnx --filter FullyQualifiedName~AliasConfigLoaderTests
+dotnet test Control.Connector.UsrModbus.slnx --filter FullyQualifiedName~AliasConfigLoaderTests
 ```
 Expected: PASS.
 
@@ -808,27 +808,27 @@ git add -A && git commit -q -m "feat: AliasConfigLoader (config/<alias>.json)"
 ## Task 6: MqttPublisher
 
 **Files:**
-- Create: `$CONN/Wintime.Connector.UsrModbus/Mqtt/MqttPublisher.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/Mqtt/MqttPublisher.cs`
 
 **Interfaces:**
 - Consumes: `MqttSettings` (Task 2), `TelemetryMessage` (Task 3).
 - Produces:
-  - `Wintime.Connector.UsrModbus.Mqtt.MqttPublisher(MqttSettings, ILogger<MqttPublisher>)`
+  - `Control.Connector.UsrModbus.Mqtt.MqttPublisher(MqttSettings, ILogger<MqttPublisher>)`
   - `ConnectAsync(CancellationToken) : Task`
   - `PublishTelemetryAsync(Guid immId, TelemetryMessage message, DateTimeOffset timestamp, CancellationToken) : Task`
   - реализует `IAsyncDisposable`
 
 - [ ] **Step 1: Реализовать паблишер**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Mqtt/MqttPublisher.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Mqtt/MqttPublisher.cs`:
 ```csharp
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
-using Wintime.Connector.UsrModbus.Mapping;
-using Wintime.Connector.UsrModbus.Models;
+using Control.Connector.UsrModbus.Mapping;
+using Control.Connector.UsrModbus.Models;
 
-namespace Wintime.Connector.UsrModbus.Mqtt;
+namespace Control.Connector.UsrModbus.Mqtt;
 
 /// <summary>Тонкий паблишер телеметрии в контракт Control: control/imm/{immId}/telemetry.</summary>
 public sealed class MqttPublisher : IAsyncDisposable
@@ -889,7 +889,7 @@ public sealed class MqttPublisher : IAsyncDisposable
 
 Run:
 ```bash
-dotnet build Wintime.Connector.UsrModbus.slnx
+dotnet build Control.Connector.UsrModbus.slnx
 ```
 Expected: build succeeds.
 ```bash
@@ -901,29 +901,29 @@ git add -A && git commit -q -m "feat: MqttPublisher (Control telemetry contract)
 ## Task 7: Оркестратор мультиустройства + Program wiring
 
 **Files:**
-- Create: `$CONN/Wintime.Connector.UsrModbus/Workers/UsrModbusPollingWorker.cs`
-- Modify: `$CONN/Wintime.Connector.UsrModbus/Program.cs`
-- Create: `$CONN/Wintime.Connector.UsrModbus/samples/machines.json`
-- Create: `$CONN/Wintime.Connector.UsrModbus/samples/config/machine-01.json`
+- Create: `$CONN/Control.Connector.UsrModbus/Workers/UsrModbusPollingWorker.cs`
+- Modify: `$CONN/Control.Connector.UsrModbus/Program.cs`
+- Create: `$CONN/Control.Connector.UsrModbus/samples/machines.json`
+- Create: `$CONN/Control.Connector.UsrModbus/samples/config/machine-01.json`
 
 **Interfaces:**
 - Consumes: `IMachineSource` (Task 4), `AliasConfigLoader` (Task 5), `MqttPublisher` (Task 6), `StateTelemetryMapper` (Task 3), `ConnectorEngine`/`NModbusReader`/`MachineState` (Core).
-- Produces: `Wintime.Connector.UsrModbus.Workers.UsrModbusPollingWorker : BackgroundService`.
+- Produces: `Control.Connector.UsrModbus.Workers.UsrModbusPollingWorker : BackgroundService`.
 
 - [ ] **Step 1: Реализовать воркер**
 
-Create `$CONN/Wintime.Connector.UsrModbus/Workers/UsrModbusPollingWorker.cs`:
+Create `$CONN/Control.Connector.UsrModbus/Workers/UsrModbusPollingWorker.cs`:
 ```csharp
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Wintime.Connector.UsrModbus.Api;
-using Wintime.Connector.UsrModbus.Config;
-using Wintime.Connector.UsrModbus.Core;
-using Wintime.Connector.UsrModbus.Mapping;
-using Wintime.Connector.UsrModbus.Models;
-using Wintime.Connector.UsrModbus.Mqtt;
+using Control.Connector.UsrModbus.Api;
+using Control.Connector.UsrModbus.Config;
+using Control.Connector.UsrModbus.Core;
+using Control.Connector.UsrModbus.Mapping;
+using Control.Connector.UsrModbus.Models;
+using Control.Connector.UsrModbus.Mqtt;
 
-namespace Wintime.Connector.UsrModbus.Workers;
+namespace Control.Connector.UsrModbus.Workers;
 
 /// <summary>
 /// Оркестратор верхнего слоя: тянет список ТПА из Control, поднимает по одному
@@ -1016,12 +1016,12 @@ public sealed class UsrModbusPollingWorker : BackgroundService
 
 - [ ] **Step 2: Дописать Program.cs (DI: источник, паблишер, воркер)**
 
-Replace `$CONN/Wintime.Connector.UsrModbus/Program.cs` полностью:
+Replace `$CONN/Control.Connector.UsrModbus/Program.cs` полностью:
 ```csharp
-using Wintime.Connector.UsrModbus.Api;
-using Wintime.Connector.UsrModbus.Models;
-using Wintime.Connector.UsrModbus.Mqtt;
-using Wintime.Connector.UsrModbus.Workers;
+using Control.Connector.UsrModbus.Api;
+using Control.Connector.UsrModbus.Models;
+using Control.Connector.UsrModbus.Mqtt;
+using Control.Connector.UsrModbus.Workers;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -1046,14 +1046,14 @@ host.Run();
 
 - [ ] **Step 3: Примеры конфигурации**
 
-Create `$CONN/Wintime.Connector.UsrModbus/samples/machines.json`:
+Create `$CONN/Control.Connector.UsrModbus/samples/machines.json`:
 ```json
 [
   { "immId": "11111111-1111-1111-1111-111111111111", "immName": "BM180-MT #1", "connectorAlias": "machine-01" }
 ]
 ```
 
-Create `$CONN/Wintime.Connector.UsrModbus/samples/config/machine-01.json` (формат ядра; см. `samples/connector.json` в code_new):
+Create `$CONN/Control.Connector.UsrModbus/samples/config/machine-01.json` (формат ядра; см. `samples/connector.json` в code_new):
 ```json
 {
   "device": { "host": "192.168.0.7", "port": 502, "unitId": 17, "pollIntervalMs": 500, "timeoutMs": 1000 },
@@ -1079,9 +1079,9 @@ Create `$CONN/Wintime.Connector.UsrModbus/samples/config/machine-01.json` (фо�
 
 Run:
 ```bash
-cd "e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
-dotnet build Wintime.Connector.UsrModbus.slnx
-dotnet test  Wintime.Connector.UsrModbus.slnx
+cd "e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
+dotnet build Control.Connector.UsrModbus.slnx
+dotnet test  Control.Connector.UsrModbus.slnx
 ```
 Expected: build succeeds; все тесты (ядро + Host-слой) PASS.
 
@@ -1090,7 +1090,7 @@ Expected: build succeeds; все тесты (ядро + Host-слой) PASS.
 Требует запущенного MQTT-брокера и хотя бы одного достижимого USR (или Modbus-эмулятора) на `192.168.0.7:502`. Если железа нет — пропустить, отметив это.
 Run:
 ```bash
-cd "e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus"
+cd "e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus/Control.Connector.UsrModbus"
 DOTNET_ENVIRONMENT=Development dotnet run
 ```
 Expected: в логах `MQTT connected...`, `[BM180-MT #1] polling 192.168.0.7:502 ...`; при живом устройстве в брокере появляются сообщения в `control/imm/11111111-.../telemetry`. Проверить подписчиком (напр. `mosquitto_sub -t 'control/imm/#' -v`): payload содержит `timestamp`, `mode`, `sensors.cycleCounter`.
@@ -1120,7 +1120,7 @@ Create `$CONN/Dockerfile`:
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 COPY . .
-RUN dotnet publish Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus.csproj \
+RUN dotnet publish Control.Connector.UsrModbus/Control.Connector.UsrModbus.csproj \
     -c Release -o /app
 
 # --- runtime ---
@@ -1129,7 +1129,7 @@ WORKDIR /app
 COPY --from=build /app ./
 # Конфигурации устройств и список ТПА монтируются volume'ом в /app/config и /app/appsettings.*.
 # Секреты (ApiKey, брокер) — через переменные окружения Connector__ApiKey, Mqtt__BrokerHost и т.п.
-ENTRYPOINT ["dotnet", "Wintime.Connector.UsrModbus.dll"]
+ENTRYPOINT ["dotnet", "Control.Connector.UsrModbus.dll"]
 ```
 
 Create `$CONN/.dockerignore`:
@@ -1143,16 +1143,16 @@ Create `$CONN/.dockerignore`:
 
 Run:
 ```bash
-cd "e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
-docker build -t wintime-connector-usrmodbus:dev .
+cd "e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
+docker build -t control-connector-usrmodbus:dev .
 ```
-Expected: образ собирается без ошибок. Если Docker недоступен в среде — вместо этого проверить публикацию: `dotnet publish Wintime.Connector.UsrModbus/Wintime.Connector.UsrModbus.csproj -c Release -o /tmp/app` (успешно).
+Expected: образ собирается без ошибок. Если Docker недоступен в среде — вместо этого проверить публикацию: `dotnet publish Control.Connector.UsrModbus/Control.Connector.UsrModbus.csproj -c Release -o /tmp/app` (успешно).
 
 - [ ] **Step 3: Дописать CLAUDE.md (Host-слой)**
 
 Добавить в конец `$CONN/CLAUDE.md` раздел:
 ```markdown
-## Host-слой (Wintime.Connector.UsrModbus)
+## Host-слой (Control.Connector.UsrModbus)
 
 Верхний слой над ядром: интеграция с Control.
 - Источник ТПА: `IMachineSource` — `ControlApiClient` (GET /api/connectors/usr-modbus/machines,
@@ -1165,7 +1165,7 @@ Expected: образ собирается без ошибок. Если Docker �
 - `MqttPublisher`: топик `control/imm/{immId}/telemetry`, payload `{timestamp, mode, sensors}`.
 
 Запуск: `dotnet run` (env `DOTNET_ENVIRONMENT=Development` → Source=file, samples).
-Контейнер: `docker build -t wintime-connector-usrmodbus .`; конфиг устройств — volume в /app/config,
+Контейнер: `docker build -t control-connector-usrmodbus .`; конфиг устройств — volume в /app/config,
 секреты — env (`Connector__ApiKey`, `Mqtt__BrokerHost`).
 ```
 
@@ -1173,8 +1173,8 @@ Expected: образ собирается без ошибок. Если Docker �
 
 Run:
 ```bash
-cd "e:/Projects/Control/Sources/Connectors/Wintime.Connector.UsrModbus"
-dotnet build Wintime.Connector.UsrModbus.slnx && dotnet test Wintime.Connector.UsrModbus.slnx
+cd "e:/Projects/Control/Sources/Connectors/Control.Connector.UsrModbus"
+dotnet build Control.Connector.UsrModbus.slnx && dotnet test Control.Connector.UsrModbus.slnx
 ```
 Expected: зелёные.
 ```bash
@@ -1185,4 +1185,4 @@ git add -A && git commit -q -m "chore: Dockerfile + connector docs"
 
 ## Итог
 
-После задачи 8: кроссплатформенный коннектор `Wintime.Connector.UsrModbus` — переиспользует замороженное ядро, публикует состояние множества ТПА в контракт телеметрии Control, конфигурируется каталогом `config/<alias>.json` и `appsettings`/env, собирается в Docker-образ. Все чистые единицы (маппер, парсер, загрузчик) покрыты юнит-тестами; воркер/паблишер проверяются сборкой и ручным smoke-тестом. **Подзадача 2 (Тестер/калибровка)** — отдельным планом.
+После задачи 8: кроссплатформенный коннектор `Control.Connector.UsrModbus` — переиспользует замороженное ядро, публикует состояние множества ТПА в контракт телеметрии Control, конфигурируется каталогом `config/<alias>.json` и `appsettings`/env, собирается в Docker-образ. Все чистые единицы (маппер, парсер, загрузчик) покрыты юнит-тестами; воркер/паблишер проверяются сборкой и ручным smoke-тестом. **Подзадача 2 (Тестер/калибровка)** — отдельным планом.

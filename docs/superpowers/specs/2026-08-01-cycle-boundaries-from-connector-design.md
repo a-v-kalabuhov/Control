@@ -5,7 +5,7 @@
 `cycleStart`/`cycleEnd` заменён более полным MQTT-контрактом v2 (коннектор сам детектирует
 цикл целиком и передаёт готовые блоки, а не две точки времени для пересборки на стороне
 Control). Документ сохранён для истории решения, реализовывать не нужно.
-**Область:** `Control` + `Sources/Connectors/Wintime.Connector.UsrModbus` (отдельная работа)
+**Область:** `Control` + `Sources/Connectors/Control.Connector.UsrModbus` (отдельная работа)
 **Отменяет части:** `2026-08-01-work-mode-and-two-level-cycle-design.md` — разделы «Контракт с
 коннектором» (163–170) и «Чего перенос не даёт» (227–231)
 
@@ -143,7 +143,7 @@ Control вычисляет длительность цикла литья, хо�
 
 ## Сторона коннектора
 
-Реализация — отдельная работа в приватном репозитории `Sources/Connectors/Wintime.Connector.UsrModbus`,
+Реализация — отдельная работа в приватном репозитории `Sources/Connectors/Control.Connector.UsrModbus`,
 за границей этой спеки. Требуемое поведение:
 
 1. Признак штатного завершения цикла: `EjectorFwdReached ↑` → `MouldOpened ↑`

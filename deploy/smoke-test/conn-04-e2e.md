@@ -32,14 +32,14 @@ dotnet run --project Control.API --no-launch-profile --urls http://localhost:505
 ```powershell
 $env:Connector__Source = "control"
 $env:Connector__InstallationId = "11111111-1111-1111-1111-111111111111"
-$env:Connector__ConfigDir = "..\Wintime.Connector.UsrModbus.Emulator\config"   # alias machine-01
+$env:Connector__ConfigDir = "..\Control.Connector.UsrModbus.Emulator\config"   # alias machine-01
 $env:Connector__BootstrapCachePath = "<каталог>\cache.json"                    # вне репозитория
 $env:Mqtt__BrokerHost = "localhost"
-dotnet run --project Wintime.Connector.UsrModbus --no-launch-profile
+dotnet run --project Control.Connector.UsrModbus --no-launch-profile
 ```
 
 Эмулятор (отдельное окно, интерактивный TUI):
-`dotnet run --project Wintime.Connector.UsrModbus.Emulator -- --config-dir Wintime.Connector.UsrModbus.Emulator\config`.
+`dotnet run --project Control.Connector.UsrModbus.Emulator -- --config-dir Control.Connector.UsrModbus.Emulator\config`.
 
 Наблюдение за служебным обменом:
 `docker exec wtctrl-dev-mosquitto mosquitto_sub -t "control/connectors/usr-modbus/bootstrap/#" -v`.
@@ -55,7 +55,7 @@ dotnet run --project Wintime.Connector.UsrModbus --no-launch-profile
 3. Коннектор: `Connector__InstallationId` — тот же GUID; в bootstrap-ответе поле `installationId`.
 
 Ожидается: везде один GUID. Затем поставщик выпускает лицензию CLI на этот GUID **production**-ключом
-(`Wintime.Connector.UsrModbus.LicenseCli issue …`, см. `docs/licensing/SUPPLIER.md` коннектора) с
+(`Control.Connector.UsrModbus.LicenseCli issue …`, см. `docs/licensing/SUPPLIER.md` коннектора) с
 `--imm-ids` = GUID ТПА стенда.
 
 ## 2. Без лицензии
