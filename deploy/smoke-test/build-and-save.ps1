@@ -1,8 +1,9 @@
 param(
     # Явный путь к репозиторию коннектора относительно этого скрипта (deploy/smoke-test)
     [string]$ConnectorRepo,
-    # Ветка, тег или коммит коннектора и эмулятора. origin/master — по последнему git fetch
-    [string]$ConnectorRef = "origin/master"
+    # Ветка, тег или коммит коннектора и эмулятора. По умолчанию — текущая ветка репозитория коннектора:
+    # smoke-стенд проверяет изменения до их слияния в master
+    [string]$ConnectorRef = "HEAD"
 )
 
 function Resolve-ConnectorRepository {
@@ -35,6 +36,16 @@ $ScriptDir   = $PSScriptRoot
 $ControlRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path   # корень репо Control
 $ConnRoot    = Resolve-ConnectorRepository -ControlRoot $ControlRoot -ScriptDir $ScriptDir -Override $ConnectorRepo
 
+# Что именно проверяем: Control — рабочая папка как есть, коннектор и эмулятор — последний коммит ветки
+$connCommit = git -C $ConnRoot rev-parse --short "$ConnectorRef^{commit}"
+$connName   = $ConnectorRef -eq "HEAD" ? (git -C $ConnRoot rev-parse --abbrev-ref HEAD) : $ConnectorRef
+Write-Host "Control:   $(git -C $ControlRoot rev-parse --abbrev-ref HEAD), $(git -C $ControlRoot rev-parse --short HEAD) + незакоммиченные правки, если есть"
+Write-Host "Коннектор: $connName, $connCommit"
+if ($ConnectorRef -eq "HEAD" -and (git -C $ConnRoot status --porcelain)) {
+    Write-Warning "В репозитории коннектора есть незакоммиченные файлы, в образы они не попадут:"
+    git -C $ConnRoot status --short
+}
+
 Write-Host "==> 1/8 Сборка фронта API..."
 Push-Location (Join-Path $ControlRoot "Wintime-Control-Frontend")
 npm ci
@@ -59,19 +70,18 @@ dotnet publish Wintime.Control.DemoTools -c Release -o .\publish\demo-tools /p:U
 docker build -f Wintime.Control.DemoTools\Dockerfile.prod -t wintime/demo-tools:smoke-test .
 Pop-Location
 
-# Коннектор и эмулятор — из зафиксированного состояния ветки, а не из рабочей папки: там могут быть
-# незапушенные мержи и незакоммиченные файлы. Checkout репозитория коннектора не меняется.
-$connCommit = git -C $ConnRoot rev-parse --short "$ConnectorRef^{commit}"
+# Коннектор и эмулятор — из коммита, чтобы образ соответствовал известной версии.
+# Checkout репозитория коннектора не меняется.
 $connSrc = Join-Path ([IO.Path]::GetTempPath()) "wtctrl-connector-$connCommit-$PID"
 New-Item -ItemType Directory -Force $connSrc | Out-Null
 try {
     git -C $ConnRoot archive --format=zip -o "$connSrc.zip" $connCommit
     Expand-Archive "$connSrc.zip" $connSrc -Force
 
-    Write-Host "==> 5/8 Образ коннектора ($ConnectorRef, $connCommit)..."
+    Write-Host "==> 5/8 Образ коннектора ($connName, $connCommit)..."
     docker build -f (Join-Path $connSrc "Dockerfile") -t wintime/connector:smoke-test $connSrc
 
-    Write-Host "==> 6/8 Образ эмулятора Borche ($ConnectorRef, $connCommit)..."
+    Write-Host "==> 6/8 Образ эмулятора Borche ($connName, $connCommit)..."
     docker build -f (Join-Path $connSrc "Dockerfile.emulator") -t wintime/emulator:smoke-test $connSrc
 }
 finally {
