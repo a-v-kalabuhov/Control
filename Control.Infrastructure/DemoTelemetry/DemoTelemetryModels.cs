@@ -21,3 +21,14 @@ public enum DemoPhase { Closing, InjectionStart, InjectionEnd, Cooling, Opening,
 public sealed record DemoTelemetryMessage(Guid ImmId, DateTime TimestampUtc, string Mode, DemoPhase Phase,
     decimal InjectionPosition, decimal MoldPosition, int CycleCounter,
     CycleSnapshot? CurrentCycle, CompletedCycleSnapshot? LastCycle);
+
+/// <summary>Выпуск с учётом только что закрытого цикла, ещё не отражённого в <c>ActualQuantity</c>.</summary>
+public sealed record DemoExpectedOutput(Guid TaskId, int Quantity, DateTime UntilUtc);
+
+/// <summary>Состояние станка в памяти эмулятора.</summary>
+/// <param name="Mode">Последний опубликованный режим; <c>null</c> — сообщений ещё не было.</param>
+/// <param name="Phase">Фаза в последнем опубликованном сообщении.</param>
+public sealed record DemoMachineState(
+    string? Mode, int LastNumber, DateTime? NextStartUtc, DemoCyclePlan? Cycle, DemoPhase Phase,
+    CompletedCycleSnapshot? LastCycle, DemoExpectedOutput? Expected, DateTime? PublishedAtUtc);
+
