@@ -129,12 +129,11 @@ public class DemoTelemetryServiceTests
     {
         _source.Imms = [Snapshot(Job())];
         await RunFor(5);
-        var before = _publisher.Sent.Count;
 
         _source.Broken = true;
         await RunFor(1); // до очередного опроса
         var reads = _source.Reads;
-        before = _publisher.Sent.Count;
+        var before = _publisher.Sent.Count;
         await RunFor(30);
 
         (_source.Reads - reads).Should().BeInRange(1, 16);
@@ -210,6 +209,61 @@ public class DemoTelemetryServiceTests
         _publisher.Sent.Skip(before).First(m => m.Mode == mode).At.Should().BeOnOrBefore(changed.AddSeconds(3));
     }
 
+    [Fact]
+    public async Task Unexpected_tick_errors_log_once_per_series_and_do_not_stop_service()
+    {
+        _source.Imms = [Snapshot(Job())];
+        var ticks = new SemaphoreSlim(0);
+        var broken = true;
+        _publisher.OnConnect = _ =>
+        {
+            ticks.Release();
+            return broken ? throw new InvalidOperationException("сбой такта") : Task.FromResult(true);
+        };
+
+        // Дождаться начала такта: предыдущий к этому моменту закончен.
+        async Task NextTicks(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                _time.Advance(Tick);
+                (await ticks.WaitAsync(TimeSpan.FromSeconds(10))).Should().BeTrue("служба должна продолжать такты");
+            }
+        }
+
+        await _sut.StartAsync(CancellationToken.None);
+        (await ticks.WaitAsync(TimeSpan.FromSeconds(10))).Should().BeTrue();
+        await NextTicks(3);
+        _logger.Count(LogLevel.Error).Should().Be(1);
+        _publisher.Sent.Should().BeEmpty();
+
+        broken = false;
+        await NextTicks(3);
+        _publisher.Sent.Should().NotBeEmpty();
+
+        broken = true;
+        await NextTicks(3);
+        await _sut.StopAsync(CancellationToken.None);
+
+        _logger.Count(LogLevel.Error).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Cancellation_during_tick_ends_quietly()
+    {
+        _publisher.OnConnect = async ct =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return true;
+        };
+        await _sut.StartAsync(CancellationToken.None);
+
+        await _sut.StopAsync(CancellationToken.None);
+
+        _sut.ExecuteTask!.IsCompletedSuccessfully.Should().BeTrue();
+        _logger.Count(LogLevel.Error).Should().Be(0);
+    }
+
     private sealed record Cycle(int Number, DateTime Start, DateTime End);
 
     private sealed record Message(DateTime At, string Mode, int? CurrentNumber, Cycle? LastCycle)
@@ -257,11 +311,13 @@ public class DemoTelemetryServiceTests
     {
         public bool Connected { get; set; } = true;
         public Func<Message, bool> Fails { get; set; } = _ => false;
+        public Func<CancellationToken, Task<bool>>? OnConnect { get; set; }
         public Action<Message> OnSent { get; set; } = _ => { };
         public List<Message> Sent { get; } = [];
         public List<Message> Failed { get; } = [];
 
-        public Task<bool> EnsureConnectedAsync(CancellationToken ct) => Task.FromResult(Connected);
+        public Task<bool> EnsureConnectedAsync(CancellationToken ct) =>
+            OnConnect?.Invoke(ct) ?? Task.FromResult(Connected);
 
         public Task PublishAsync(Guid immId, string payload, CancellationToken ct)
         {

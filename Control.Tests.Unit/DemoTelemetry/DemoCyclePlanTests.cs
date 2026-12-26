@@ -46,12 +46,12 @@ public class DemoCyclePlanTests
         var random = new Random(1);
         var task = TaskWith(100);
 
-        for (var i = 0; i < 1000; i++)
-        {
-            DemoCyclePlan.RandomDuration(task, random)
-                .Should().BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(97))
-                .And.BeLessThanOrEqualTo(TimeSpan.FromSeconds(103));
-        }
+        var samples = Enumerable.Range(0, 1000)
+            .Select(_ => DemoCyclePlan.RandomDuration(task, random).TotalSeconds)
+            .ToList();
+
+        samples.Should().OnlyContain(s => s >= 97 && s <= 103);
+        samples.Should().Contain(s => s < 98).And.Contain(s => s > 102);
     }
 
     [Fact]

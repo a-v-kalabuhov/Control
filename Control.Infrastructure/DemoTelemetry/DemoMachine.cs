@@ -143,7 +143,7 @@ public static class DemoMachine
             : null;
         var (injection, mold) = DemoTelemetryPayload.Positions(phase, state.Cycle?.Cushion, random);
         var message = new DemoTelemetryMessage(immId,
-            nowUtc.AddTicks(-(nowUtc.Ticks % TimeSpan.TicksPerMillisecond)),
+            DemoCyclePlan.TruncateToMilliseconds(nowUtc),
             mode, phase, injection, mold, state.LastNumber, current, state.LastCycle);
 
         return (state with { Mode = mode, Phase = phase, PublishedAtUtc = nowUtc }, message);

@@ -341,6 +341,11 @@ public class DemoMachineTests
         DemoMachine.NeedsFreshSnapshot(state, At(10)).Should().BeFalse();
         DemoMachine.NeedsFreshSnapshot(state, At(21)).Should().BeTrue();
 
+        // Цикл пора закрывать, но с прошлого сообщения не прошло 500 мс: шаг его всё равно не закроет.
+        var justPublished = state with { PublishedAtUtc = At(21) };
+        DemoMachine.NeedsFreshSnapshot(justPublished, At(21.4)).Should().BeFalse();
+        DemoMachine.NeedsFreshSnapshot(justPublished, At(21.5)).Should().BeTrue();
+
         var (closed, _) = DemoMachine.Step(state, snapshot, At(21), _random);
         DemoMachine.NeedsFreshSnapshot(closed, At(21.2)).Should().BeFalse();
         DemoMachine.NeedsFreshSnapshot(closed, At(23)).Should().BeTrue();

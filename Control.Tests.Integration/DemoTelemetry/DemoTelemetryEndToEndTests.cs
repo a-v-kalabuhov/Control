@@ -67,7 +67,7 @@ public class DemoTelemetryEndToEndTests : IClassFixture<DemoTelemetryFactory>
     {
         var (immId, task) = await CreateTaskInProgressAsync(planQuantity: 3);
 
-        await WaitUntilAsync(async db =>
+        await WaitUntilAsync("выпуск 4 и статус Idle", immId, task.Id, async db =>
             await QuantityAsync(db, task.Id) == 4 && await StatusAsync(db, immId) == ImmStatus.Idle);
 
         await InDbAsync(async db =>
@@ -95,7 +95,7 @@ public class DemoTelemetryEndToEndTests : IClassFixture<DemoTelemetryFactory>
             await db.SaveChangesAsync();
         });
 
-        await WaitUntilAsync(async db =>
+        await WaitUntilAsync("выпуск 6 и статус Idle после увеличения плана", immId, task.Id, async db =>
             await QuantityAsync(db, task.Id) == 6 && await StatusAsync(db, immId) == ImmStatus.Idle);
 
         await InDbAsync(async db =>
@@ -107,9 +107,9 @@ public class DemoTelemetryEndToEndTests : IClassFixture<DemoTelemetryFactory>
     {
         var minuteAgo = DateTime.UtcNow.AddMinutes(-1);
         var start = minuteAgo.AddTicks(-(minuteAgo.Ticks % TimeSpan.TicksPerMillisecond));
-        var (immId, _) = await CreateTaskInProgressAsync(planQuantity: 1000, openCycle: (7, start));
+        var (immId, task) = await CreateTaskInProgressAsync(planQuantity: 1000, openCycle: (7, start));
 
-        await WaitUntilAsync(async db =>
+        await WaitUntilAsync("цикл 8", immId, task.Id, async db =>
             (await CyclesAsync(db, immId)).Any(c => c.CycleNumber == 8));
 
         await InDbAsync(async db =>
@@ -126,7 +126,7 @@ public class DemoTelemetryEndToEndTests : IClassFixture<DemoTelemetryFactory>
     {
         var (immId, task) = await CreateTaskInProgressAsync(planQuantity: 1000, cycleSeconds: 20);
 
-        await WaitUntilAsync(async db =>
+        await WaitUntilAsync("открытый цикл и статус Auto", immId, task.Id, async db =>
             (await CyclesAsync(db, immId)).Any(c => c.EndTime == null)
             && await StatusAsync(db, immId) == ImmStatus.Auto);
 
@@ -137,7 +137,8 @@ public class DemoTelemetryEndToEndTests : IClassFixture<DemoTelemetryFactory>
             await db.SaveChangesAsync();
         });
 
-        await WaitUntilAsync(async db => await StatusAsync(db, immId) == ImmStatus.Idle);
+        await WaitUntilAsync("статус Idle после завершения задания", immId, task.Id,
+            async db => await StatusAsync(db, immId) == ImmStatus.Idle);
 
         await InDbAsync(async db =>
         {
@@ -153,7 +154,8 @@ public class DemoTelemetryEndToEndTests : IClassFixture<DemoTelemetryFactory>
     {
         var immId = await _f.CreateFreshImmAsync();
 
-        await WaitUntilAsync(async db => await StatusAsync(db, immId) == ImmStatus.Idle);
+        await WaitUntilAsync("статус Idle у ТПА без задания", immId, null,
+            async db => await StatusAsync(db, immId) == ImmStatus.Idle);
 
         await InDbAsync(async db => (await CyclesAsync(db, immId)).Should().BeEmpty());
     }
@@ -222,7 +224,8 @@ public class DemoTelemetryEndToEndTests : IClassFixture<DemoTelemetryFactory>
         await action(scope.ServiceProvider.GetRequiredService<ControlDbContext>());
     }
 
-    private async Task WaitUntilAsync(Func<ControlDbContext, Task<bool>> condition)
+    private async Task WaitUntilAsync(string expected, Guid immId, Guid? taskId,
+        Func<ControlDbContext, Task<bool>> condition)
     {
         var deadline = DateTime.UtcNow + WaitLimit;
         while (true)
@@ -231,8 +234,23 @@ public class DemoTelemetryEndToEndTests : IClassFixture<DemoTelemetryFactory>
             await InDbAsync(async db => met = await condition(db));
             if (met) return;
 
-            DateTime.UtcNow.Should().BeBefore(deadline, "условие должно выполниться за отведённое время");
+            if (DateTime.UtcNow >= deadline)
+                Assert.Fail($"Не дождались за {WaitLimit.TotalSeconds} с: {expected}. {await DescribeAsync(immId, taskId)}");
             await Task.Delay(200);
         }
+    }
+
+    private async Task<string> DescribeAsync(Guid immId, Guid? taskId)
+    {
+        var description = string.Empty;
+        await InDbAsync(async db =>
+        {
+            var status = await StatusAsync(db, immId) ?? "нет";
+            var quantity = taskId is { } id ? (await QuantityAsync(db, id)).ToString() : "нет задания";
+            var cycles = (await CyclesAsync(db, immId))
+                .Select(c => $"№{c.CycleNumber} {c.StartTime:HH:mm:ss.fff}–{c.EndTime?.ToString("HH:mm:ss.fff") ?? "открыт"}");
+            description = $"Статус: {status}; ActualQuantity: {quantity}; циклы: [{string.Join(", ", cycles)}]";
+        });
+        return description;
     }
 }

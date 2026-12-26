@@ -46,6 +46,6 @@ public sealed record DemoCyclePlan(int Number, Guid TaskId, int Cavities, DateTi
         return nowUtc >= InjectionStartUtc ? DemoPhase.InjectionStart : DemoPhase.Closing;
     }
 
-    private static DateTime TruncateToMilliseconds(DateTime value) =>
+    internal static DateTime TruncateToMilliseconds(DateTime value) =>
         value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMillisecond));
 }
