@@ -1,0 +1,181 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Control.Core.DTOs.Report;
+using Control.Core.Entities;
+using Control.Core.Interfaces;
+using Control.Core.Policies;
+using Control.Infrastructure.Data;
+
+namespace Control.Infrastructure.Reports;
+
+/// <summary>
+/// Загрузка данных отчёта о расходе материалов (BL-57): закрытые сменные рапорты, циклы вне рапортов
+/// и задания периода. Расчёт — в <see cref="MaterialConsumptionReportBuilder"/>. В БД ничего не пишет.
+/// </summary>
+public class MaterialConsumptionReportService : IMaterialConsumptionReportService
+{
+    private readonly ControlDbContext _context;
+    private readonly IFactoryClock _clock;
+
+    public MaterialConsumptionReportService(ControlDbContext context, IFactoryClock clock)
+    {
+        _context = context;
+        _clock = clock;
+    }
+
+    /// <summary>Строка закрытого рапорта и выпуск по циклам задания в окне той же смены.</summary>
+    private sealed record ClosedRow(ShiftClosureEntry Entry, DateOnly ShiftDate, int ShiftNumber, int CyclesQuantity);
+
+    /// <summary>Факт задания вне закрытых рапортов.</summary>
+    private sealed record Preliminary(Guid TaskId, int Cycles, long Quantity);
+
+    public async Task<MaterialConsumptionReportDto> GetAsync(DateOnly dateFrom, DateOnly dateTo,
+        CancellationToken ct = default)
+    {
+        if (dateFrom > dateTo)
+            throw new ArgumentException("Дата начала периода позже даты окончания");
+
+        var now = _clock.UtcNow;
+
+        // Один снимок на все чтения: закрытие смены между запросами не должно
+        // ни потерять её расход, ни посчитать его дважды.
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+
+        var dayAfter = dateTo.AddDays(1);
+        var savedDays = await _context.ShiftPlanDays.AsNoTracking()
+            .Include(d => d.Items).ThenInclude(i => i.Closure)
+            .Where(d => d.ShiftDate >= dateFrom && d.ShiftDate <= dayAfter)
+            .ToListAsync(ct);
+        var shifts = await _context.Shifts.AsNoTracking().ToListAsync(ct);
+        var period = MaterialReportPeriod.Resolve(dateFrom, dateTo, savedDays, shifts, now);
+
+        var closedRows = await LoadClosedRowsAsync(dateFrom, dateTo, ct);
+        var preliminary = await LoadPreliminaryAsync(period, ct);
+        var tasks = await LoadTasksAsync(period,
+            closedRows.Select(r => r.Entry.ShiftTaskId).Concat(preliminary.Select(p => p.TaskId)), ct);
+
+        await transaction.CommitAsync(ct);
+
+        var closedWindows = savedDays
+            .Where(d => d.ShiftDate <= dateTo)
+            .SelectMany(d => d.Items)
+            .Where(i => i.Closure is { State: ShiftClosureState.Closed })
+            .Select(i => new ClosedShiftWindow(i.StartAtUtc,
+                i.Closure!.ClosedAt < i.EndAtUtc ? i.Closure.ClosedAt.Value : i.EndAtUtc))
+            .ToList();
+
+        var closedByTask = closedRows.ToLookup(r => r.Entry.ShiftTaskId);
+        var preliminaryByTask = preliminary.ToDictionary(p => p.TaskId);
+        var reportTasks = tasks
+            .Select(t => ToReportTask(t, period, now, closedWindows, closedByTask[t.Id],
+                preliminaryByTask.GetValueOrDefault(t.Id)))
+            .ToList();
+
+        var materials = tasks
+            .SelectMany(t => t.RecipeIngredients)
+            .Select(i => i.Material!)
+            .DistinctBy(m => m.Id)
+            .ToDictionary(m => m.Id, m => new MaterialInfo(m.Id, m.Name, m.Article, m.Type, m.IsActive));
+
+        return MaterialConsumptionReportBuilder.Build(dateFrom, dateTo, period.UnclosedShiftCount,
+            reportTasks, materials);
+    }
+
+    private async Task<List<ClosedRow>> LoadClosedRowsAsync(DateOnly dateFrom, DateOnly dateTo,
+        CancellationToken ct) =>
+        await _context.ShiftClosureEntries.AsNoTracking()
+            .Where(e => e.ShiftClosure.State == ShiftClosureState.Closed
+                        && e.ShiftClosure.ShiftPlanItem.Day.ShiftDate >= dateFrom
+                        && e.ShiftClosure.ShiftPlanItem.Day.ShiftDate <= dateTo)
+            .Select(e => new ClosedRow(
+                e,
+                e.ShiftClosure.ShiftPlanItem.Day.ShiftDate,
+                e.ShiftClosure.ShiftPlanItem.Position,
+                _context.ImmCycles
+                    .Where(c => c.TaskId == e.ShiftTaskId && c.IsSuccessful && c.EndTime != null
+                                && c.EndTime >= e.ShiftClosure.ShiftPlanItem.StartAtUtc
+                                && c.EndTime < e.ShiftClosure.ShiftPlanItem.EndAtUtc
+                                && c.EndTime < e.ShiftClosure.ClosedAt)
+                    .Sum(c => (int?)(c.Cavities > 0 ? c.Cavities : c.Mold!.Cavities)) ?? 0))
+            .ToListAsync(ct);
+
+    /// <summary>
+    /// Успешные циклы периода, не вошедшие ни в один закрытый рапорт, — агрегатом по заданиям.
+    /// Соединение идёт от заданий, чтобы работал индекс циклов <c>(TaskId, EndTime)</c>.
+    /// </summary>
+    private async Task<List<Preliminary>> LoadPreliminaryAsync(MaterialReportPeriod period, CancellationToken ct)
+    {
+        var start = period.StartUtc;
+        var end = period.EndUtc;
+
+        var cycles =
+            from t in _context.ShiftTasks
+            join c in _context.ImmCycles on (Guid?)t.Id equals c.TaskId
+            where c.IsSuccessful && c.EndTime != null && c.EndTime >= start && c.EndTime < end
+                  && !_context.ShiftClosureEntries.Any(e => e.ShiftTaskId == t.Id
+                      && e.ShiftClosure.State == ShiftClosureState.Closed
+                      && c.EndTime >= e.ShiftClosure.ShiftPlanItem.StartAtUtc
+                      && c.EndTime < e.ShiftClosure.ShiftPlanItem.EndAtUtc
+                      && c.EndTime < e.ShiftClosure.ClosedAt)
+            select new { TaskId = t.Id, Quantity = (long)(c.Cavities > 0 ? c.Cavities : c.Mold!.Cavities) };
+
+        var rows = await cycles
+            .GroupBy(x => x.TaskId)
+            .Select(g => new { TaskId = g.Key, Cycles = g.Count(), Quantity = g.Sum(x => x.Quantity) })
+            .ToListAsync(ct);
+
+        return rows.Select(r => new Preliminary(r.TaskId, r.Cycles, r.Quantity)).ToList();
+    }
+
+    /// <summary>Задания, активные в периоде, и задания с фактом — даже если их окно вне периода.</summary>
+    private async Task<List<ShiftTask>> LoadTasksAsync(MaterialReportPeriod period, IEnumerable<Guid> factTaskIds,
+        CancellationToken ct)
+    {
+        var query = _context.ShiftTasks.AsNoTracking()
+            .Include(t => t.Imm)
+            .Include(t => t.Product)
+            .Include(t => t.RecipeIngredients).ThenInclude(i => i.Material);
+
+        var tasks = await query
+            .Where(TaskActivityWindow.OverlapsPeriod(period.StartUtc, period.EndUtc))
+            .ToListAsync(ct);
+
+        var missing = factTaskIds.Except(tasks.Select(t => t.Id)).ToList();
+        if (missing.Count > 0)
+            tasks.AddRange(await query.Where(t => missing.Contains(t.Id)).ToListAsync(ct));
+
+        return tasks;
+    }
+
+    private static MaterialReportTask ToReportTask(ShiftTask task, MaterialReportPeriod period, DateTime now,
+        IReadOnlyList<ClosedShiftWindow> closedWindows, IEnumerable<ClosedRow> closedRows, Preliminary? preliminary)
+    {
+        var release = TaskActivityWindow.Release(task, now);
+
+        TaskPlanAmount Plan(DateTime from, DateTime to) => TaskPeriodPlan.CalculateAmount(release,
+            task.PlanQuantity, task.Cavities, task.PlannedFullCycleSeconds,
+            task.PartWeightGrams, task.RunnerWeightGrams, from, to);
+
+        var recipe = task.RecipeIngredients
+            .OrderBy(i => i.SortOrder)
+            .Select(i => new RecipeRow(i.MaterialId, i.Material!.Type, i.Material.IsActive, i.Percent))
+            .ToList();
+
+        var closedShifts = closedRows
+            .Select(r => new ClosedTaskShift(r.ShiftDate, r.ShiftNumber,
+                ShiftClosureMaterialFact.Calculate(r.Entry, task.PartWeightGrams, task.RunnerWeightGrams),
+                r.CyclesQuantity))
+            .ToList();
+
+        var preliminaryQuantity = preliminary?.Quantity ?? 0;
+        var preliminaryGrams = preliminary is null
+            ? 0m
+            : preliminary.Quantity * task.PartWeightGrams + preliminary.Cycles * task.RunnerWeightGrams;
+
+        return new MaterialReportTask(task.Id, task.Imm.Name, task.ProductId, task.Product!.FullArticle, recipe,
+            Plan(period.StartUtc, period.EndUtc),
+            closedWindows.Sum(w => (long)Plan(w.Start, w.FactEnd).Quantity),
+            preliminaryQuantity, preliminaryGrams, closedShifts);
+    }
+}

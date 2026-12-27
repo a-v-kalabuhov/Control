@@ -10,6 +10,7 @@ export const useReportsStore = defineStore('reports', {
     dailyReport: null,
     equipmentReport: null,
     assetsReport: null,
+    materialsReport: null,
     filters: {
       dateFrom: null,
       dateTo: null,
@@ -86,6 +87,24 @@ export const useReportsStore = defineStore('reports', {
       }
     },
 
+    // Загрузка отчёта о расходе материалов
+    async loadMaterialsReport(params) {
+      this.loading = true
+      // Прежний отчёт не показываем: при ошибке его приняли бы за отчёт по выбранному периоду.
+      this.materialsReport = null
+      try {
+        const response = await reportsApi.getMaterials(params)
+        this.materialsReport = response.data
+        this.currentReportType = 'materials'
+        return { success: true }
+      } catch (error) {
+        ElMessage.error('Ошибка загрузки отчёта')
+        return { success: false, message: error.message }
+      } finally {
+        this.loading = false
+      }
+    },
+
     // Экспорт в Excel
     async exportToExcel(reportType, params) {
       try {
@@ -143,6 +162,7 @@ export const useReportsStore = defineStore('reports', {
       this.dailyReport = null
       this.equipmentReport = null
       this.assetsReport = null
+      this.materialsReport = null
       this.currentReportType = null
     },
 

@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Control.Core.DTOs.Report;
 using Control.Core.Enums;
 using Control.Infrastructure.Reports;
@@ -15,9 +16,12 @@ public class ReportsController : ControllerBase
 {
     private readonly IReportService _reportService;
     private readonly IPdfReportService _pdfService;
+    private readonly IMaterialConsumptionReportService _materialReportService;
 
-    public ReportsController(IReportService reportService, IPdfReportService pdfService)
+    public ReportsController(IReportService reportService, IPdfReportService pdfService,
+        IMaterialConsumptionReportService materialReportService)
     {
+        _materialReportService = materialReportService;
         _reportService = reportService;
         _pdfService = pdfService;
     }
@@ -70,6 +74,31 @@ public class ReportsController : ControllerBase
     }
 
     /// <summary>
+    /// Отчёт "Расход материалов" (BL-57)
+    /// </summary>
+    [HttpGet("materials")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public async Task<ActionResult<MaterialConsumptionReportDto>> GetMaterialsReport(
+        [FromQuery, BindRequired] DateTime dateFrom,
+        [FromQuery, BindRequired] DateTime dateTo)
+    {
+        try
+        {
+            var report = await _materialReportService.GetAsync(
+                DateOnly.FromDateTime(dateFrom), DateOnly.FromDateTime(dateTo), HttpContext.RequestAborted);
+            return Ok(report);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = "Некорректные параметры отчёта", message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { error = "Ошибка генерации отчёта", message = ex.Message });
+        }
+    }
+
+    /// <summary>
     /// Отчёт "Активы цеха"
     /// </summary>
     [HttpGet("assets")]
@@ -104,6 +133,8 @@ public class ReportsController : ControllerBase
                 "daily" => await _reportService.GetDailyReportAsync(request.DateFrom, request.ImmIds?.FirstOrDefault(), request.ShiftId),
                 "equipment" => await _reportService.GetEquipmentReportAsync(request.DateFrom, request.DateTo, request.ImmIds, request.Archive, HttpContext.RequestAborted),
                 "assets" => await _reportService.GetAssetsReportAsync(request.DateFrom, request.DateTo, request.AssetSubType ?? "Molds"),
+                "materials" => await _materialReportService.GetAsync(
+                    DateOnly.FromDateTime(request.DateFrom), DateOnly.FromDateTime(request.DateTo), HttpContext.RequestAborted),
                 _ => throw new ArgumentException("Неизвестный тип отчёта")
             };
 

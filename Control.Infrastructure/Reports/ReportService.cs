@@ -614,6 +614,10 @@ public class ReportService : IReportService
     /// </summary>
     public async Task<byte[]> ExportToExcelAsync<T>(T data, string reportType, CancellationToken ct = default) where T : class
     {
+        // У расхода материалов своя книга из двух листов, общая шапка ему не нужна.
+        if (data is MaterialConsumptionReportDto materialReport)
+            return MaterialConsumptionExcel.Write(materialReport);
+
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add($"Report_{reportType}");
 

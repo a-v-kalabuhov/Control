@@ -108,6 +108,12 @@ const routes = [
         meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Активы цеха' }
       },
       {
+        path: 'reports/materials',
+        name: 'MaterialConsumptionReport',
+        component: () => import('@/views/reports/MaterialConsumptionReportView.vue'),
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Расход материалов' }
+      },
+      {
         path: 'dictionary',
         name: 'Dictionary',
         children: [

@@ -30,6 +30,7 @@ public class ObserverReadOnlyAccessTests : IClassFixture<IntegrationTestFactory>
     [InlineData("/api/reports/daily?date=2026-01-01")]
     [InlineData("/api/reports/equipment?dateFrom=2026-01-01&dateTo=2026-01-01")]
     [InlineData("/api/reports/assets?dateFrom=2026-01-01&dateTo=2026-01-01&reportType=Molds")]
+    [InlineData("/api/reports/materials?dateFrom=2026-01-01&dateTo=2026-01-01")]
     [InlineData("/api/downtime/events?eventType=Downtime&from=2026-01-01&to=2026-01-02")]
     [InlineData("/api/unplanned-runs?from=2026-01-01&to=2026-01-02")]
     public async Task Observer_can_read_lists(string url)

@@ -36,12 +36,6 @@ public static class ShiftClosurePlanCalculator
     }
 
     public static decimal MaterialWeightGrams(int shiftPlanQuantity, int cavities,
-        decimal partWeightGrams, decimal runnerWeightGrams)
-    {
-        if (shiftPlanQuantity <= 0 || cavities <= 0)
-            return 0;
-
-        var shots = Math.Ceiling(shiftPlanQuantity / (decimal)cavities);
-        return shiftPlanQuantity * partWeightGrams + shots * runnerWeightGrams;
-    }
+        decimal partWeightGrams, decimal runnerWeightGrams) =>
+        MaterialMass.ForQuantity(shiftPlanQuantity, cavities, partWeightGrams, runnerWeightGrams);
 }
