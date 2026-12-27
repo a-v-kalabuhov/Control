@@ -27,8 +27,8 @@
             <span>Дашборд</span>
           </el-menu-item>
 
-          <!-- Мониторинг телеметрии ТПА (для Manager, Admin) -->
-          <el-menu-item v-if="canAccess(['Admin', 'Manager'])" index="/monitoring">
+          <!-- Мониторинг телеметрии ТПА (Manager, Admin; Observer — только чтение) -->
+          <el-menu-item v-if="canAccess(['Admin', 'Manager', 'Observer'])" index="/monitoring">
             <el-icon><TrendCharts /></el-icon>
             <span>Мониторинг</span>
           </el-menu-item>
@@ -56,9 +56,9 @@
             <el-menu-item index="/planning/gantt">План-график цеха <PlanConflictsBadge /></el-menu-item>
           </el-sub-menu>
 
-          <!-- Журналы: простои и работа без задания (для Manager, Admin) -->
+          <!-- Журналы: простои и работа без задания (Manager, Admin; Observer — только чтение) -->
           <el-sub-menu
-            v-if="canAccess(['Admin', 'Manager'])"
+            v-if="canAccess(['Admin', 'Manager', 'Observer'])"
             index="journals"
           >
             <template #title>
@@ -69,9 +69,9 @@
             <el-menu-item index="/unplanned-runs">Работа без задания</el-menu-item>
           </el-sub-menu>
 
-          <!-- Отчёты (для Manager, Admin) -->
+          <!-- Отчёты (Manager, Admin, Observer) -->
           <el-menu-item
-            v-if="canAccess(['Admin', 'Manager'])"
+            v-if="canAccess(['Admin', 'Manager', 'Observer'])"
             index="/reports"
           >
             <el-icon><DataLine /></el-icon>

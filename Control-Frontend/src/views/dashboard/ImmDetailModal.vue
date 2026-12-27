@@ -70,7 +70,7 @@
     </div>
 
     <template #footer>
-      <el-button v-if="canAccess(['Admin', 'Manager'])" type="primary" plain @click="goToTelemetry">Телеметрия</el-button>
+      <el-button v-if="canAccess(['Admin', 'Manager', 'Observer'])" type="primary" plain @click="goToTelemetry">Телеметрия</el-button>
       <el-button @click="visible = false">Закрыть</el-button>
       <el-button type="primary" :loading="loading" @click="loadData">
         <el-icon class="mr-1"><Refresh /></el-icon>
@@ -106,7 +106,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const router = useRouter()
-// Телеметрия доступна только Admin/Manager (API — ManagerOrAdmin), остальным кнопка не видна.
+// Телеметрия доступна Admin/Manager/Observer (те же роли у API), остальным кнопка не видна.
 const { canAccess, hasRole } = usePermissions()
 const isOperator = computed(() => hasRole('Operator'))
 

@@ -397,7 +397,7 @@ public class ImmController : ControllerBase
     /// Метаданные сигналов ТПА (для чекбоксов выбора) — из шаблона оборудования.
     /// </summary>
     [HttpGet("{id:guid}/signals")]
-    [Authorize(Policy = "ManagerOrAdmin")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<ActionResult<IEnumerable<TelemetrySignalMetaDto>>> GetImmSignals(Guid id)
     {
         var imm = await _context.Imms.FirstOrDefaultAsync(i => i.Id == id);
@@ -420,7 +420,7 @@ public class ImmController : ControllerBase
     /// Агрегированное окно телеметрии одного ТПА: сигналы + циклы + сегменты эффективного статуса.
     /// </summary>
     [HttpGet("{id:guid}/telemetry-dashboard")]
-    [Authorize(Policy = "ManagerOrAdmin")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<ActionResult<TelemetryDashboardDto>> GetTelemetryDashboard(
         Guid id,
         [FromQuery] DateTime from,

@@ -26,7 +26,7 @@ public class ReportsController : ControllerBase
     /// Отчёт "Картина рабочего дня"
     /// </summary>
     [HttpGet("daily")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<ActionResult<DailyReportDto>> GetDailyReport(
         [FromQuery] DateTime date,
         [FromQuery] Guid? immId = null,
@@ -47,7 +47,7 @@ public class ReportsController : ControllerBase
     /// Отчёт "Производительность оборудования"
     /// </summary>
     [HttpGet("equipment")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<ActionResult<EquipmentReportDto>> GetEquipmentReport(
         [FromQuery] DateTime dateFrom,
         [FromQuery] DateTime dateTo,
@@ -73,7 +73,7 @@ public class ReportsController : ControllerBase
     /// Отчёт "Активы цеха"
     /// </summary>
     [HttpGet("assets")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<ActionResult<AssetsReportDto>> GetAssetsReport(
         [FromQuery] DateTime dateFrom,
         [FromQuery] DateTime dateTo,
@@ -94,7 +94,7 @@ public class ReportsController : ControllerBase
     /// Экспорт отчёта в Excel
     /// </summary>
     [HttpPost("export/excel")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<IActionResult> ExportReportExcel([FromBody] ExportReportRequestDto request)
     {
         try
@@ -126,7 +126,7 @@ public class ReportsController : ControllerBase
     /// Экспорт отчёта в PDF
     /// </summary>
     [HttpPost("export/pdf")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<IActionResult> ExportReportPdf([FromBody] ExportReportRequestDto request)
     {
         try

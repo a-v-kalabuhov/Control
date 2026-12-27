@@ -36,7 +36,7 @@ const routes = [
         name: 'DowntimeLog',
         component: () => import('@/views/downtimes/DowntimeLogView.vue'),
         meta: {
-          roles: ['Admin', 'Manager'],
+          roles: ['Admin', 'Manager', 'Observer'],
           title: 'Журнал простоев'
         }
       },
@@ -45,7 +45,7 @@ const routes = [
         name: 'UnplannedRunLog',
         component: () => import('@/views/unplanned/UnplannedRunLogView.vue'),
         meta: {
-          roles: ['Admin', 'Manager'],
+          roles: ['Admin', 'Manager', 'Observer'],
           title: 'Журнал работы без задания'
         }
       },
@@ -81,31 +81,31 @@ const routes = [
         path: 'monitoring',
         name: 'Monitoring',
         component: () => import('@/views/telemetry/TelemetryDashboardView.vue'),
-        meta: { roles: ['Admin', 'Manager'], title: 'Мониторинг' }
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Мониторинг' }
       },
       {
         path: 'reports',
         name: 'Reports',
         component: () => import('@/views/reports/ReportsView.vue'),
-        meta: { roles: ['Admin', 'Manager'], title: 'Отчёты' }
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Отчёты' }
       },
       {
         path: 'reports/daily',
         name: 'DailyReport',
         component: () => import('@/views/reports/DailyReportView.vue'),
-        meta: { roles: ['Admin', 'Manager'], title: 'Картина рабочего дня' }
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Картина рабочего дня' }
       },
       {
         path: 'reports/equipment',
         name: 'EquipmentReport',
         component: () => import('@/views/reports/EquipmentReportView.vue'),
-        meta: { roles: ['Admin', 'Manager'], title: 'Производительность оборудования' }
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Производительность оборудования' }
       },
       {
         path: 'reports/assets',
         name: 'AssetsReport',
         component: () => import('@/views/reports/AssetsReportView.vue'),
-        meta: { roles: ['Admin', 'Manager'], title: 'Активы цеха' }
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Активы цеха' }
       },
       {
         path: 'dictionary',

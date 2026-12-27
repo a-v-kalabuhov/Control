@@ -86,4 +86,24 @@ describe('ImmDetailModal — задание из хронологии', () => {
     expect(shiftsApi.getShifts).not.toHaveBeenCalled()
     w.unmount()
   })
+
+  it.each([['Observer', true], ['Manager', true], ['Operator', false]])(
+    'кнопка «Телеметрия» для роли %s: %s', async (role, visible) => {
+      const auth = useAuthStore()
+      auth.isAuthenticated = true
+      auth.user = { role, fullName: 'Тест' }
+      const w = mount(ImmDetailModal, {
+        props: { immId: 'imm-1', modelValue: true },
+        global: {
+          plugins: [ElementPlus],
+          stubs: { ImmCard: true, ShiftTimeline: true, TaskDetailModal: true }
+        },
+        attachTo: document.body
+      })
+      await flushPromises()
+
+      expect(document.body.textContent).toContain('Закрыть')
+      expect(document.body.textContent.includes('Телеметрия')).toBe(visible)
+      w.unmount()
+    })
 })
