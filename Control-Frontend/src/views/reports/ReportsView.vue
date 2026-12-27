@@ -12,7 +12,7 @@
         <span class="font-semibold">Выберите тип отчёта</span>
       </template>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         <div 
           class="card cursor-pointer hover:shadow-lg transition-all"
           :class="selectedType === 'daily' ? 'ring-2 ring-primary-500' : ''"
@@ -57,6 +57,22 @@
             <div>
               <h3 class="font-semibold text-gray-800">Активы цеха</h3>
               <p class="text-sm text-gray-500">Пресс-формы и наладчики</p>
+            </div>
+          </div>
+        </div>
+
+        <div 
+          class="card cursor-pointer hover:shadow-lg transition-all"
+          :class="selectedType === 'materials' ? 'ring-2 ring-primary-500' : ''"
+          @click="selectedType = 'materials'"
+        >
+          <div class="flex items-center gap-4">
+            <div class="p-3 bg-orange-100 rounded-lg">
+              <el-icon class="text-orange-600 text-2xl"><Goods /></el-icon>
+            </div>
+            <div>
+              <h3 class="font-semibold text-gray-800">Расход материалов</h3>
+              <p class="text-sm text-gray-500">План, факт и отклонение от нормы</p>
             </div>
           </div>
         </div>

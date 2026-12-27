@@ -20,6 +20,11 @@ export const reportsApi = {
     return apiClient.get('/reports/assets', { params })
   },
 
+  // Отчёт "Расход материалов"
+  getMaterials(params) {
+    return apiClient.get('/reports/materials', { params })
+  },
+
   // Экспорт в Excel
   exportExcel(data) {
     return apiClient.post('/reports/export/excel', data, {
