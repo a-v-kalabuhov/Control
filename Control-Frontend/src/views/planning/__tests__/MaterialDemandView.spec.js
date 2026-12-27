@@ -59,7 +59,7 @@ describe('MaterialDemandView', () => {
     expect(planningApi.getMaterialDemand).toHaveBeenCalledWith({})
     expect(w.vm.dateRange).toEqual(['2026-12-28', '2027-01-03'])
     expect(find(w, 'stale-hint').exists()).toBe(false)
-    expect(w.text()).toContain('28.12.2026 (с 13:37)')
+    expect(w.text()).toContain('28.12.2026 (с\u00a013:37)')
     expect(w.text()).toContain('3,5')
     expect(w.text()).toContain('без складских остатков')
   })
@@ -71,7 +71,7 @@ describe('MaterialDemandView', () => {
     w.vm.rowMode = 'imm'
     await flushPromises()
 
-    expect(w.text()).toContain('Смена 1, 08:00–20:00 (с 13:37)')
+    expect(w.text()).toContain('Смена 1, 08:00–20:00 (с\u00a013:37)')
     expect(w.text()).toContain('2,5')
     expect(w.text()).toContain('ТПА-1')
     expect(w.text()).toContain('Все ТПА')

@@ -186,9 +186,9 @@ public class MaterialDemandTests
 
         using var workbook = new XLWorkbook(new MemoryStream(MaterialDemandExcel.Write(demand)));
 
-        workbook.Worksheet("По датам").Cell(4, 4).GetString().Should().Be("28.12.2026\n(с 19:00)");
+        workbook.Worksheet("По датам").Cell(4, 4).GetString().Should().Be("28.12.2026\n(с\u00a019:00)");
         workbook.Worksheet("По датам").Cell(4, 5).GetString().Should().Be("29.12.2026");
-        workbook.Worksheet("По сменам").Cell(4, 4).GetString().Should().EndWith("(с 19:00)");
+        workbook.Worksheet("По сменам").Cell(4, 4).GetString().Should().EndWith("(с\u00a019:00)");
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class MaterialDemandTests
 
         blocks.Should().HaveCount(5);
         blocks[0].Should().Match<MaterialDemandPdf.Block>(b =>
-            b.Date == "28.12.2026" && b.Shift == "Смена 1" && b.Time == "08:00–20:00 (с 19:00)");
+            b.Date == "28.12.2026" && b.Shift == "Смена 1" && b.Time == "08:00–20:00 (с\u00a019:00)");
         blocks[0].Lines.Select(l => (l.Material, l.Kg)).Should().Equal(
             ("ПП Бален", "24,0"), ("Красный (архив)", "0,5"), ("Материал не указан", "0,4"));
         blocks[2].Lines.Should().BeEmpty();
