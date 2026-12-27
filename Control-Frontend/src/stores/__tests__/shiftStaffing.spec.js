@@ -26,7 +26,6 @@ vi.mock('@/api/shiftStaffing', () => ({
     task: vi.fn(),
     operators: vi.fn(),
     assignOperator: vi.fn(),
-    unassignOperator: vi.fn(),
     updateOperatorInterval: vi.fn(),
     finishOperatorWork: vi.fn(),
     deleteOperatorAssignment: vi.fn()
@@ -203,19 +202,6 @@ describe('shiftStaffing store', () => {
     expect(shiftStaffingApi.item).toHaveBeenCalledWith('item-1')
   })
 
-  it('unassignOperator по умолчанию отправляет {} и перезагружает текущий item', async () => {
-    const store = useShiftStaffingStore()
-    store.currentItem = detail()
-    shiftStaffingApi.unassignOperator.mockResolvedValue({ data: { id: 'assignment-1' } })
-    shiftStaffingApi.item.mockResolvedValue({ data: detail() })
-
-    const result = await store.unassignOperator('assignment-1')
-
-    expect(result.success).toBe(true)
-    expect(shiftStaffingApi.unassignOperator).toHaveBeenCalledWith('assignment-1', {})
-    expect(shiftStaffingApi.item).toHaveBeenCalledWith('item-1')
-  })
-
   it('updateOperatorInterval передаёт обе границы и перезагружает item', async () => {
     const store = useShiftStaffingStore()
     store.currentItem = detail()
@@ -235,14 +221,13 @@ describe('shiftStaffing store', () => {
   const finishPayload = { finishedAt: '2026-11-08T10:00:00.000Z' }
   const mutations = {
     assignOperator: store => store.assignOperator('item-1', { immId: 'imm-1', operatorId: 'operator-1' }),
-    unassignOperator: store => store.unassignOperator('assignment-1'),
     updateOperatorInterval: store => store.updateOperatorInterval('assignment-1', {
       assignedAt: '2026-11-08T09:00:00.000Z', unassignedAt: null
     }),
     finishOperatorWork: store => store.finishOperatorWork('assignment-1', finishPayload),
     deleteOperatorAssignment: store => store.deleteOperatorAssignment('assignment-1')
   }
-  const allActions = ['assignOperator', 'unassignOperator', 'finishOperatorWork', 'deleteOperatorAssignment']
+  const allActions = ['assignOperator', 'updateOperatorInterval', 'finishOperatorWork', 'deleteOperatorAssignment']
 
   it.each([
     ['finishOperatorWork', ['assignment-1', finishPayload]],

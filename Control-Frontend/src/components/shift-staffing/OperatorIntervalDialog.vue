@@ -31,7 +31,7 @@
         </el-select>
       </el-form-item>
 
-      <el-form-item v-if="mode !== 'unassign'" label="Начало работы">
+      <el-form-item v-if="mode !== 'finish'" label="Начало работы">
         <input
           v-model="assignedAt"
           data-test="assigned-at"
@@ -41,9 +41,6 @@
           :disabled="controlsDisabled"
           @input="assignedAtDirty = true"
         >
-        <p v-if="mode === 'create'" class="mt-1 text-xs text-gray-500">
-          Если пусто, сервер использует начало смены
-        </p>
       </el-form-item>
 
       <el-form-item label="Окончание работы">
@@ -56,7 +53,7 @@
           :disabled="controlsDisabled"
           @input="unassignedAtDirty = true"
         >
-        <p class="mt-1 text-xs text-gray-500">
+        <p v-if="endHint" class="mt-1 text-xs text-gray-500">
           {{ endHint }}
         </p>
       </el-form-item>
@@ -89,7 +86,7 @@ const props = defineProps({
   mode: {
     type: String,
     default: 'create',
-    validator: value => ['create', 'unassign', 'edit'].includes(value)
+    validator: value => ['create', 'finish', 'edit'].includes(value)
   },
   itemId: { type: String, required: true },
   immId: { type: String, default: null },
@@ -117,22 +114,22 @@ const visible = computed({
 const controlsDisabled = computed(() => !props.canEdit || store.saving)
 const title = computed(() => ({
   create: 'Назначить литейщика',
-  unassign: 'Снять литейщика',
-  edit: 'Изменить интервал литейщика'
+  finish: 'Завершить работу',
+  edit: 'Изменить время работы'
 }[props.mode]))
 const submitLabel = computed(() => ({
-  create: 'Назначить', unassign: 'Снять', edit: 'Сохранить'
+  create: 'Назначить', finish: 'Завершить', edit: 'Сохранить'
 }[props.mode]))
 const endHint = computed(() => {
-  if (props.mode === 'unassign') return 'Если пусто, сервер выберет время снятия'
-  if (props.mode === 'create') return 'Если пусто, сервер использует окончание смены'
+  if (props.mode === 'finish') return ''
+  if (props.mode === 'create') return 'Если пусто — до конца смены'
   return 'Если пусто, интервал продолжается до окончания смены'
 })
 const canSubmit = computed(() => {
   if (controlsDisabled.value || props.operatorsLoading || !props.modelValue) return false
-  if (props.mode === 'create') return !!selectedOperatorId.value
-  if (props.mode === 'edit') return !!assignedAt.value
-  return !!props.assignment?.id
+  if (props.mode === 'create') return !!selectedOperatorId.value && !!assignedAt.value
+  if (props.mode === 'finish') return !!unassignedAt.value
+  return !!assignedAt.value
 })
 
 watch(() => [
@@ -150,9 +147,9 @@ function resetForm() {
   const start = props.mode === 'create'
     ? props.initialInterval?.assignedAt
     : props.assignment?.assignedAt
-  const end = props.mode === 'create'
-    ? props.initialInterval?.unassignedAt
-    : props.mode === 'edit' ? props.assignment?.unassignedAt : null
+  const end = props.mode === 'edit'
+    ? props.assignment?.unassignedAt
+    : props.initialInterval?.unassignedAt
   originalAssignedAt.value = start ?? null
   originalUnassignedAt.value = end ?? null
   assignedAtDirty.value = false
@@ -187,9 +184,10 @@ async function submit() {
       assignedAt: toUtc(assignedAt.value, originalAssignedAt.value, assignedAtDirty.value),
       unassignedAt: toUtc(unassignedAt.value, originalUnassignedAt.value, unassignedAtDirty.value)
     })
-  } else if (props.mode === 'unassign') {
-    const end = toUtc(unassignedAt.value, originalUnassignedAt.value, unassignedAtDirty.value)
-    result = await store.unassignOperator(props.assignment.id, end ? { unassignedAt: end } : {})
+  } else if (props.mode === 'finish') {
+    result = await store.finishOperatorWork(props.assignment.id, {
+      finishedAt: toUtc(unassignedAt.value, originalUnassignedAt.value, unassignedAtDirty.value)
+    })
   } else {
     result = await store.updateOperatorInterval(props.assignment.id, {
       assignedAt: toUtc(assignedAt.value, originalAssignedAt.value, assignedAtDirty.value),
@@ -202,10 +200,18 @@ async function submit() {
   if (result.success) {
     emit('saved', result.data)
     visible.value = false
-  } else if (result.status === 409 && props.mode !== 'create') {
-    // После конфликта старые границы нельзя повторно отправить: item уже
-    // перезагружен, а следующее открытие получит свежий assignment.
+  } else if (props.mode !== 'create' &&
+    ([404, 409].includes(result.status) || (props.mode === 'finish' && !isStillOpen()))) {
+    // Старые границы нельзя повторно отправить: item уже перезагружен,
+    // а следующее открытие получит свежий assignment.
     visible.value = false
   }
+}
+
+function isStillOpen() {
+  const current = store.currentItem?.imms
+    ?.flatMap(imm => imm.assignments)
+    .find(item => item.id === props.assignment.id)
+  return !!current && !current.unassignedAt
 }
 </script>

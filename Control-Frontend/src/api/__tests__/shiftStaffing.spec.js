@@ -20,23 +20,6 @@ describe('shiftStaffing actual interval API', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/shift-staffing/items/item-1/operators', payload)
   })
 
-  it('unassignOperator по умолчанию отправляет обязательное пустое тело', () => {
-    shiftStaffingApi.unassignOperator('assignment-1')
-
-    expect(apiClient.post).toHaveBeenCalledWith(
-      '/shift-staffing/assignments/assignment-1/unassign', {})
-  })
-
-  it('unassignOperator отправляет явный unassignedAt', () => {
-    shiftStaffingApi.unassignOperator('assignment-1', {
-      unassignedAt: '2026-11-18T10:00:00.000Z'
-    })
-
-    expect(apiClient.post).toHaveBeenCalledWith(
-      '/shift-staffing/assignments/assignment-1/unassign',
-      { unassignedAt: '2026-11-18T10:00:00.000Z' })
-  })
-
   it('finishOperatorWork отправляет finishedAt', () => {
     const payload = { finishedAt: '2026-11-18T10:00:00.000Z' }
     shiftStaffingApi.finishOperatorWork('a1', payload)

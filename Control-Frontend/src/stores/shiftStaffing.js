@@ -307,16 +307,6 @@ export const useShiftStaffingStore = defineStore('shiftStaffing', {
       )
     },
 
-    async unassignOperator(assignmentId, payload = {}) {
-      const itemId = this.currentItem?.shift?.itemId
-      return runMutation(
-        this,
-        itemId,
-        () => shiftStaffingApi.unassignOperator(assignmentId, payload),
-        'Не удалось снять литейщика'
-      )
-    },
-
     async finishOperatorWork(assignmentId, payload) {
       const itemId = this.currentItem?.shift?.itemId
       return runMutation(

@@ -10,11 +10,6 @@ export const shiftStaffingApi = {
     apiClient.post(`/shift-staffing/items/${itemId}/operators`, {
       immId, operatorId, assignedAt, unassignedAt
     }),
-  unassignOperator: (assignmentId, { unassignedAt } = {}) =>
-    apiClient.post(
-      `/shift-staffing/assignments/${assignmentId}/unassign`,
-      unassignedAt ? { unassignedAt } : {}
-    ),
   finishOperatorWork: (assignmentId, { finishedAt }) =>
     apiClient.post(`/shift-staffing/assignments/${assignmentId}/finish`, { finishedAt }),
   deleteOperatorAssignment: assignmentId =>

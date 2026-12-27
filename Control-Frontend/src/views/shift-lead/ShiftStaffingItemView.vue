@@ -117,7 +117,7 @@
                     </div>
                     <div class="mt-1">Назначен: {{ formatDateTime(assignment.assignedAt) }}</div>
                     <div v-if="assignment.unassignedAt" class="mt-1">
-                      Снят: {{ formatDateTime(assignment.unassignedAt) }}
+                      {{ assignmentEndLabel(assignment) }}: {{ formatDateTime(assignment.unassignedAt) }}
                     </div>
                     <div
                       v-else
@@ -127,25 +127,36 @@
                       {{ isActiveAssignment(assignment) ? 'Активен' : 'До конца смены' }}
                     </div>
                   </div>
-                  <div v-if="canEditOperators" class="flex gap-2">
+                  <div v-if="canEditOperators" class="flex flex-wrap gap-2">
                     <el-button
+                      class="!ml-0"
                       size="small"
                       :data-test="`edit-${assignment.id}`"
                       :disabled="controlsDisabled"
                       @click="openEdit(assignment)"
                     >
-                      Изменить
+                      Изменить время
                     </el-button>
                     <el-button
-                      v-if="!assignment.unassignedAt"
+                      v-if="canFinishAssignment(assignment)"
+                      class="!ml-0"
+                      size="small"
+                      :data-test="`finish-${assignment.id}`"
+                      :disabled="controlsDisabled"
+                      @click="openFinish(assignment)"
+                    >
+                      Завершить
+                    </el-button>
+                    <el-button
+                      class="!ml-0"
                       type="danger"
                       plain
                       size="small"
-                      :data-test="`unassign-${assignment.id}`"
+                      :data-test="`delete-${assignment.id}`"
                       :disabled="controlsDisabled"
-                      @click="openUnassign(assignment)"
+                      @click="removeAssignment(assignment)"
                     >
-                      Снять
+                      Удалить
                     </el-button>
                   </div>
                 </div>
@@ -175,9 +186,10 @@
 </template>
 
 <script setup>
-import { computed, effectScope, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, effectScope, h, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
+import { ElMessageBox } from 'element-plus'
 import { useShiftStaffingStore } from '@/stores/shiftStaffing'
 import { getEffectiveStatusMeta } from '@/constants/effectiveStatus'
 import { TASK_STATUS_LABELS } from '@/constants/taskStatus'
@@ -185,6 +197,13 @@ import { useShiftStaffingRefresh } from '@/composables/useShiftStaffingRefresh'
 import { useShiftClosureEditor } from '@/composables/useShiftClosureEditor'
 import ShiftClosureTimeline from '@/components/shift-closures/ShiftClosureTimeline.vue'
 import OperatorIntervalDialog from '@/components/shift-staffing/OperatorIntervalDialog.vue'
+import {
+  assignmentEndLabel,
+  canFinishAssignment,
+  defaultAssignStart,
+  defaultFinishAt,
+  deleteConfirmLines
+} from '@/utils/staffingTimes'
 
 const route = useRoute()
 const router = useRouter()
@@ -303,7 +322,10 @@ function openDialog(mode, immId, assignment = null, initialInterval = null) {
 async function openAssign(imm, initialInterval = null) {
   if (!canEditOperators.value || controlsDisabled.value) return
   const seq = ++operatorsSeq
-  openDialog('create', imm.immId, null, initialInterval)
+  openDialog('create', imm.immId, null, initialInterval ?? {
+    assignedAt: defaultAssignStart(currentItem.value.shift, imm.assignments),
+    unassignedAt: null
+  })
   operatorsLoading.value = true
   const result = await store.loadOperators()
   if (seq !== operatorsSeq) return
@@ -318,11 +340,32 @@ function openEdit(assignment) {
   openDialog('edit', assignment.immId, assignment)
 }
 
-function openUnassign(assignment) {
+function openFinish(assignment) {
   if (assignment.unassignedAt || !canEditOperators.value || controlsDisabled.value) return
   operatorsSeq += 1
   operatorsLoading.value = false
-  openDialog('unassign', assignment.immId, assignment)
+  openDialog('finish', assignment.immId, assignment, {
+    assignedAt: null,
+    unassignedAt: defaultFinishAt(currentItem.value.shift)
+  })
+}
+
+async function removeAssignment(assignment) {
+  if (!canEditOperators.value || controlsDisabled.value) return
+  const confirmedItemId = itemId.value
+  try {
+    await ElMessageBox.confirm(
+      h('div', deleteConfirmLines(assignment).map(line => h('p', line))),
+      'Удаление записи',
+      { confirmButtonText: 'Удалить', cancelButtonText: 'Отмена', type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  if (itemId.value !== confirmedItemId) return
+  const result = await store.deleteOperatorAssignment(assignment.id)
+  if (result.pending || result.stale) return
+  await reloadClosureReport()
 }
 
 function closeDialog() {

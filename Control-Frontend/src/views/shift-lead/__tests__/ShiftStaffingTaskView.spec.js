@@ -26,7 +26,7 @@ vi.mock('vue-router', async () => {
 vi.mock('@/api/shiftStaffing', () => ({
   shiftStaffingApi: {
     nearest: vi.fn(), history: vi.fn(), item: vi.fn(), task: vi.fn(),
-    operators: vi.fn(), assign: vi.fn(), unassign: vi.fn()
+    operators: vi.fn(), assign: vi.fn(), finishOperatorWork: vi.fn(), deleteOperatorAssignment: vi.fn()
   }
 }))
 vi.mock('@/api/tasks', () => ({ tasksApi: { getResults: vi.fn(), getTask: vi.fn() } }))
@@ -97,7 +97,8 @@ describe('ShiftStaffingTaskView', () => {
     expect(personnelApi.getAll).not.toHaveBeenCalled()
     expect(shiftStaffingApi.history).not.toHaveBeenCalled()
     expect(shiftStaffingApi.assign).not.toHaveBeenCalled()
-    expect(shiftStaffingApi.unassign).not.toHaveBeenCalled()
+    expect(shiftStaffingApi.finishOperatorWork).not.toHaveBeenCalled()
+    expect(shiftStaffingApi.deleteOperatorAssignment).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('Продолжить выпуск')
     expect(wrapper.text()).not.toContain('Завершить наладку')
     expect(wrapper.find('[data-test^="mutation-"]').exists()).toBe(false)
