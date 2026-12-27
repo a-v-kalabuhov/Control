@@ -12,6 +12,7 @@ public readonly record struct DowntimeOutcome(DowntimeAction Action, DateTime At
 /// Открывает простой, если задание InProgress и сырой статус не-Auto и не-Offline дольше порога
 /// (обрыв связи — не простой, ADR-0021); закрывает открытый авто-простой при возврате в Auto
 /// или выходе задания из InProgress (при Offline открытый простой не закрывается).
+/// Порог отсчитывается от начала остановки, а не от смены статуса (ADR-0042).
 /// </summary>
 public static class DowntimeDecision
 {
@@ -23,7 +24,8 @@ public static class DowntimeDecision
         DateTime? taskStartedAtUtc,
         bool hasOpenAutoDowntime,
         bool hasOpenManualDowntime,
-        int thresholdSeconds)
+        int thresholdSeconds,
+        DateTime? stopSinceUtc = null)
     {
         bool isAuto = rawStatus == ImmStatus.Auto;
         bool productionActive = task == ActiveTaskStatus.InProgress;
@@ -43,9 +45,10 @@ public static class DowntimeDecision
         // простоя ЛЮБОГО вида (ни авто, ни ручного). Обрыв связи — не простой (ADR-0021).
         if (productionActive && !isAuto && !isOffline && !hasOpenAutoDowntime && !hasOpenManualDowntime)
         {
-            var start = taskStartedAtUtc.HasValue && taskStartedAtUtc.Value > statusSinceUtc
+            var stopSince = stopSinceUtc ?? statusSinceUtc;
+            var start = taskStartedAtUtc.HasValue && taskStartedAtUtc.Value > stopSince
                 ? taskStartedAtUtc.Value
-                : statusSinceUtc;
+                : stopSince;
 
             if ((nowUtc - start).TotalSeconds >= thresholdSeconds)
                 return new DowntimeOutcome(DowntimeAction.Open, start);

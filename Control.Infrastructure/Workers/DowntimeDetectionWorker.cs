@@ -1,15 +1,9 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Control.Core.Entities;
-using Control.Core.Enums;
 using Control.Core.Interfaces;
-using Control.Core.Policies;
-using Control.Infrastructure.Data;
 using Control.Shared.Settings;
-using EntityTaskStatus = Control.Core.Enums.TaskStatus;
 using Task = System.Threading.Tasks.Task;
 
 namespace Control.Infrastructure.Workers;
@@ -17,7 +11,8 @@ namespace Control.Infrastructure.Workers;
 /// <summary>
 /// Фоновый сервис, который при активном задании InProgress автоматически создаёт
 /// запись простоя (Event типа Downtime), если ТПА дольше порога находится не в Auto и не в Offline (обрыв связи — не простой, ADR-0021),
-/// и закрывает её при возврате в Auto. По образцу <see cref="ImmOfflineWorker"/>.
+/// и закрывает её при возврате в Auto. Правила — <see cref="IAutoDowntimeService"/>; смену статуса сразу
+/// проверяет конвейер MQTT, воркер следит за порогом и сменой заданий. По образцу <see cref="ImmOfflineWorker"/>.
 /// </summary>
 public class DowntimeDetectionWorker : BackgroundService
 {
@@ -57,63 +52,14 @@ public class DowntimeDetectionWorker : BackgroundService
     /// <summary>Один проход опроса. Выделен для тестируемости.</summary>
     internal async Task RunOnceAsync(CancellationToken ct)
     {
-        var now = DateTime.UtcNow;
-        var entries = _statusCache.GetAll();
-
         using var scope = _scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+        var downtime = scope.ServiceProvider.GetRequiredService<IAutoDowntimeService>();
 
-        foreach (var entry in entries)
+        foreach (var entry in _statusCache.GetAll())
         {
             try
             {
-                var task = await db.ShiftTasks
-                    .Where(t => t.ImmId == entry.ImmId
-                             && (t.Status == EntityTaskStatus.Setup || t.Status == EntityTaskStatus.InProgress))
-                    .FirstOrDefaultAsync(ct);
-
-                var taskStatus = ActiveTaskStatusMap.From(task?.Status);
-
-                var openAuto = await db.Events
-                    .Where(e => e.ImmId == entry.ImmId
-                             && e.EventType == EventType.Downtime
-                             && e.EndTime == null
-                             && e.IsAuto)
-                    .FirstOrDefaultAsync(ct);
-
-                var hasAnyOpenDowntime = await db.Events
-                    .AnyAsync(e => e.ImmId == entry.ImmId
-                                && e.EventType == EventType.Downtime
-                                && e.EndTime == null, ct);
-
-                var outcome = DowntimeDecision.Evaluate(
-                    entry.Status, entry.SinceUtc, now,
-                    taskStatus, task?.StartedAt,
-                    hasOpenAutoDowntime: openAuto is not null,
-                    hasOpenManualDowntime: hasAnyOpenDowntime && openAuto is null,
-                    thresholdSeconds: _settings.IdleThresholdSeconds);
-
-                if (outcome.Action == DowntimeAction.Open)
-                {
-                    db.Events.Add(new Event
-                    {
-                        ImmId = entry.ImmId,
-                        EventType = EventType.Downtime,
-                        TaskId = task?.Id,
-                        StartTime = outcome.At,
-                        EndTime = null,
-                        ReasonId = null,
-                        IsAuto = true
-                    });
-                    await db.SaveChangesAsync(ct);
-                    _logger.LogInformation("IMM {ImmId}: авто-простой открыт с {Start}", entry.ImmId, outcome.At);
-                }
-                else if (outcome.Action == DowntimeAction.Close && openAuto is not null)
-                {
-                    openAuto.EndTime = outcome.At;
-                    await db.SaveChangesAsync(ct);
-                    _logger.LogInformation("IMM {ImmId}: авто-простой закрыт в {End}", entry.ImmId, outcome.At);
-                }
+                await downtime.EvaluateAsync(entry.ImmId, ct);
             }
             catch (Exception ex)
             {

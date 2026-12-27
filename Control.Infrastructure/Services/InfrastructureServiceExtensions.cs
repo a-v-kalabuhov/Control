@@ -82,6 +82,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddSingleton<IImmStatusCache, MemoryImmStatusCache>();
         services.AddScoped<IImmStatusService, ImmStatusService>();
+        services.AddScoped<IAutoDowntimeService, AutoDowntimeService>();
         return services;
     }
 

@@ -19,6 +19,10 @@ public class ImmEffectiveStatusTests
     [InlineData("Idle",    ActiveTaskStatus.InProgress, false, false, EffectiveStatus.Production)] // до порога
     [InlineData("Manual",  ActiveTaskStatus.InProgress, false, true,  EffectiveStatus.Downtime)]   // порог пройден
     [InlineData("Alarm",   ActiveTaskStatus.InProgress, true,  false, EffectiveStatus.Downtime)]    // открыт простой
+    [InlineData("Auto",    ActiveTaskStatus.InProgress, true,  false, EffectiveStatus.Downtime)]    // записанный простой важнее Auto (ADR-0042)
+    [InlineData("Auto",    ActiveTaskStatus.InProgress, false, true,  EffectiveStatus.Production)]  // порог к Auto не относится
+    [InlineData("Auto",    ActiveTaskStatus.Setup,      true,  false, EffectiveStatus.Setup)]
+    [InlineData("Auto",    ActiveTaskStatus.None,       true,  false, EffectiveStatus.Unplanned)]
     [InlineData("Offline", ActiveTaskStatus.InProgress, false, true,  EffectiveStatus.Offline)]     // нет связи важнее порога (ADR-0021)
     [InlineData("Offline", ActiveTaskStatus.InProgress, true,  false, EffectiveStatus.Offline)]     // нет связи важнее простоя (ADR-0021)
     [InlineData("Offline", ActiveTaskStatus.InProgress, false, false, EffectiveStatus.Offline)]     // нет данных — не «работа» (ADR-0019 → ADR-0021)
