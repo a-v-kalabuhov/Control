@@ -80,6 +80,29 @@ describe('GanttChart — масштаб', () => {
   })
 })
 
+describe('GanttChart — причина простоя в подсказке', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const tooltipOf = (segment) => {
+    const timeline = [{ start: '2026-10-01T05:00:00Z', end: '2026-10-01T06:00:00Z', ...segment }]
+    mount(GanttChart, { props: { data: [{ immId: 'imm-1', immName: 'ТПА-1', timeline }], shifts: [], date: '2026-10-01' } })
+    const { tooltip, series } = lastOption()
+    return tooltip.formatter({ value: series[0].data[0] })
+  }
+
+  it('простой — с причиной или «Причина не указана», работа — без неё', () => {
+    expect(tooltipOf({ type: 'Downtime', reasonName: 'Нет сырья' })).toContain('Простой: Нет сырья')
+    expect(tooltipOf({ type: 'Downtime', reasonName: null })).toContain('Простой: Причина не указана')
+    expect(tooltipOf({ type: 'Production' })).not.toContain('Причина')
+  })
+
+  it('причина из справочника экранируется: подсказка — HTML', () => {
+    const html = tooltipOf({ type: 'Downtime', reasonName: '<img src=x>' })
+    expect(html).toContain('&lt;img src=x&gt;')
+    expect(html).not.toContain('<img')
+  })
+})
+
 describe('GanttChart — клик по сегменту', () => {
   beforeEach(() => vi.clearAllMocks())
 

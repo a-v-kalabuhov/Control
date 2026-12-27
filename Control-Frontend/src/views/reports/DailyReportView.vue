@@ -120,7 +120,7 @@
           <template #default="{ row }">
             <div v-if="row.downtimeDetails?.length" class="text-xs">
               <div v-for="(detail, idx) in row.downtimeDetails" :key="idx" class="text-gray-600">
-                {{ detail.reasonName }}: {{ (detail.durationSeconds / 60).toFixed(0) }} мин
+                {{ detail.reasonName || NO_REASON_LABEL }}: {{ (detail.durationSeconds / 60).toFixed(0) }} мин
               </div>
             </div>
             <span v-else class="text-gray-400">—</span>
@@ -140,7 +140,7 @@ import { immApi } from '@/api/imm'
 import { shiftsApi } from '@/api/shifts'
 import GanttChart from '@/components/reports/GanttChart.vue'
 import StatusTimelineTable from '@/components/reports/StatusTimelineTable.vue'
-import { buildStatusRows, findEpisodeIndex } from '@/utils/statusRows'
+import { buildStatusRows, findEpisodeIndex, NO_REASON_LABEL } from '@/utils/statusRows'
 import dayjs from 'dayjs'
 import { toHours, formatEfficiency } from '@/utils/equipmentReport'
 import { EFFECTIVE_STATUS, EFFECTIVE_STATUS_KEYS } from '@/constants/effectiveStatus'
