@@ -179,6 +179,7 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         await RussianErrorAsync(await AssignAsync(client, foreignHistorical.Id, immId, @operator.Id),
             HttpStatusCode.Forbidden);
         await RussianErrorAsync(await FinishAsync(client, existing.Id, now), HttpStatusCode.Forbidden);
+        await RussianErrorAsync(await DeleteAsync(client, existing.Id), HttpStatusCode.Forbidden);
 
         (await AssignmentsAsync(foreignHistorical.Id)).Should().ContainSingle()
             .Which.UnassignedAt.Should().BeNull();
@@ -250,7 +251,7 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         var @operator = await SeedUserAsync(UserRole.Operator);
         var immId = await SeedImmAsync(isActive: true);
         var item = (await SeedDayAsync(Item(1, lead.Id, now.AddHours(-1), now.AddHours(1)))).Items.Single();
-        var assignmentId = Guid.NewGuid();
+        var assignmentId = (await SeedAssignmentAsync(item, immId, @operator.Id, item.StartAtUtc)).Id;
 
         foreach (var role in new[] { UserRole.Adjuster, UserRole.Observer, UserRole.Operator })
         {
@@ -259,7 +260,10 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
             (await AssignAsync(client, item.Id, immId, @operator.Id)).StatusCode.Should()
                 .Be(HttpStatusCode.Forbidden);
             (await FinishAsync(client, assignmentId, now)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await DeleteAsync(client, assignmentId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
+        (await AssignmentsAsync(item.Id)).Should().ContainSingle(a => a.Id == assignmentId)
+            .Which.UnassignedAt.Should().BeNull();
     }
 
     [Fact]
@@ -356,6 +360,50 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         rows.Should().ContainSingle();
         rows[0].UnassignedAt.Should().NotBeNull();
         rows[0].UnassignedAt.Should().BeCloseTo(closed.UnassignedAt!.Value, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task ConcurrentDelete_RemovesExactlyOnce()
+    {
+        var now = DateTime.UtcNow;
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var @operator = await SeedUserAsync(UserRole.Operator);
+        var immId = await SeedImmAsync(isActive: true);
+        var item = (await SeedDayAsync(Item(1, lead.Id, now.AddHours(-1), now.AddHours(1)))).Items.Single();
+        var assignment = await SeedAssignmentAsync(item, immId, @operator.Id, item.StartAtUtc);
+        var firstClient = await ClientAsync(lead);
+        var secondClient = await ClientAsync(lead);
+
+        var responses = await RunPairBehindParentRowLockAsync(item.Id,
+            () => DeleteAsync(firstClient, assignment.Id),
+            () => DeleteAsync(secondClient, assignment.Id));
+
+        responses.Select(r => r.StatusCode).Should()
+            .BeEquivalentTo(new[] { HttpStatusCode.NoContent, HttpStatusCode.Conflict });
+        await RussianErrorAsync(
+            responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict);
+        (await AssignmentsAsync(item.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ConcurrentFinishAndDelete_LeavesNoRow()
+    {
+        var now = DateTime.UtcNow;
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var @operator = await SeedUserAsync(UserRole.Operator);
+        var immId = await SeedImmAsync(isActive: true);
+        var item = (await SeedDayAsync(Item(1, lead.Id, now.AddHours(-1), now.AddHours(1)))).Items.Single();
+        var assignment = await SeedAssignmentAsync(item, immId, @operator.Id, item.StartAtUtc);
+        var firstClient = await ClientAsync(lead);
+        var secondClient = await ClientAsync(lead);
+
+        var responses = await RunPairBehindParentRowLockAsync(item.Id,
+            () => FinishAsync(firstClient, assignment.Id, DateTime.UtcNow),
+            () => DeleteAsync(secondClient, assignment.Id));
+
+        responses[1].StatusCode.Should().Be(HttpStatusCode.NoContent);
+        responses[0].StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Conflict);
+        (await AssignmentsAsync(item.Id)).Should().BeEmpty();
     }
 
     [Theory]
@@ -560,6 +608,9 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         HttpClient client, Guid assignmentId, DateTime? finishedAt) =>
         client.PostAsJsonAsync(
             $"/api/shift-staffing/assignments/{assignmentId}/finish", new { finishedAt });
+
+    private static Task<HttpResponseMessage> DeleteAsync(HttpClient client, Guid assignmentId) =>
+        client.DeleteAsync($"/api/shift-staffing/assignments/{assignmentId}");
 
     private async Task<HttpClient> ClientAsync(TestUser user)
     {

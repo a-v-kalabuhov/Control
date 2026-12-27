@@ -59,6 +59,14 @@ public class ShiftStaffingController : ControllerBase
         Guid assignmentId, [FromBody] UpdateOperatorIntervalRequest request, CancellationToken ct) =>
         _service.UpdateIntervalAsync(assignmentId, request, Caller, ct);
 
+    [HttpDelete("assignments/{assignmentId:guid}")]
+    [Authorize(Policy = "ShiftLeadOrManagerOrAdmin")]
+    public async Task<IActionResult> DeleteAssignment(Guid assignmentId, CancellationToken ct)
+    {
+        await _service.DeleteAssignmentAsync(assignmentId, Caller, ct);
+        return NoContent();
+    }
+
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new ShiftAccessException("Пользователь не идентифицирован");
 

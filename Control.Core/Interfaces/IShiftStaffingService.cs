@@ -17,4 +17,5 @@ public interface IShiftStaffingService
         Guid assignmentId, FinishOperatorWorkRequest request, StaffingCaller caller, CancellationToken ct);
     Task<ShiftOperatorAssignmentDto> UpdateIntervalAsync(
         Guid assignmentId, UpdateOperatorIntervalRequest request, StaffingCaller caller, CancellationToken ct);
+    Task DeleteAssignmentAsync(Guid assignmentId, StaffingCaller caller, CancellationToken ct);
 }

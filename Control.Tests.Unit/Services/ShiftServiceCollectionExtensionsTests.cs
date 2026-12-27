@@ -20,6 +20,7 @@ public class ShiftServiceCollectionExtensionsTests
         services.AddScoped<IFactoryClock, FactoryClock>();
         services.AddSingleton<IImmStatusCache, MemoryImmStatusCache>();
         services.AddOptions<DowntimeSettings>();
+        services.AddLogging();
         services.AddShiftServices();
 
         using var provider = services.BuildServiceProvider(

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Control.Core.Constants;
@@ -20,6 +21,8 @@ public sealed class ShiftStaffingService : IShiftStaffingService
 {
     private const string ConcurrencyMessage = "Состав литейщиков изменился. Обновите данные смены";
     private const string NearestConcurrencyMessage = "Ближайшая смена изменилась. Обновите данные";
+    private const string AssignmentNotFoundMessage =
+        "Запись о работе литейщика не найдена. Возможно, её уже удалили";
 
     private readonly ControlDbContext _context;
     private readonly IFactoryClock _factoryClock;
@@ -29,6 +32,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
     private readonly IShiftLeadFallbackProvider _fallbackProvider;
     private readonly IShiftPlanMaterializer _materializer;
     private readonly DowntimeSettings _downtime;
+    private readonly ILogger<ShiftStaffingService> _logger;
 
     public ShiftStaffingService(
         ControlDbContext context,
@@ -38,7 +42,8 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         ITaskResultsService taskResults,
         IShiftLeadFallbackProvider fallbackProvider,
         IShiftPlanMaterializer materializer,
-        IOptions<DowntimeSettings> downtime)
+        IOptions<DowntimeSettings> downtime,
+        ILogger<ShiftStaffingService> logger)
     {
         _context = context;
         _factoryClock = factoryClock;
@@ -48,6 +53,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         _fallbackProvider = fallbackProvider;
         _materializer = materializer;
         _downtime = downtime.Value;
+        _logger = logger;
     }
 
     public async Task<NearestShiftDto> GetNearestAsync(string userId, CancellationToken ct)
@@ -299,7 +305,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
                     .AsNoTracking()
                     .Include(a => a.ShiftPlanItem).ThenInclude(i => i.Closure)
                     .SingleOrDefaultAsync(a => a.Id == assignmentId, ct)
-                    ?? throw new ShiftNotFoundException("Назначение литейщика не найдено");
+                    ?? throw new ShiftNotFoundException(AssignmentNotFoundMessage);
                 var initialClosureState = initial.ShiftPlanItem.Closure?.State;
 
                 await ShiftScheduleLock.AcquireAsync(_context, ct);
@@ -347,7 +353,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
                     .AsNoTracking()
                     .Include(a => a.ShiftPlanItem).ThenInclude(i => i.Closure)
                     .SingleOrDefaultAsync(a => a.Id == assignmentId, ct)
-                    ?? throw new ShiftNotFoundException("Назначение литейщика не найдено");
+                    ?? throw new ShiftNotFoundException(AssignmentNotFoundMessage);
                 var initialClosureState = initial.ShiftPlanItem.Closure?.State;
 
                 await ShiftScheduleLock.AcquireAsync(_context, ct);
@@ -368,6 +374,43 @@ public sealed class ShiftStaffingService : IShiftStaffingService
                 await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
                 return ToAssignmentDto(assignment, item.StartAtUtc, item.EndAtUtc);
+            }
+            catch (Exception exception) when (IsConcurrencyFailure(exception))
+            {
+                throw new ShiftConcurrencyException(ConcurrencyMessage);
+            }
+        });
+    }
+
+    public async Task DeleteAssignmentAsync(
+        Guid assignmentId, StaffingCaller caller, CancellationToken ct)
+    {
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            try
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+                var initial = await _context.ShiftImmOperatorAssignments
+                    .AsNoTracking()
+                    .Include(a => a.ShiftPlanItem).ThenInclude(i => i.Closure)
+                    .SingleOrDefaultAsync(a => a.Id == assignmentId, ct)
+                    ?? throw new ShiftNotFoundException(AssignmentNotFoundMessage);
+                var initialClosureState = initial.ShiftPlanItem.Closure?.State;
+
+                await ShiftScheduleLock.AcquireAsync(_context, ct);
+                var item = await LockItemAsync(initial.ShiftPlanItemId, ct);
+                await ValidateMutationAccessAsync(item, caller, Now, initialClosureState, ct);
+                var assignment = item.OperatorAssignments.SingleOrDefault(a => a.Id == assignmentId)
+                    ?? throw new ShiftConcurrencyException(ConcurrencyMessage);
+                _context.ShiftImmOperatorAssignments.Remove(assignment);
+                await _context.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                _logger.LogInformation(
+                    "Пользователь {UserId} удалил запись {AssignmentId} о работе литейщика {OperatorId} " +
+                    "на ТПА {ImmId}, позиция смены {ShiftPlanItemId}, с {AssignedAt:O} по {UnassignedAt:O}",
+                    caller.UserId, assignment.Id, assignment.OperatorId, assignment.ImmId,
+                    assignment.ShiftPlanItemId, assignment.AssignedAt, assignment.UnassignedAt);
             }
             catch (Exception exception) when (IsConcurrencyFailure(exception))
             {
