@@ -4,7 +4,7 @@ namespace Control.Core.DTOs.Report;
 
 public class ExportReportRequestDto
 {
-    public string ReportType { get; set; } = string.Empty; // Daily, Equipment, Assets
+    public string ReportType { get; set; } = string.Empty; // Daily, Equipment, Assets, Materials
     public string? AssetSubType { get; set; }              // Molds, Personnel (for Assets report)
     public DateTime DateFrom { get; set; }
     public DateTime DateTo { get; set; }

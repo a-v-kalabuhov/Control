@@ -133,6 +133,8 @@ public class ReportsController : ControllerBase
                 "daily" => await _reportService.GetDailyReportAsync(request.DateFrom, request.ImmIds?.FirstOrDefault(), request.ShiftId),
                 "equipment" => await _reportService.GetEquipmentReportAsync(request.DateFrom, request.DateTo, request.ImmIds, request.Archive, HttpContext.RequestAborted),
                 "assets" => await _reportService.GetAssetsReportAsync(request.DateFrom, request.DateTo, request.AssetSubType ?? "Molds"),
+                "materials" => await _materialReportService.GetAsync(
+                    DateOnly.FromDateTime(request.DateFrom), DateOnly.FromDateTime(request.DateTo), HttpContext.RequestAborted),
                 _ => throw new ArgumentException("Неизвестный тип отчёта")
             };
 

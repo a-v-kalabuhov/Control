@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ClosedXML.Excel;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -307,6 +308,39 @@ public class MaterialConsumptionReportTests : IClassFixture<IntegrationTestFacto
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async System.Threading.Tasks.Task ExportExcel_ReturnsTwoSheets()
+    {
+        var days = await SeedDaysAsync();
+        var seeded = await SeedTaskAsync(days, At(days, 6), At(days, 7));
+        await SeedCycleAsync(seeded.Task, At(days, 6, 30));
+        var client = await ClientAsync("test_observer", "Observer123!");
+
+        var response = await ExportAsync(client, days.Date, days.Date);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        using var book = new XLWorkbook(new MemoryStream(await response.Content.ReadAsByteArrayAsync()));
+        book.Worksheets.Select(w => w.Name).Should().Equal("Расход", "Отклонение от нормы");
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ExportExcel_DateFromAfterDateTo_400()
+    {
+        var response = await ExportAsync(await ManagerAsync(), new DateOnly(2025, 1, 2), new DateOnly(2025, 1, 1));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ExportExcel_Adjuster_403()
+    {
+        var client = await ClientAsync("test_adjuster", "Adjuster123!");
+
+        var response = await ExportAsync(client, new DateOnly(2025, 1, 1), new DateOnly(2025, 1, 1));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     // ── Запросы и разбор ответа ──
 
     private Task<HttpClient> ManagerAsync() => ClientAsync("test_manager", "Manager123!");
@@ -320,6 +354,10 @@ public class MaterialConsumptionReportTests : IClassFixture<IntegrationTestFacto
     }
 
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd");
+
+    private static Task<HttpResponseMessage> ExportAsync(HttpClient client, DateOnly from, DateOnly to) =>
+        client.PostAsJsonAsync("/api/reports/export/excel",
+            new { reportType = "materials", dateFrom = Iso(from), dateTo = Iso(to) });
 
     private static async Task<JsonElement> ReportAsync(HttpClient client, DateOnly date)
     {
