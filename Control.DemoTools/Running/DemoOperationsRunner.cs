@@ -44,13 +44,14 @@ public sealed class DemoOperationsRunner
 
         var itemIds = new Dictionary<(DateOnly Date, int Position), Guid>();
         var openAssignments = new Dictionary<(Guid ItemId, Guid ImmId, string OperatorId), Guid>();
+        var defects = new DefectAllocator(await LoadTaskOutputsAsync(ct));
         var done = 0;
         foreach (var action in actions)
         {
             _time.UtcNow = action.AtUtc;
             try
             {
-                await ExecuteAsync(action, itemIds, openAssignments, ct);
+                await ExecuteAsync(action, itemIds, openAssignments, defects, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -68,6 +69,7 @@ public sealed class DemoOperationsRunner
         DemoAction action,
         Dictionary<(DateOnly Date, int Position), Guid> itemIds,
         Dictionary<(Guid ItemId, Guid ImmId, string OperatorId), Guid> openAssignments,
+        DefectAllocator defects,
         CancellationToken ct)
     {
         await using var scope = _scopes.CreateAsyncScope();
@@ -115,7 +117,7 @@ public sealed class DemoOperationsRunner
                 var itemId = itemIds[key];
                 var current = await closures.GetAsync(itemId, action.Caller, ct);
                 await closures.SaveDraftAsync(
-                    itemId, new SaveShiftClosureDraftRequest(ManualEntryMapper.Map(current.Entries)), action.Caller, ct);
+                    itemId, new SaveShiftClosureDraftRequest(ManualEntryMapper.Map(current.Entries, defects.Take)), action.Caller, ct);
                 break;
             }
 
@@ -133,6 +135,14 @@ public sealed class DemoOperationsRunner
     {
         foreach (var item in day.Items.Where(i => i.Id.HasValue))
             itemIds[(day.ShiftDate, item.Position)] = item.Id!.Value;
+    }
+
+    private async Task<Dictionary<Guid, TaskOutput>> LoadTaskOutputsAsync(CancellationToken ct)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ControlDbContext>().ShiftTasks.AsNoTracking()
+            .Where(t => t.DefectQuantity > 0)
+            .ToDictionaryAsync(t => t.Id, t => new TaskOutput(t.ActualQuantity, t.DefectQuantity), ct);
     }
 
     private async Task<DemoPlanInput> LoadInputAsync(CancellationToken ct)
@@ -172,7 +182,7 @@ public sealed class DemoOperationsRunner
 
         return new DemoPlanInput(
             calendar, Utc(t0), managerId, defaults, operators, immIds,
-            _options.PastSubstitutions, _options.FutureSubstitutions, _options.Seed);
+            _options.PastSubstitutions, _options.FutureSubstitutions, _options.Seed, DemoSeedIds.PairImmId);
     }
 
     private static async Task<string> RequireUserAsync(

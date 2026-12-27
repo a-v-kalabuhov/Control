@@ -95,6 +95,19 @@ public class StaffingScenarioBuilderTests
         }
     }
 
+    [Theory]
+    [InlineData(StaffingMode.Pending)]
+    [InlineData(StaffingMode.Current)]
+    public void Build_PendingAndCurrentPairIsOnlyOnPinnedImm(StaffingMode mode)
+    {
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var ops = StaffingScenarioBuilder.Build(Slot, SixImms, Crew, mode, new Random(seed), SixImms[3]);
+
+            ops.GroupBy(o => o.ImmId).Where(g => g.Count() > 1).Select(g => g.Key).Should().Equal(SixImms[3]);
+        }
+    }
+
     [Fact]
     public void Build_CurrentUsesDefaultBoundsBeforeShiftStart()
     {

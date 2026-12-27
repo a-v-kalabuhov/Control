@@ -16,7 +16,8 @@ public sealed record StaffingOp(
 /// <summary>
 /// Состав смены: каждый ТПА закрыт литейщиком на всю смену (orphan-выпуска нет), сверх этого —
 /// редкая пересменка без разрыва или второй литейщик на интервал (слоты 1/2, деление ⌈Q/2⌉/⌊Q/2⌋).
-/// В pending и текущей сменах пара есть всегда. Не больше двух литейщиков на ТПА одновременно.
+/// В pending и текущей сменах пара есть всегда — на <c>pairImmId</c>, чтобы на остальных ТПА второй слот был
+/// свободен для показа; если такого ТПА нет, пара достаётся случайному. Не больше двух литейщиков на ТПА одновременно.
 /// </summary>
 public static class StaffingScenarioBuilder
 {
@@ -26,7 +27,7 @@ public static class StaffingScenarioBuilder
 
     public static IReadOnlyList<StaffingOp> Build(
         ShiftSlot slot, IReadOnlyList<Guid> immIds, IReadOnlyList<string> operatorIds,
-        StaffingMode mode, Random random)
+        StaffingMode mode, Random random, Guid? pairImmId = null)
     {
         if (immIds.Count == 0)
             throw new InvalidOperationException("Нет активных ТПА для состава смены");
@@ -46,6 +47,11 @@ public static class StaffingScenarioBuilder
             return ops;
 
         var index = random.Next(immIds.Count);
+        if (mode != StaffingMode.Regular && pairImmId is { } pinned)
+        {
+            var pinnedIndex = immIds.ToList().IndexOf(pinned);
+            if (pinnedIndex >= 0) index = pinnedIndex;
+        }
         var immId = immIds[index];
         var ownerIndex = index / perOperator;
         var other = operatorIds[(ownerIndex + 1) % operatorIds.Count];

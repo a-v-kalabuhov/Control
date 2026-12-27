@@ -14,6 +14,9 @@ public static class DemoSeedIds
     public const string SecondCrewLeadId = "f3000000-0000-0000-0000-000000000001";
     public const string SecondCrewAdjusterId = "f3000000-0000-0000-0000-000000000002";
 
+    /// <summary>ТПА-04: пара литейщиков текущей и незакрытой смен. Назначение литейщиков на нём не показывают.</summary>
+    public static readonly Guid PairImmId = new("b3000000-0000-0000-0000-000000000004");
+
     public static readonly IReadOnlyList<string> ShiftLeadCrewOperatorIds =
     [
         "f3000000-0000-0000-0000-000000000011",
