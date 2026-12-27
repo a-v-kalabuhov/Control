@@ -66,4 +66,5 @@
 - [ADR-0036](0036-demo-operational-layer-via-services.md) — Операционный слой демо-данных через сервисы сервера с подменёнными часами
 - [ADR-0037](0037-offline-jws-licensing-usr-modbus.md) — Офлайн-лицензирование USR-Modbus: подписанный JWS ES256, `licensed_imm_ids`, служебный MQTT bootstrap и per-tick барьер
 - [ADR-0038](0038-demo-telemetry-in-api-via-mqtt.md) — Демо-телеметрия: служба в API с публикацией через MQTT, два флага включения
+- [ADR-0039](0039-finish-and-delete-operator-assignment.md) — Завершение работы литейщика с явным временем и удаление ошибочной записи *(уточняет ADR-0027/0030)*
 - [ADR-0040](0040-plan-conflicts-overdue-queue.md) — Конфликты плана: просроченные задания прогнозируются очередью *(заменяет ADR-0022)*

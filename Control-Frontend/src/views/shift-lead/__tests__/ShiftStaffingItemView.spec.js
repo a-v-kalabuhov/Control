@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { useRoute } from 'vue-router'
@@ -11,6 +11,7 @@ import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
 import ShiftStaffingItemView from '../ShiftStaffingItemView.vue'
 import { shiftStaffingApi } from '@/api/shiftStaffing'
+import { deleteConfirmLines } from '@/utils/staffingTimes'
 import { personnelApi } from '@/api/personnel'
 import * as shiftClosuresApi from '@/api/shiftClosures'
 
@@ -29,7 +30,8 @@ vi.mock('vue-router', async () => {
 vi.mock('@/api/shiftStaffing', () => ({
   shiftStaffingApi: {
     nearest: vi.fn(), history: vi.fn(), item: vi.fn(), task: vi.fn(),
-    operators: vi.fn(), assignOperator: vi.fn(), unassignOperator: vi.fn(), updateOperatorInterval: vi.fn()
+    operators: vi.fn(), assignOperator: vi.fn(), finishOperatorWork: vi.fn(),
+    deleteOperatorAssignment: vi.fn(), updateOperatorInterval: vi.fn()
   }
 }))
 vi.mock('@/api/personnel', () => ({ personnelApi: { getAll: vi.fn(), getPersonnel: vi.fn() } }))
@@ -119,9 +121,14 @@ async function chooseOperator(wrapper, operatorId) {
   await flushPromises()
 }
 
-async function confirmUnassign(wrapper, assignmentId) {
-  await wrapper.find(`[data-test="unassign-${assignmentId}"]`).trigger('click')
+async function submitFinish(wrapper, assignmentId) {
+  await wrapper.find(`[data-test="finish-${assignmentId}"]`).trigger('click')
   await wrapper.find('[data-test="submit-interval"]').trigger('click')
+  await flushPromises()
+}
+
+async function clickDelete(wrapper, assignmentId = 'a1') {
+  await wrapper.find(`[data-test="delete-${assignmentId}"]`).trigger('click')
   await flushPromises()
 }
 
@@ -155,7 +162,7 @@ describe('ShiftStaffingItemView', () => {
     vi.restoreAllMocks()
   })
 
-  it('показывает активные и снятые интервалы, browser timezone, active count и future-пояснение', async () => {
+  it('показывает активные и завершённые интервалы, browser timezone, active count и future-пояснение', async () => {
     vi.setSystemTime(new Date('2026-11-08T07:00:00Z'))
     const removed = assignment('a2', 'op2', 'Петров', {
       slot: 2, assignedAt: '2026-11-08T08:30:00Z', unassignedAt: '2026-11-08T10:15:00Z'
@@ -192,7 +199,7 @@ describe('ShiftStaffingItemView', () => {
     expect(currentRow.classes()).toContain('bg-primary-50')
   })
 
-  it('два активных не блокируют произвольный интервал; снятие и повторное назначение создают новые mutations', async () => {
+  it('два активных не блокируют произвольный интервал; завершение и повторное назначение создают новые mutations', async () => {
     const first = assignment('a1', 'op1', 'Иванов')
     const second = assignment('a2', 'op2', 'Петров', { slot: 2 })
     shiftStaffingApi.item.mockResolvedValue({ data: detail({ assignments: [first, second] }) })
@@ -200,10 +207,12 @@ describe('ShiftStaffingItemView', () => {
     await flushPromises()
     expect(wrapper.find('[data-test="assign-imm-1"]').exists()).toBe(true)
 
-    shiftStaffingApi.unassignOperator.mockResolvedValue({ data: {} })
-    shiftStaffingApi.item.mockResolvedValueOnce({ data: detail({ assignments: [first, { ...second, unassignedAt: '2026-11-08T12:10:00Z' }] }) })
-    await confirmUnassign(wrapper, 'a2')
-    expect(shiftStaffingApi.unassignOperator).toHaveBeenCalledWith('a2', {})
+    shiftStaffingApi.finishOperatorWork.mockResolvedValue({ data: {} })
+    shiftStaffingApi.item.mockResolvedValueOnce({ data: detail({ assignments: [first, { ...second, unassignedAt: '2026-11-08T12:00:00Z' }] }) })
+    await submitFinish(wrapper, 'a2')
+    expect(shiftStaffingApi.finishOperatorWork).toHaveBeenCalledWith('a2', {
+      finishedAt: '2026-11-08T12:00:00.000Z'
+    })
     expect(wrapper.find('[data-test="assign-imm-1"]').exists()).toBe(true)
 
     const assigned = assignment('a3', 'op3', 'Без Логина', { slot: 2 })
@@ -211,15 +220,34 @@ describe('ShiftStaffingItemView', () => {
     shiftStaffingApi.item.mockResolvedValueOnce({ data: detail({ assignments: [first, assigned] }) })
     await chooseOperator(wrapper, 'op3')
     expect(shiftStaffingApi.assignOperator).toHaveBeenCalledWith('item-1', {
-      immId: 'imm-1', operatorId: 'op3', assignedAt: null, unassignedAt: null
+      immId: 'imm-1', operatorId: 'op3', assignedAt: '2026-11-08T12:00:00.000Z', unassignedAt: null
     })
 
-    shiftStaffingApi.item.mockResolvedValueOnce({ data: detail({ assignments: [first, { ...assigned, unassignedAt: '2026-11-08T12:20:00Z' }] }) })
-    await confirmUnassign(wrapper, 'a3')
+    shiftStaffingApi.item.mockResolvedValueOnce({ data: detail({ assignments: [first, { ...assigned, unassignedAt: '2026-11-08T12:00:00Z' }] }) })
+    await submitFinish(wrapper, 'a3')
     const reassigned = assignment('a4', 'op3', 'Без Логина', { slot: 2 })
     shiftStaffingApi.item.mockResolvedValueOnce({ data: detail({ assignments: [first, reassigned] }) })
     await chooseOperator(wrapper, 'op3')
     expect(shiftStaffingApi.assignOperator).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['без записей', [], '2026-11-08T08:00:00Z'],
+    ['с открытой записью', [assignment('a1', 'op1', 'Иванов')], '2026-11-08T12:00:00.000Z'],
+    ['с завершённой записью', [assignment('a1', 'op1', 'Иванов', {
+      unassignedAt: '2026-11-08T10:15:30.123Z'
+    })], '2026-11-08T10:15:30.123Z']
+  ])('«Назначить» на ТПА %s подставляет начало', async (_, assignments, assignedAt) => {
+    shiftStaffingApi.item.mockResolvedValue({ data: detail({ assignments, secondImm: true }) })
+    shiftStaffingApi.assignOperator.mockResolvedValue({ data: {} })
+    wrapper = mountView()
+    await flushPromises()
+
+    await chooseOperator(wrapper, 'op3')
+
+    expect(shiftStaffingApi.assignOperator).toHaveBeenCalledWith('item-1', {
+      immId: 'imm-1', operatorId: 'op3', assignedAt, unassignedAt: null
+    })
   })
 
   it('ТПА без задания разрешает назначение через shiftStaffingApi', async () => {
@@ -231,7 +259,7 @@ describe('ShiftStaffingItemView', () => {
     expect(wrapper.text()).toContain('Задание отсутствует')
     await chooseOperator(wrapper, 'op3')
     expect(shiftStaffingApi.assignOperator).toHaveBeenCalledWith('item-1', {
-      immId: 'imm-1', operatorId: 'op3', assignedAt: null, unassignedAt: null
+      immId: 'imm-1', operatorId: 'op3', assignedAt: '2026-11-08T08:00:00Z', unassignedAt: null
     })
     expect(personnelApi.getAll).not.toHaveBeenCalled()
     expect(personnelApi.getPersonnel).not.toHaveBeenCalled()
@@ -263,7 +291,8 @@ describe('ShiftStaffingItemView', () => {
     wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.find('[data-test^="unassign-"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test^="finish-"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test^="delete-"]').exists()).toBe(false)
     expect(wrapper.find('[data-test^="assign-"]').exists()).toBe(false)
     expect(wrapper.find('[data-test^="edit-"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Иванов')
@@ -287,7 +316,7 @@ describe('ShiftStaffingItemView', () => {
   })
 
   it('после 409 показывает сообщение, перезагружает item и применяет server read-only', async () => {
-    shiftStaffingApi.unassignOperator.mockRejectedValue({
+    shiftStaffingApi.finishOperatorWork.mockRejectedValue({
       response: { status: 409, data: { message: 'Состав литейщиков уже изменился' } }
     })
     shiftStaffingApi.item
@@ -298,11 +327,11 @@ describe('ShiftStaffingItemView', () => {
     wrapper = mountView()
     await flushPromises()
 
-    await confirmUnassign(wrapper, 'a1')
+    await submitFinish(wrapper, 'a1')
 
     expect(errorMessage).toHaveBeenCalledWith('Состав литейщиков уже изменился')
     expect(shiftStaffingApi.item).toHaveBeenCalledTimes(2)
-    expect(wrapper.find('[data-test^="unassign-"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test^="finish-"]').exists()).toBe(false)
     expect(wrapper.find('[data-test^="assign-"]').exists()).toBe(false)
   })
 
@@ -311,14 +340,14 @@ describe('ShiftStaffingItemView', () => {
     const first = assignment('a1', 'op1', 'Иванов')
     const second = assignment('a2', 'op2', 'Петров', { slot: 2 })
     shiftStaffingApi.item.mockResolvedValue({ data: detail({ assignments: [first, second] }) })
-    shiftStaffingApi.unassignOperator.mockReturnValue(request.promise)
+    shiftStaffingApi.finishOperatorWork.mockReturnValue(request.promise)
     wrapper = mountView()
     await flushPromises()
 
-    await wrapper.find('[data-test="unassign-a1"]').trigger('click')
+    await wrapper.find('[data-test="finish-a1"]').trigger('click')
     await wrapper.find('[data-test="submit-interval"]').trigger('click')
     await wrapper.find('[data-test="submit-interval"]').trigger('click')
-    expect(shiftStaffingApi.unassignOperator).toHaveBeenCalledTimes(1)
+    expect(shiftStaffingApi.finishOperatorWork).toHaveBeenCalledTimes(1)
 
     request.resolve({ data: {} })
     await flushPromises()
@@ -384,7 +413,7 @@ describe('ShiftStaffingItemView', () => {
     await confirm.trigger('click')
     await flushPromises()
     expect(shiftStaffingApi.assignOperator).toHaveBeenCalledWith('item-1', {
-      immId: 'imm-1', operatorId: 'op3', assignedAt: null, unassignedAt: null
+      immId: 'imm-1', operatorId: 'op3', assignedAt: '2026-11-08T12:00:00.000Z', unassignedAt: null
     })
   })
 
@@ -484,7 +513,10 @@ describe('ShiftStaffingItemView', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-test="assign-imm-1"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="unassign-a1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="finish-a1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="finish-a2"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="delete-a1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="delete-a2"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="edit-a1"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="edit-a2"]').exists()).toBe(true)
     await wrapper.get('[data-test="edit-a2"]').trigger('click')
@@ -501,7 +533,7 @@ describe('ShiftStaffingItemView', () => {
   })
 
   it('400 shiftClosed перезагружает item/report и скрывает mutations', async () => {
-    shiftStaffingApi.unassignOperator.mockRejectedValue({
+    shiftStaffingApi.finishOperatorWork.mockRejectedValue({
       response: { status: 400, data: { code: 'shiftClosed', message: 'Сменный рапорт уже закрыт' } }
     })
     shiftStaffingApi.item
@@ -515,13 +547,202 @@ describe('ShiftStaffingItemView', () => {
     wrapper = mountView()
     await flushPromises()
 
-    await confirmUnassign(wrapper, 'a1')
+    await submitFinish(wrapper, 'a1')
 
     expect(shiftStaffingApi.item).toHaveBeenCalledTimes(2)
     expect(shiftClosuresApi.getByItem).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-test^="assign-"]').exists()).toBe(false)
     expect(wrapper.find('[data-test^="edit-"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test^="unassign-"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test^="finish-"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test^="delete-"]').exists()).toBe(false)
+  })
+
+  it('«Завершить» видна только у открытой начавшейся записи, остальные кнопки у всех', async () => {
+    shiftStaffingApi.item.mockResolvedValue({ data: detail({ assignments: [
+      assignment('open', 'op1', 'Иванов'),
+      assignment('done', 'op2', 'Петров', { unassignedAt: '2026-11-08T10:00:00Z' }),
+      assignment('later', 'op3', 'Сидоров', {
+        assignedAt: '2026-11-08T13:00:00Z', workStart: '2026-11-08T13:00:00Z'
+      })
+    ] }) })
+    wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="finish-open"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="finish-done"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="finish-later"]').exists()).toBe(false)
+    for (const id of ['open', 'done', 'later']) {
+      expect(wrapper.find(`[data-test="edit-${id}"]`).text()).toBe('Изменить время')
+      expect(wrapper.find(`[data-test="delete-${id}"]`).text()).toBe('Удалить')
+    }
+  })
+
+  it('в будущей смене «Завершить» скрыта', async () => {
+    vi.setSystemTime(new Date('2026-11-08T07:00:00Z'))
+    wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="finish-a1"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="delete-a1"]').exists()).toBe(true)
+  })
+
+  it('в завершённой незакрытой смене «Завершить» подставляет конец смены', async () => {
+    vi.setSystemTime(new Date('2026-11-08T21:00:00Z'))
+    shiftStaffingApi.finishOperatorWork.mockResolvedValue({ data: {} })
+    wrapper = mountView()
+    await flushPromises()
+
+    await submitFinish(wrapper, 'a1')
+
+    expect(shiftStaffingApi.finishOperatorWork).toHaveBeenCalledWith('a1', {
+      finishedAt: '2026-11-08T20:00:00Z'
+    })
+    expect(shiftClosuresApi.getByItem).toHaveBeenCalledTimes(2)
+  })
+
+  it('подписывает окончание по времени и не использует «Снять»/«Снят»', async () => {
+    shiftStaffingApi.item.mockResolvedValue({ data: detail({ assignments: [
+      assignment('past', 'op1', 'Иванов', { unassignedAt: '2026-11-08T10:00:00Z' }),
+      assignment('future', 'op2', 'Петров', { unassignedAt: '2026-11-08T14:00:00Z' }),
+      assignment('open', 'op3', 'Сидоров')
+    ] }) })
+    wrapper = mountView()
+    await flushPromises()
+
+    const row = id => wrapper.get(`[data-test="assignment-${id}"]`).text()
+    expect(row('past')).toContain(`Завершил работу: ${dayjs('2026-11-08T10:00:00Z').format('DD.MM.YYYY HH:mm')}`)
+    expect(row('future')).toContain(`Работает до: ${dayjs('2026-11-08T14:00:00Z').format('DD.MM.YYYY HH:mm')}`)
+    expect(row('open')).toContain('Активен')
+    expect(wrapper.text()).not.toContain('Снять')
+    expect(wrapper.text()).not.toContain('Снят')
+  })
+
+  it('удаление после подтверждения вызывает API и перечитывает смену и рапорт', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
+    shiftStaffingApi.deleteOperatorAssignment.mockResolvedValue({ data: '' })
+    wrapper = mountView()
+    await flushPromises()
+
+    await clickDelete(wrapper)
+
+    const [message, title, options] = confirm.mock.calls[0]
+    expect(message.children.map(child => child.children))
+      .toEqual(deleteConfirmLines(assignment('a1', 'op1', 'Иванов')))
+    expect(title).toBe('Удаление записи')
+    expect(options).toEqual({
+      confirmButtonText: 'Удалить', cancelButtonText: 'Отмена', type: 'warning'
+    })
+    expect(shiftStaffingApi.deleteOperatorAssignment).toHaveBeenCalledWith('a1')
+    expect(shiftStaffingApi.item).toHaveBeenCalledTimes(2)
+    expect(shiftClosuresApi.getByItem).toHaveBeenCalledTimes(2)
+  })
+
+  it('отменённое удаление не отправляет запрос', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    wrapper = mountView()
+    await flushPromises()
+
+    await clickDelete(wrapper)
+
+    expect(shiftStaffingApi.deleteOperatorAssignment).not.toHaveBeenCalled()
+    expect(shiftClosuresApi.getByItem).toHaveBeenCalledTimes(1)
+  })
+
+  it('удаление с 404 показывает сообщение и перечитывает смену и рапорт', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
+    shiftStaffingApi.deleteOperatorAssignment.mockRejectedValue({
+      response: { status: 404, data: { message: 'Запись не найдена' } }
+    })
+    wrapper = mountView()
+    await flushPromises()
+
+    await clickDelete(wrapper)
+
+    expect(errorMessage).toHaveBeenCalledWith('Запись не найдена')
+    expect(shiftStaffingApi.item).toHaveBeenCalledTimes(2)
+    expect(shiftClosuresApi.getByItem).toHaveBeenCalledTimes(2)
+  })
+
+  it('смена маршрута при открытом подтверждении отменяет удаление', async () => {
+    const answer = deferred()
+    vi.spyOn(ElMessageBox, 'confirm').mockReturnValue(answer.promise)
+    shiftStaffingApi.item.mockImplementation(async itemId => ({
+      data: detail({ shift: summary({ itemId }) })
+    }))
+    wrapper = mountView()
+    await flushPromises()
+    await clickDelete(wrapper)
+
+    useRoute().params.itemId = 'item-b'
+    await nextTick()
+    await flushPromises()
+    answer.resolve('confirm')
+    await flushPromises()
+
+    expect(shiftStaffingApi.deleteOperatorAssignment).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['переход на другую смену', async () => {
+      useRoute().params.itemId = 'item-b'
+      await nextTick()
+    }],
+    ['уход с экрана', async () => {
+      wrapper.unmount()
+      wrapper = null
+    }]
+  ])('%s закрывает открытое подтверждение удаления', async (_, leave) => {
+    vi.spyOn(ElMessageBox, 'confirm').mockReturnValue(deferred().promise)
+    const close = vi.spyOn(ElMessageBox, 'close').mockImplementation(() => {})
+    shiftStaffingApi.item.mockImplementation(async itemId => ({
+      data: detail({ shift: summary({ itemId }) })
+    }))
+    wrapper = mountView()
+    await flushPromises()
+    await clickDelete(wrapper)
+    expect(close).not.toHaveBeenCalled()
+
+    await leave()
+    await flushPromises()
+
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('без открытого подтверждения чужие окна не закрываются', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const close = vi.spyOn(ElMessageBox, 'close').mockImplementation(() => {})
+    shiftStaffingApi.item.mockImplementation(async itemId => ({
+      data: detail({ shift: summary({ itemId }) })
+    }))
+    wrapper = mountView()
+    await flushPromises()
+    await clickDelete(wrapper)
+
+    useRoute().params.itemId = 'item-b'
+    await nextTick()
+    await flushPromises()
+    wrapper.unmount()
+    wrapper = null
+
+    expect(close).not.toHaveBeenCalled()
+  })
+
+  it('фоновое обновление не сбрасывает введённое время в «Завершить»', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'))
+    shiftStaffingApi.item.mockImplementation(async () => ({ data: detail() }))
+    wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-test="finish-a1"]').trigger('click')
+    const local = dayjs('2026-11-08T11:00:15Z').format('YYYY-MM-DDTHH:mm:ss')
+    await wrapper.get('[data-test="unassigned-at"]').setValue(local)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    await flushPromises()
+
+    expect(shiftStaffingApi.item).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('[data-test="unassigned-at"]').element.value).toContain(local)
   })
 
   it('click задания ведёт в read-only task маршрут', async () => {

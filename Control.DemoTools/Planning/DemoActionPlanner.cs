@@ -3,7 +3,7 @@ using Control.Core.DTOs.ShiftStaffing;
 namespace Control.DemoTools.Planning;
 
 /// <summary>Порядок значений — порядок выполнения действий с одинаковым временем.</summary>
-public enum DemoActionKind { SetLead = 0, Materialize = 1, Unassign = 2, Assign = 3, SaveDraft = 4, Close = 5 }
+public enum DemoActionKind { SetLead = 0, Materialize = 1, Finish = 2, Assign = 3, SaveDraft = 4, Close = 5 }
 
 /// <summary>Действие утилиты: в момент AtUtc от имени Caller. Для SetLead старший — Caller.UserId.</summary>
 public sealed record DemoAction(
@@ -71,7 +71,7 @@ public static class DemoActionPlanner
             foreach (var op in StaffingScenarioBuilder.Build(
                          slot, input.ImmIds, Operators(input, slot.Position), mode, random))
             {
-                var kind = op.Kind == StaffingOpKind.Assign ? DemoActionKind.Assign : DemoActionKind.Unassign;
+                var kind = op.Kind == StaffingOpKind.Assign ? DemoActionKind.Assign : DemoActionKind.Finish;
                 actions.Add(new DemoAction(op.AtUtc, kind, slot, caller, op));
             }
 

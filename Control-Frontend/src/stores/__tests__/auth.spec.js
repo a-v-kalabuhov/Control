@@ -21,7 +21,8 @@ vi.mock('@/api/shiftStaffing', () => ({
     item: vi.fn(),
     operators: vi.fn(),
     assign: vi.fn(),
-    unassign: vi.fn()
+    finishOperatorWork: vi.fn(),
+    deleteOperatorAssignment: vi.fn()
   }
 }))
 

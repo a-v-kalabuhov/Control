@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/api/client', () => ({
-  default: { get: vi.fn(), post: vi.fn(), put: vi.fn() }
+  default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }
 }))
 
 const { default: apiClient } = await import('@/api/client')
@@ -20,21 +20,17 @@ describe('shiftStaffing actual interval API', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/shift-staffing/items/item-1/operators', payload)
   })
 
-  it('unassignOperator по умолчанию отправляет обязательное пустое тело', () => {
-    shiftStaffingApi.unassignOperator('assignment-1')
+  it('finishOperatorWork отправляет finishedAt', () => {
+    const payload = { finishedAt: '2026-11-18T10:00:00.000Z' }
+    shiftStaffingApi.finishOperatorWork('a1', payload)
 
-    expect(apiClient.post).toHaveBeenCalledWith(
-      '/shift-staffing/assignments/assignment-1/unassign', {})
+    expect(apiClient.post).toHaveBeenCalledWith('/shift-staffing/assignments/a1/finish', payload)
   })
 
-  it('unassignOperator отправляет явный unassignedAt', () => {
-    shiftStaffingApi.unassignOperator('assignment-1', {
-      unassignedAt: '2026-11-18T10:00:00.000Z'
-    })
+  it('deleteOperatorAssignment использует DELETE', () => {
+    shiftStaffingApi.deleteOperatorAssignment('a1')
 
-    expect(apiClient.post).toHaveBeenCalledWith(
-      '/shift-staffing/assignments/assignment-1/unassign',
-      { unassignedAt: '2026-11-18T10:00:00.000Z' })
+    expect(apiClient.delete).toHaveBeenCalledWith('/shift-staffing/assignments/a1')
   })
 
   it('updateOperatorInterval использует PUT и передаёт обе фактические границы', () => {

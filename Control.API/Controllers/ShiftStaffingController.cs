@@ -47,17 +47,25 @@ public class ShiftStaffingController : ControllerBase
         Guid itemId, [FromBody] AssignOperatorRequest request, CancellationToken ct) =>
         _service.AssignAsync(itemId, request, Caller, ct);
 
-    [HttpPost("assignments/{assignmentId:guid}/unassign")]
+    [HttpPost("assignments/{assignmentId:guid}/finish")]
     [Authorize(Policy = "ShiftLeadOrManagerOrAdmin")]
-    public Task<ShiftOperatorAssignmentDto> Unassign(
-        Guid assignmentId, [FromBody] UnassignOperatorRequest request, CancellationToken ct) =>
-        _service.UnassignAsync(assignmentId, request, Caller, ct);
+    public Task<ShiftOperatorAssignmentDto> Finish(
+        Guid assignmentId, [FromBody] FinishOperatorWorkRequest request, CancellationToken ct) =>
+        _service.FinishAsync(assignmentId, request, Caller, ct);
 
     [HttpPut("assignments/{assignmentId:guid}/interval")]
     [Authorize(Policy = "ShiftLeadOrManagerOrAdmin")]
     public Task<ShiftOperatorAssignmentDto> UpdateInterval(
         Guid assignmentId, [FromBody] UpdateOperatorIntervalRequest request, CancellationToken ct) =>
         _service.UpdateIntervalAsync(assignmentId, request, Caller, ct);
+
+    [HttpDelete("assignments/{assignmentId:guid}")]
+    [Authorize(Policy = "ShiftLeadOrManagerOrAdmin")]
+    public async Task<IActionResult> DeleteAssignment(Guid assignmentId, CancellationToken ct)
+    {
+        await _service.DeleteAssignmentAsync(assignmentId, Caller, ct);
+        return NoContent();
+    }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new ShiftAccessException("Пользователь не идентифицирован");

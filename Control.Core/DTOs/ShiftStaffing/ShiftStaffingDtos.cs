@@ -8,7 +8,7 @@ public sealed record NearestShiftDto(ShiftStaffingSummaryDto? Item);
 public sealed record StaffingCaller(string UserId, bool IsShiftLead, bool IsManagerOrAdmin);
 public sealed record AssignOperatorRequest(
     Guid ImmId, string OperatorId, DateTime? AssignedAt, DateTime? UnassignedAt);
-public sealed record UnassignOperatorRequest(DateTime? UnassignedAt);
+public sealed record FinishOperatorWorkRequest(DateTime? FinishedAt);
 public sealed record UpdateOperatorIntervalRequest(DateTime AssignedAt, DateTime? UnassignedAt);
 
 public class ShiftStaffingSummaryDto

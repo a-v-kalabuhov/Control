@@ -2,12 +2,12 @@ namespace Control.DemoTools.Planning;
 
 public enum StaffingMode { Regular, Pending, Current }
 
-/// <summary>Порядок значений важен: при равном времени снятие выполняется раньше назначения.</summary>
-public enum StaffingOpKind { Unassign = 0, Assign = 1 }
+/// <summary>Порядок значений важен: при равном времени завершение выполняется раньше назначения.</summary>
+public enum StaffingOpKind { Finish = 0, Assign = 1 }
 
 /// <summary>
 /// Операция состава смены. Assign с AssignedAt/UnassignedAt = null — границы по умолчанию (вся смена).
-/// Unassign снимает открытое назначение (ImmId, OperatorId) этой смены с явной границей UnassignedAt.
+/// Finish завершает открытое назначение (ImmId, OperatorId) этой смены с явной границей UnassignedAt.
 /// </summary>
 public sealed record StaffingOp(
     StaffingOpKind Kind, DateTime AtUtc, Guid ImmId, string OperatorId,
@@ -61,7 +61,7 @@ public static class StaffingScenarioBuilder
         if (special == Special.Handover)
         {
             var at = slot.StartAtUtc.AddMinutes(random.Next(120, shiftMinutes - 120));
-            ops.Add(new StaffingOp(StaffingOpKind.Unassign, at, immId, operatorIds[ownerIndex], null, at));
+            ops.Add(new StaffingOp(StaffingOpKind.Finish, at, immId, operatorIds[ownerIndex], null, at));
             ops.Add(new StaffingOp(StaffingOpKind.Assign, at, immId, other, at, null));
             return ops;
         }
