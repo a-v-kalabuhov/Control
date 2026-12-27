@@ -63,6 +63,13 @@ const routes = [
         meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'План-график цеха' }
       },
       {
+        // Потребность в сырье по плану заданий (BL-54)
+        path: 'planning/material-demand',
+        name: 'MaterialDemand',
+        component: () => import('@/views/planning/MaterialDemandView.vue'),
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Потребность в сырье' }
+      },
+      {
         // PZP-18: ежедневное назначение наладчиков и выдача заданий на смену
         path: 'planning/shift-work-plan',
         name: 'ShiftWorkPlan',

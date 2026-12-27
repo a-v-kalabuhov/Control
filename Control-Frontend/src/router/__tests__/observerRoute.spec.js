@@ -7,7 +7,7 @@ const roles = (path) => router.resolve(path).meta.roles
 
 describe('маршруты наблюдателя', () => {
   it.each([
-    '/', '/monitoring', '/orders', '/tasks', '/planning/gantt', '/downtimes', '/unplanned-runs',
+    '/', '/monitoring', '/orders', '/tasks', '/planning/gantt', '/planning/material-demand', '/downtimes', '/unplanned-runs',
     '/reports', '/reports/daily', '/reports/equipment', '/reports/assets', '/reports/materials',
     '/dictionary/shifts'
   ])('%s открыт', path => {

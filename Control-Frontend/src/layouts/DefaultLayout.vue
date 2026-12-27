@@ -54,6 +54,7 @@
               index="/planning/shift-plan"
             >График смен</el-menu-item>
             <el-menu-item index="/planning/gantt">План-график цеха <PlanConflictsBadge /></el-menu-item>
+            <el-menu-item index="/planning/material-demand">Потребность в сырье</el-menu-item>
           </el-sub-menu>
 
           <!-- Журналы: простои и работа без задания (Manager, Admin; Observer — только чтение) -->
