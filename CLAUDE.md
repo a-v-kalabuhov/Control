@@ -110,17 +110,21 @@ default, архивации и порядка Manager. См. ADR-0027/0030/0032.
 
 `ShiftImmOperatorAssignment` — интервальный журнал: `AssignedAt`/`UnassignedAt` — фактические
 границы внутри смены, а отдельные Created/Updated-поля — авторы и серверное время аудита. Начало по
-умолчанию — `ShiftStart`, конец — `ShiftEnd` (`UnassignedAt = null`); снятие без явной границы —
-`min(max(now, WorkStart), ShiftEnd)`. Снятие не удаляет строку, повторное назначение создаёт новую.
+умолчанию — `ShiftStart`, конец — `ShiftEnd` (`UnassignedAt = null`); нулевой
+интервал запрещён (старые нулевые строки в расчётах не участвуют). «Завершить»
+(`POST …/assignments/{id}/finish`) требует явного `finishedAt` (`WorkStart < finishedAt <= ShiftEnd`,
+допустимо вперёд) и строку сохраняет; до `WorkStart` и повторно — 400. «Удалить»
+(`DELETE …/assignments/{id}`) физически убирает ошибочную запись незакрытой смены, след — только
+в логе сервера. Замена литейщика — завершение и новая строка.
 Назначение требует старшего, но не задания; на ТПА не более двух одновременных литейщиков, `Slot`
 1/2 выбирает сервер на весь интервал, один Operator может работать на разных ТПА. Вместо partial
 unique indexes временные exclusion constraints запрещают пересечения одного Slot и одного Operator
 на `(ShiftPlanItemId, ImmId)`; `23P01`, serialization failure и deadlock → 409. Изменения
 графика/старших/состава и закрытие сериализует `ShiftScheduleLock`; несовместимое новое окно
 будущей позиции отклоняется и откатывает график и план вместе. `ActiveOperatorCount` — только
-текущее отображение по `WorkStart <= now < WorkEnd`, не клиентский capacity gate; снятие по умолчанию
-отправляет `{}`. Для PZP-31 `WorkStart = max(AssignedAt, StartAtUtc)` и
-`WorkEnd = min(UnassignedAt ?? EndAtUtc, EndAtUtc)`. См. ADR-0027/0030.
+текущее отображение по `WorkStart <= now < WorkEnd`, не клиентский capacity gate. Для
+PZP-31 `WorkStart = max(AssignedAt, StartAtUtc)` и
+`WorkEnd = min(UnassignedAt ?? EndAtUtc, EndAtUtc)`. См. ADR-0027/0030/0039.
 
 ### Сменный рапорт и закрытие смены (PZP-31)
 
