@@ -8,7 +8,7 @@ const roles = (path) => router.resolve(path).meta.roles
 describe('маршруты наблюдателя', () => {
   it.each([
     '/', '/monitoring', '/orders', '/tasks', '/planning/gantt', '/planning/material-demand', '/downtimes', '/unplanned-runs',
-    '/reports', '/reports/daily', '/reports/equipment', '/reports/assets', '/reports/materials',
+    '/reports', '/reports/daily', '/reports/equipment', '/reports/assets', '/reports/materials', '/reports/downtimes',
     '/dictionary/shifts'
   ])('%s открыт', path => {
     expect(roles(path)).toContain('Observer')
@@ -20,5 +20,9 @@ describe('маршруты наблюдателя', () => {
     '/dictionary/downtime-reasons', '/admin/templates', '/admin/telemetry'
   ])('%s закрыт', path => {
     expect(roles(path)).not.toContain('Observer')
+  })
+
+  it.each(['Adjuster', 'Operator', 'ShiftLead'])('отчёт по причинам простоев закрыт для %s', role => {
+    expect(roles('/reports/downtimes')).not.toContain(role)
   })
 })

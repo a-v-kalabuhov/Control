@@ -8,6 +8,9 @@
       </div>
       <div class="flex gap-2">
         <el-button @click="goBack">Назад</el-button>
+        <el-button @click="openDowntimes" :disabled="!canOpenDowntimes" data-test="open-downtimes">
+          Простои по причинам
+        </el-button>
         <el-button type="success" @click="exportExcel" :loading="exporting" :disabled="!canLoad">
           <el-icon class="mr-1"><Download /></el-icon>
           Excel
@@ -177,6 +180,7 @@ import { immApi } from '@/api/imm'
 import EquipmentImmRow from '@/components/reports/EquipmentImmRow.vue'
 import { REPORT_STATUS, REPORT_STATUS_KEYS } from '@/constants/effectiveStatus'
 import { toHours, formatEfficiency, efficiencyClass, sumSeconds, selectedIdsParam } from '@/utils/equipmentReport'
+import { immOptionsFor, reportFiltersQuery } from '@/utils/reportFilters'
 
 const router = useRouter()
 const reportsStore = useReportsStore()
@@ -193,11 +197,7 @@ const selectedImmIds = ref([])
 
 const hasArchived = computed(() => allImms.value.some(i => !i.isActive))
 
-const immOptions = computed(() => {
-  if (archiveMode.value === 'only') return allImms.value.filter(i => !i.isActive)
-  if (archiveMode.value === 'include') return allImms.value
-  return allImms.value.filter(i => i.isActive)
-})
+const immOptions = computed(() => immOptionsFor(allImms.value, archiveMode.value))
 
 // Смена режима архива — выбор сбрасывается на «все ТПА режима».
 watch(archiveMode, () => {
@@ -205,6 +205,7 @@ watch(archiveMode, () => {
 })
 
 const canLoad = computed(() => selectedImmIds.value.length > 0)
+const canOpenDowntimes = computed(() => canLoad.value && !!dateRange.value)
 
 // Вкладка не сбрасывается при повторном формировании отчёта.
 const activeTab = ref('charts')
@@ -274,6 +275,11 @@ const exportExcel = async () => {
   } finally {
     exporting.value = false
   }
+}
+
+// Фильтры берутся из формы, даже если отчёт ещё не переформирован.
+const openDowntimes = () => {
+  router.push({ path: '/reports/downtimes', query: reportFiltersQuery(requestParams()) })
 }
 
 const goBack = () => {
