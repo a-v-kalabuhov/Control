@@ -84,16 +84,15 @@ UNION ALL SELECT 'type_without_company_or_packaging', count(*) FROM "ProductType
 UNION ALL SELECT 'task_packaging_not_copied', count(*) FROM "ShiftTasks" t
   JOIN "Products" p ON p."Id" = t."ProductId" JOIN "ProductTypes" pt ON pt."Id" = p."ProductTypeId"
   WHERE t."PackagingUnit" IS DISTINCT FROM pt."PackagingUnit"
--- Копия рецепта: те же материалы и проценты, что у изделия, исходный материал = текущий
+-- Копия рецепта: те же исходные материалы и проценты, что у изделия
 UNION ALL SELECT 'task_recipe_copy_mismatch', count(*) FROM "ShiftTasks" t
   WHERE (SELECT count(*) FROM "ProductRecipeIngredients" pr WHERE pr."ProductId" = t."ProductId")
         <> (SELECT count(*) FROM "ShiftTaskRecipeIngredients" r WHERE r."ShiftTaskId" = t."Id")
      OR EXISTS (SELECT 1 FROM "ShiftTaskRecipeIngredients" r
                 WHERE r."ShiftTaskId" = t."Id"
-                  AND (r."OriginalMaterialId" <> r."MaterialId"
-                       OR NOT EXISTS (SELECT 1 FROM "ProductRecipeIngredients" pr
-                                      WHERE pr."ProductId" = t."ProductId" AND pr."MaterialId" = r."MaterialId"
-                                        AND pr."Percent" = r."Percent")))
+                  AND NOT EXISTS (SELECT 1 FROM "ProductRecipeIngredients" pr
+                                  WHERE pr."ProductId" = t."ProductId" AND pr."MaterialId" = r."OriginalMaterialId"
+                                    AND pr."Percent" = r."Percent"))
 -- На каждом ТПА план (Planned) уходит дальше чем на 25 суток после t0
 UNION ALL SELECT 'imm_without_planned_month', count(*) FROM "Imms" i
   WHERE i."IsActive" AND NOT EXISTS (SELECT 1 FROM "ShiftTasks" t
@@ -177,4 +176,74 @@ UNION ALL SELECT 'closure_shares_mismatch', count(*) FROM "ShiftClosureEntries" 
         COALESCE((SELECT sum(s."Quantity") FROM "ShiftClosureOutputShares" s WHERE s."ShiftClosureEntryId" = e."Id"), 0)
 UNION ALL SELECT 'shift_rows_after_t0',
     (SELECT count(*) FROM "ShiftClosures" WHERE GREATEST("CreatedAt", "ClosedAt") > (SELECT t0 FROM hb))
-  + (SELECT count(*) FROM "ShiftImmOperatorAssignments" WHERE GREATEST("CreatedAt", "UpdatedAt") > (SELECT t0 FROM hb));
+  + (SELECT count(*) FROM "ShiftImmOperatorAssignments" WHERE GREATEST("CreatedAt", "UpdatedAt") > (SELECT t0 FROM hb))
+-- Брак рапортов — из брака заданий: в сумме не больше, а если всё задание попало в закрытые рапорты — ровно столько же
+UNION ALL SELECT 'closure_defect_mismatch', count(*) FROM "ShiftTasks" t
+  JOIN (SELECT e."ShiftTaskId", sum(e."AutomaticOutputQuantity") AS auto,
+               sum(COALESCE(e."ManualDefectQuantity", 0)) AS defect,
+               bool_or(e."AutomaticOutputQuantity" > 0
+                       AND COALESCE(e."ManualGoodQuantity", -1) + COALESCE(e."ManualDefectQuantity", 0)
+                           <> e."AutomaticOutputQuantity") AS bad_row
+        FROM "ShiftClosureEntries" e JOIN "ShiftClosures" c ON c."Id" = e."ShiftClosureId" AND c."State" = 1
+        GROUP BY e."ShiftTaskId") s ON s."ShiftTaskId" = t."Id"
+  WHERE s.bad_row OR s.defect > t."DefectQuantity" OR (s.auto = t."ActualQuantity" AND s.defect <> t."DefectQuantity")
+-- ===== Находки сценария показа (BL-56) =====
+-- Сквозной заказ З-100: одно задание в работе, не меньше двух завершённых, ещё не выполнен
+UNION ALL SELECT 'main_order_broken', CASE WHEN EXISTS (
+    SELECT 1 FROM "Orders" o JOIN "ShiftTasks" t ON t."OrderId" = o."Id"
+    WHERE o."Number" = 'З-100' AND o."Status" = 0 GROUP BY o."Id"
+    HAVING count(*) FILTER (WHERE t."Status" = 2) = 1 AND count(*) FILTER (WHERE t."Status" IN (3, 4)) >= 2
+       AND sum(t."ActualQuantity" - t."DefectQuantity") < o."Quantity") THEN 0 ELSE 1 END
+UNION ALL SELECT 'order_number_duplicate', count(*) FROM
+  (SELECT "Number" FROM "Orders" GROUP BY "Number" HAVING count(*) > 1) x
+-- Заданий хватает на весь заказ
+UNION ALL SELECT 'order_plan_shortage', count(*) FROM
+  (SELECT 1 FROM "Orders" o JOIN "ShiftTasks" t ON t."OrderId" = o."Id"
+   GROUP BY o."Id" HAVING sum(t."PlanQuantity") < o."Quantity") x
+-- Замена материала — ровно одна, в задании в работе, на активный материал того же типа
+UNION ALL SELECT 'replaced_material_not_one', abs(1 - (SELECT count(*) FROM "ShiftTaskRecipeIngredients" r
+  JOIN "ShiftTasks" t ON t."Id" = r."ShiftTaskId"
+  JOIN "Materials" n ON n."Id" = r."MaterialId" JOIN "Materials" o ON o."Id" = r."OriginalMaterialId"
+  WHERE r."MaterialId" <> r."OriginalMaterialId" AND t."Status" = 2 AND n."IsActive" AND n."Type" = o."Type"))
+  + (SELECT count(*) FROM "ShiftTaskRecipeIngredients" r JOIN "ShiftTasks" t ON t."Id" = r."ShiftTaskId"
+     WHERE r."MaterialId" <> r."OriginalMaterialId" AND t."Status" <> 2)
+-- Вчера на ТПА-04 был простой не короче 90 мин с причиной
+UNION ALL SELECT 'no_long_downtime_yesterday', CASE WHEN EXISTS (
+    SELECT 1 FROM "Events" e, hb WHERE e."ImmId" = 'b3000000-0000-0000-0000-000000000004' AND e."ReasonId" IS NOT NULL
+      AND e."EndTime" - e."StartTime" >= interval '90 minutes'
+      AND e."StartTime" >= (date_trunc('day', hb.t0 AT TIME ZONE 'Europe/Moscow') - interval '1 day') AT TIME ZONE 'Europe/Moscow'
+      AND e."EndTime" <= date_trunc('day', hb.t0 AT TIME ZONE 'Europe/Moscow') AT TIME ZONE 'Europe/Moscow')
+  THEN 0 ELSE 1 END
+-- ТПА-06 загружен на 40–47 %, остальные — не меньше 60 % («Работа» = выпуск без записанных простоев и обрывов связи)
+UNION ALL SELECT 'imm_load_out_of_range', count(*) FROM (
+    SELECT i."Name", 100 * (
+        (SELECT COALESCE(sum(extract(epoch FROM COALESCE(t."CompletedAt", hb.t0) - t."StartedAt")), 0)
+           FROM "ShiftTasks" t WHERE t."ImmId" = i."Id" AND t."StartedAt" IS NOT NULL)
+      - (SELECT COALESCE(sum(extract(epoch FROM e."EndTime" - e."StartTime")), 0)
+           FROM "Events" e WHERE e."ImmId" = i."Id" AND e."EventType" = 0)
+      - o.offline) / (extract(epoch FROM hb.t0 - o.hist_start) - o.offline) AS pct
+    FROM "Imms" i CROSS JOIN hb
+    CROSS JOIN LATERAL (SELECT min(h."ChangedAt") AS hist_start,
+        COALESCE(sum(extract(epoch FROM h."EndedAt" - h."ChangedAt")) FILTER (WHERE h."Status" = 'Offline'), 0) AS offline
+      FROM "ImmStatusHistory" h WHERE h."ImmId" = i."Id") o) x
+  WHERE CASE WHEN x."Name" LIKE 'ТПА-06%' THEN x.pct NOT BETWEEN 40 AND 47 ELSE x.pct < 60 END
+-- ПФ-201: остаток ресурса 7–9 %; ПФ-209: до ТО-1 осталось 3–7 %; обе сейчас не работают
+UNION ALL SELECT 'mold_wear_out_of_range', count(*) FROM (
+    SELECT m.*, (SELECT count(*) FROM "ImmCycles" c WHERE c."MoldId" = m."Id" AND c."IsSuccessful")::numeric AS n
+    FROM "Molds" m WHERE m."FormId" IN ('ПФ-201', 'ПФ-209')) m
+  WHERE CASE m."FormId" WHEN 'ПФ-201' THEN 1 - m.n / m."MaxResourceCycles" NOT BETWEEN 0.07 AND 0.09
+                        ELSE 1 - m.n / m."To1Cycles" NOT BETWEEN 0.03 AND 0.07 END
+     OR EXISTS (SELECT 1 FROM "ShiftTasks" t WHERE t."MoldId" = m."Id" AND t."Status" IN (2, 5))
+-- Работающим станкам и станку в наладке до конца плана не меньше 24 ч
+UNION ALL SELECT 'active_task_ends_soon', count(*) FROM "ShiftTasks" t
+  WHERE t."Status" IN (2, 5)
+    AND (t."PlanQuantity" - t."ActualQuantity")::numeric / t."Cavities" * t."PlannedFullCycleSeconds" < 24 * 3600
+-- Пара литейщиков в текущей и незакрытой сменах — только на ТПА-04: на нём назначение литейщиков не показывают
+UNION ALL SELECT 'staffing_pair_not_on_imm_04', count(*) FROM (
+    SELECT i."Id", array_agg(DISTINCT a."ImmId") FILTER (WHERE a.cnt > 1) AS paired
+    FROM "ShiftPlanItems" i LEFT JOIN "ShiftClosures" c ON c."ShiftPlanItemId" = i."Id"
+    JOIN (SELECT "ShiftPlanItemId", "ImmId", count(*) AS cnt FROM "ShiftImmOperatorAssignments" GROUP BY 1, 2) a
+      ON a."ShiftPlanItemId" = i."Id"
+    WHERE i."StartAtUtc" <= (SELECT t0 FROM hb) AND (c."Id" IS NULL OR c."State" <> 1)
+    GROUP BY i."Id") x
+  WHERE x.paired IS DISTINCT FROM ARRAY['b3000000-0000-0000-0000-000000000004'::uuid];

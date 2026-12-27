@@ -18,7 +18,8 @@ public sealed record DemoPlanInput(
     IReadOnlyList<Guid> ImmIds,
     int PastSubstitutions = 3,
     int FutureSubstitutions = 2,
-    int Seed = 51);
+    int Seed = 51,
+    Guid? PairImmId = null);
 
 /// <summary>
 /// Общий список действий по всем сменам от начала истории до текущей, отсортированный по времени:
@@ -69,7 +70,7 @@ public static class DemoActionPlanner
                 : StaffingMode.Regular;
 
             foreach (var op in StaffingScenarioBuilder.Build(
-                         slot, input.ImmIds, Operators(input, slot.Position), mode, random))
+                         slot, input.ImmIds, Operators(input, slot.Position), mode, random, input.PairImmId))
             {
                 var kind = op.Kind == StaffingOpKind.Assign ? DemoActionKind.Assign : DemoActionKind.Finish;
                 actions.Add(new DemoAction(op.AtUtc, kind, slot, caller, op));

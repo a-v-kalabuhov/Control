@@ -2,7 +2,7 @@
 -- Control — данные публичного демо (controldemo.ru), BL-51
 -- Период   : история от p_start (08:00 МСК, 30 заводских суток назад) до t0 = момента загрузки.
 --            После t0 — только плановые задания (Planned/Issued с началом после t0) и сроки заказов.
--- Состав   : 2 шаблона, 6 ТПА, 12 материалов (1 в архиве), 8 типов изделий (1 в архиве) с изделиями и
+-- Состав   : 2 шаблона, 6 ТПА, 13 материалов (1 в архиве), 8 типов изделий (1 в архиве) с изделиями и
 --            рецептами, 10 ПФ (1 в архиве), график 2 × 12 ч, две постоянные бригады (старший, наладчик,
 --            3 литейщика), заказы, задания на 30 суток назад и вперёд, циклы, простои, телеметрия.
 -- Логины   : только демо-аккаунты API (admin / manager / adjuster / shiftlead / emulator). Сид их не
@@ -11,6 +11,10 @@
 --            смены, которая последней завершилась к t0; вторая (С-001 + Н-002 + Л-021…023) — за другой.
 -- Порядок  : сид → утилита Control.DemoTools (план смен, литейщики, сменные рапорты) → API.
 --            Сид пишет ShiftDefaultLeads, но не ShiftPlanDays/Items, назначения литейщиков и рапорты.
+-- Находки  : что показывают по сценарию продажника (BL-56), проверяет check_seed.sql:
+--            сквозной заказ З-100 (колпачок, ТПА-02), замена материала в текущем задании ТПА-03, вчерашний
+--            простой 100 мин «Ожидание сырья» на ТПА-04, ТПА-06 загружен на 40–47 %, ПФ-201 — остаток ресурса
+--            8 %, ПФ-209 — подходит ТО-1. Обе ПФ на момент t0 не работают: иначе числа уплыли бы за сутки.
 -- Запуск   : свежая БД после первого старта API (миграции + демо-аккаунты), API остановлен — reset-db.sh:
 --   docker exec -i wtctrl-demo-postgres psql -U postgres -d ControlDb -v ON_ERROR_STOP=1 -q < seed_demo.sql
 -- Параметры: _cfg ниже — days (история, сутки), ppc (точек телеметрии на датчик на цикл, 1..6).
@@ -27,7 +31,10 @@ SELECT t0, p_start, days, ppc,
                                       WHEN loc::time < time '20:00' THEN interval '20 hours'
                                       ELSE interval '32 hours' END) AT TIME ZONE 'Europe/Moscow' AS next_a,
        -- Намеренный конфликт ПФ (ADR-0022): через 6 суток, 09:00 МСК
-       (date_trunc('day', loc) + interval '6 days 9 hours') AT TIME ZONE 'Europe/Moscow' AS conflict_at
+       (date_trunc('day', loc) + interval '6 days 9 hours') AT TIME ZONE 'Europe/Moscow' AS conflict_at,
+       -- Вчерашние сутки завода: в них длинный простой ТПА-04 для «Картины рабочего дня»
+       (date_trunc('day', loc) - interval '1 day') AT TIME ZONE 'Europe/Moscow' AS yday_a,
+       date_trunc('day', loc) AT TIME ZONE 'Europe/Moscow' AS yday_b
 FROM (SELECT t0, t0 AT TIME ZONE 'Europe/Moscow' AS loc, days, ppc,
              (date_trunc('day', t0 AT TIME ZONE 'Europe/Moscow') - days * interval '1 day' + interval '8 hours')
                AT TIME ZONE 'Europe/Moscow' AS p_start
@@ -84,6 +91,7 @@ INSERT INTO "Materials" ("Id","Type","Article","Name","Manufacturer","ColorName"
 SELECT gen_random_uuid(), v.type, v.art, v.name, v.maker, v.color, v.code, v.active, c.t0 - interval '90 days'
 FROM _cfg c,
      (VALUES (0,'ПП-01030','ПП 01030 (гомополимер)', 'ПолимерСнаб', NULL,      NULL,       true),
+             (0,'ПП-Н030', 'ПП Н030 (гомополимер)',  'ПолимерСнаб', NULL,      NULL,       true),
              (0,'ПЭНД-273','ПЭНД 273-83',             'ПолимерСнаб', NULL,      NULL,       true),
              (0,'ПЭВД-158','ПЭВД 15803-020',          'ПолимерСнаб', NULL,      NULL,       true),
              (0,'АБС-2020','АБС 2020-30',             'Пласт-Импорт',NULL,      NULL,       true),
@@ -173,9 +181,10 @@ SELECT m.id, 'ПФ-' || (200 + m.n), m.name, m.cav, 1000000, 300000, 600000, m.n
        m.mov, m.robot, m.conv, c.t0 - interval '90 days'
 FROM _mold m, _cfg c;
 
--- Какие ПФ ставятся на какой ТПА (история и будущий план)
+-- Какие ПФ ставятся на какой ТПА (история и будущий план). У ТПА-06 три ПФ: все они общие с другими ТПА,
+-- а с двумя он часто ждал бы свободную
 CREATE TEMP TABLE _pool (imm int, mold int);
-INSERT INTO _pool VALUES (1,1),(1,2),(2,3),(2,9),(3,5),(3,4),(4,6),(4,7),(5,8),(5,3),(6,9),(6,1);
+INSERT INTO _pool VALUES (1,1),(1,2),(2,3),(2,9),(3,5),(3,4),(4,6),(4,7),(5,8),(5,3),(6,9),(6,1),(6,8);
 
 -- Совместимость (ADR-0018): у ПФ 1–7 список = ТПА их пулов, у остальных пусто (любой ТПА)
 INSERT INTO "MoldCompatibleImms" ("MoldId","ImmId")
@@ -377,12 +386,14 @@ DECLARE
   s_beg timestamptz; s_end timestamptz; t timestamptz; b_end timestamptz; c_end timestamptz; x_end timestamptz;
   v_planned timestamptz; w_after timestamptz; v_off interval;
   v_task uuid; v_mold int; v_cav int; last_mold int; v_dt_done boolean;
+  v_work float;                -- наработка ТПА, с: циклы и короткие остановки (в отчёте это «Работа»)
+  v_yday_done boolean := false;   -- вчерашний простой ТПА-04 уже создан
 BEGIN
   PERFORM setseed(0.19);
   SELECT * INTO cfg FROM _cfg;
 
   FOR im IN SELECT * FROM _imm ORDER BY n LOOP
-    cur := cfg.p_start; cno := 0; last_mold := NULL;
+    cur := cfg.p_start; cno := 0; last_mold := NULL; v_work := 0;
     hist_end := CASE im.kind
       WHEN 'run'   THEN cfg.t0 - pg_temp.rmin(14 * 60, 20 * 60)   -- текущее задание начато в прошлых сменах
       WHEN 'setup' THEN cfg.t0 - interval '40 minutes'
@@ -393,6 +404,10 @@ BEGIN
 
       -- Пауза между заданиями: «Без задания», иногда «Работа без задания»
       g_end := LEAST(cur + pg_temp.rmin(30, 300), lim);
+      -- ТПА-06 недогружен: следующее задание — не раньше, чем доля работы опустится до 43 %
+      IF im.n = 6 THEN
+        g_end := LEAST(GREATEST(g_end, cfg.p_start + v_work / 0.43 * interval '1 second'), lim);
+      END IF;
       n := 0;
       IF last_mold IS NOT NULL AND random() < 0.2 THEN
         SELECT * INTO m FROM _mold WHERE _mold.n = last_mold;
@@ -449,7 +464,7 @@ BEGIN
       v_adj    := pg_temp.crew_adj(s_beg);                            -- наладчик бригады, начавшей наладку
       s_end    := s_beg + pg_temp.rmin(60, 150);
       avail_s  := extract(epoch FROM (lim - s_end)) - 3600;            -- запас на ожидание наладчика
-      v_shots  := floor(LEAST((8 + random() * 52) * 3600, avail_s) * 0.75 / v_period)::int;
+      v_shots  := floor(LEAST((8 + random() * CASE WHEN im.n = 6 THEN 16 ELSE 52 END) * 3600, avail_s) * 0.75 / v_period)::int;
       v_plan   := (floor(v_shots * m.cav / 100.0) * 100)::int;
       IF v_plan < 100 THEN
         PERFORM pg_temp.st(im.id, 'Idle', cur, lim);
@@ -492,6 +507,7 @@ BEGIN
         c_end := t + n * v_period * interval '1 second';
         PERFORM pg_temp.st(im.id, 'Auto', t, c_end);
         cno := cno + n; done := done + n; t := c_end;
+        v_work := v_work + n * v_period;
         EXIT WHEN done >= need OR t >= lim;
 
         IF v_off IS NOT NULL THEN             -- нет связи посреди выпуска: ТПА молчит, задание идёт дальше
@@ -502,10 +518,20 @@ BEGIN
           CONTINUE;
         END IF;
 
+        IF im.n = 4 AND NOT v_yday_done AND t >= cfg.yday_a AND t + interval '100 minutes' <= LEAST(cfg.yday_b, lim) THEN
+          x_end := t + interval '100 minutes';
+          PERFORM pg_temp.st(im.id, 'Idle', t, x_end);
+          PERFORM pg_temp.ev(im.id, v_task, v_adj, 3, t, x_end);
+          v_yday_done := true;
+          t := x_end;
+          CONTINUE;
+        END IF;
+
         r := random();
         IF r < im.p_short THEN                -- короткая остановка, простой не фиксируется
           x_end := LEAST(t + pg_temp.rmin(2, 10), lim);
           PERFORM pg_temp.st(im.id, 'Idle', t, x_end);
+          v_work := v_work + extract(epoch FROM (x_end - t));
         ELSIF r < im.p_alarm THEN             -- авария 15–90 мин
           x_end := LEAST(t + pg_temp.rmin(15, 90), lim);
           PERFORM pg_temp.st(im.id, 'Alarm', t, x_end);
@@ -548,7 +574,10 @@ BEGIN
       v_task := pg_temp.task(im.id, im.cur_mold, pg_temp.crew_adj(hist_end), m.cav * 500, 5, 0, v_planned,
                              v_planned - interval '3 hours', hist_end, NULL, NULL, NULL);
       SELECT "Cavities" INTO v_cav FROM "ShiftTasks" WHERE "Id" = v_task;
-      UPDATE "ShiftTasks" SET "PlanQuantity" = v_cav * 500 WHERE "Id" = v_task;
+      -- Выпуск на 60 ч, как у остальных: после завершения наладки станок не должен набрать план за время показа
+      UPDATE "ShiftTasks"
+         SET "PlanQuantity" = GREATEST(floor(60 * 3600 / (m.ct + 1) * v_cav / 100.0) * 100, 100)::int
+       WHERE "Id" = v_task;
       PERFORM pg_temp.st(im.id, 'Manual', hist_end, NULL);
 
     ELSE -- run: текущее задание в работе, начато в одной из прошлых смен (переходящее)
@@ -573,6 +602,13 @@ BEGIN
           PERFORM pg_temp.st(im.id, 'Idle', t, x_end);
           PERFORM pg_temp.ev(im.id, v_task, v_adj, NULL, t, x_end);
           v_dt_done := true;
+          t := x_end;
+        END IF;
+        IF im.n = 4 AND NOT v_yday_done AND t > s_end AND t >= cfg.yday_a AND t + interval '100 minutes' <= cfg.yday_b THEN
+          x_end := t + interval '100 minutes';
+          PERFORM pg_temp.st(im.id, 'Idle', t, x_end);
+          PERFORM pg_temp.ev(im.id, v_task, v_adj, 3, t, x_end);
+          v_yday_done := true;
           t := x_end;
         END IF;
         b_end := LEAST(t + pg_temp.rmin(40, 240), cfg.t0,
@@ -609,6 +645,21 @@ FROM (SELECT "TaskId", count(*) FILTER (WHERE "IsSuccessful") AS n, COALESCE(sum
       FROM "ImmCycles" WHERE "TaskId" IS NOT NULL GROUP BY "TaskId") q,
      "Products" p
 WHERE q."TaskId" = t."Id" AND p."Id" = t."ProductId";
+
+-- Ресурс ПФ — от фактических смыканий (как в отчёте «Активы цеха»: успешные циклы за всё время)
+UPDATE "Molds" m
+SET "MaxResourceCycles" = v.max_res, "To1Cycles" = v.to1, "To2Cycles" = v.to2
+FROM (SELECT x."Id",
+             CASE x."FormId" WHEN 'ПФ-201' THEN (ceil(c.n / 0.92 / 100) * 100)::int ELSE 1000000 END AS max_res,
+             CASE x."FormId" WHEN 'ПФ-201' THEN (ceil(c.n / 0.92 / 100) * 30)::int
+                             ELSE (ceil(c.n / 0.95 / 100) * 100)::int END AS to1,
+             CASE x."FormId" WHEN 'ПФ-201' THEN (ceil(c.n / 0.92 / 100) * 60)::int
+                             ELSE (ceil(c.n / 0.95 / 100) * 200)::int END AS to2
+      FROM "Molds" x
+      CROSS JOIN LATERAL (SELECT count(*)::numeric AS n FROM "ImmCycles" y
+                           WHERE y."MoldId" = x."Id" AND y."IsSuccessful") c
+      WHERE x."FormId" IN ('ПФ-201', 'ПФ-209')) v
+WHERE m."Id" = v."Id";
 
 -- ============================================================
 -- Будущее: цепочки заданий на 30 суток вперёд на каждом ТПА
@@ -693,10 +744,22 @@ SELECT gen_random_uuid(), t."Id", r."MaterialId", r."MaterialId", r."Percent", r
 FROM "ShiftTasks" t
 JOIN "ProductRecipeIngredients" r ON r."ProductId" = t."ProductId";
 
+-- Уже заменённый материал: в текущем задании ТПА-03 (ручка ведра, всегда из ПП 01030) стоит аналог
+UPDATE "ShiftTaskRecipeIngredients" r
+SET "MaterialId" = (SELECT "Id" FROM "Materials" WHERE "Article" = 'ПП-Н030')
+FROM "ShiftTasks" t
+WHERE t."Id" = r."ShiftTaskId" AND t."Status" = 2 AND t."ImmId" = (SELECT id FROM _imm WHERE n = 3)
+  AND r."MaterialId" = (SELECT "Id" FROM "Materials" WHERE "Article" = 'ПП-01030');
+
 -- ============================================================
 -- Заказы: история — две «волны» (первые 15 суток и остальное), ~¾ заданий с заказом;
 -- будущие задания — все под заказы. Заказчик — компания типа изделия (PZP-23).
+-- Сквозной заказ показа — З-100: текущее задание ТПА-02 и все задания того же изделия второй волны.
 -- ============================================================
+CREATE TEMP TABLE _main AS
+SELECT "ProductId" AS product_id FROM "ShiftTasks"
+WHERE "Status" = 2 AND "ImmId" = (SELECT id FROM _imm WHERE n = 2);
+
 CREATE TEMP TABLE _tb AS
 SELECT t."Id" AS task_id, t."ProductId" AS product_id,
        CASE WHEN t."Status" IN (0, 1) THEN 3
@@ -704,11 +767,14 @@ SELECT t."Id" AS task_id, t."ProductId" AS product_id,
             ELSE 2 END AS bucket
 FROM "ShiftTasks" t
 JOIN "Products" p ON p."Id" = t."ProductId"
-WHERE p."IsActive" AND (t."Status" IN (0, 1) OR abs(hashtext(t."Id"::text)) % 4 <> 0);
+WHERE p."IsActive" AND (t."Status" IN (0, 1) OR t."ProductId" = (SELECT product_id FROM _main)
+                        OR abs(hashtext(t."Id"::text)) % 4 <> 0);
 
 CREATE TEMP TABLE _ord AS
-SELECT gen_random_uuid() AS id, product_id, bucket, row_number() OVER (ORDER BY bucket, product_id) AS rn
-FROM (SELECT DISTINCT product_id, bucket FROM _tb) d;
+SELECT gen_random_uuid() AS id, d.product_id, d.bucket,
+       CASE WHEN d.bucket = 2 AND d.product_id = (SELECT product_id FROM _main) THEN 100
+            ELSE row_number() OVER (ORDER BY d.bucket, p."FullArticle") END AS rn
+FROM (SELECT DISTINCT product_id, bucket FROM _tb) d JOIN "Products" p ON p."Id" = d.product_id;
 
 INSERT INTO "Orders" ("Id","Number","OrderDate","DueDate","Quantity","Status","Note","Customer","CreatedAt","ProductId")
 SELECT o.id, 'З-' || lpad(o.rn::text, 3, '0'),
@@ -719,7 +785,9 @@ SELECT o.id, 'З-' || lpad(o.rn::text, 3, '0'),
             THEN (max(t."PlannedDate") + 5)::timestamp AT TIME ZONE 'Europe/Moscow'
             ELSE GREATEST((max(t."PlannedDate") + 5)::timestamp AT TIME ZONE 'Europe/Moscow',
                           (SELECT t0 FROM _cfg) + interval '3 days') END,
-       (ceil(sum(t."PlanQuantity") / 1000.0) * 1000)::int,
+       -- количество не больше суммы планов: иначе почти у всех заказов заданий чуть не хватало бы
+       CASE WHEN sum(t."PlanQuantity") >= 10000 THEN sum(t."PlanQuantity") / 1000 * 1000
+            ELSE GREATEST(sum(t."PlanQuantity") / 100 * 100, 1) END::int,
        CASE WHEN bool_and(t."Status" IN (3, 4)) THEN 1 ELSE 0 END,
        NULL,
        (SELECT pt."Company" FROM "Products" p JOIN "ProductTypes" pt ON pt."Id" = p."ProductTypeId"
