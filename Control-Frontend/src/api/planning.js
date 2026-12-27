@@ -9,5 +9,15 @@ export const planningApi = {
   // Конфликты плана всех незавершённых заданий (PZP-07b)
   getConflicts() {
     return apiClient.get('/planning/conflicts')
+  },
+
+  // Потребность в сырье (BL-54): dateFrom/dateTo — даты смен YYYY-MM-DD; без них — 7 дней от идущей смены
+  getMaterialDemand(params) {
+    return apiClient.get('/planning/material-demand', { params })
+  },
+
+  // format — 'excel' или 'pdf'
+  exportMaterialDemand(format, params) {
+    return apiClient.get(`/planning/material-demand/${format}`, { params, responseType: 'blob' })
   }
 }

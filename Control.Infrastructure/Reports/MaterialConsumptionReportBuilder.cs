@@ -21,7 +21,11 @@ public sealed record MaterialReportTask(Guid TaskId, string ImmName, Guid Produc
 /// <summary>Чистая сборка отчёта о расходе материалов (BL-57) из загруженных данных.</summary>
 public static class MaterialConsumptionReportBuilder
 {
-    private const string UnspecifiedName = "Материал не указан";
+    internal const string UnspecifiedName = "Материал не указан";
+
+    /// <summary>Порядок групп материалов на экране и в выгрузках.</summary>
+    internal static readonly string[] GroupOrder =
+        { MaterialGroupTypes.Plastic, MaterialGroupTypes.Colorant, MaterialGroupTypes.Unspecified };
 
     private static readonly StringComparer NameComparer = StringComparer.OrdinalIgnoreCase;
 
@@ -70,7 +74,7 @@ public static class MaterialConsumptionReportBuilder
             return (Row: row, Type: GroupType(info));
         }).ToList();
 
-        return new[] { MaterialGroupTypes.Plastic, MaterialGroupTypes.Colorant, MaterialGroupTypes.Unspecified }
+        return GroupOrder
             .Select(type => (Type: type, Materials: rows
                 .Where(r => r.Type == type)
                 .Select(r => r.Row)
@@ -201,12 +205,7 @@ public static class MaterialConsumptionReportBuilder
         var recipe = reported
             .Select(t => (Task: t, Issue: MaterialAllocation.Check(t.Recipe)))
             .Where(x => x.Issue != RecipeIssue.None)
-            .Select(x => Warning(x.Task, x.Issue switch
-            {
-                RecipeIssue.NoRecipe => MaterialReportWarningKinds.NoRecipe,
-                RecipeIssue.PlasticSumBelow100 => MaterialReportWarningKinds.PlasticSumBelow100,
-                _ => MaterialReportWarningKinds.PlasticSumAbove100
-            }));
+            .Select(x => Warning(x.Task, WarningKind(x.Issue)));
 
         // Расхождение проверяется у всех заданий: циклы могли появиться там, где рапорт показывает ноль.
         var mismatch = all.SelectMany(t => t.ClosedShifts
@@ -245,7 +244,14 @@ public static class MaterialConsumptionReportBuilder
     private static MaterialInfo? Info(MaterialKey key, IReadOnlyDictionary<Guid, MaterialInfo> materials) =>
         key.Id is { } id ? materials[id] : null;
 
-    private static string GroupType(MaterialInfo? info) => info?.Type switch
+    internal static string WarningKind(RecipeIssue issue) => issue switch
+    {
+        RecipeIssue.NoRecipe => MaterialReportWarningKinds.NoRecipe,
+        RecipeIssue.PlasticSumBelow100 => MaterialReportWarningKinds.PlasticSumBelow100,
+        _ => MaterialReportWarningKinds.PlasticSumAbove100
+    };
+
+    internal static string GroupType(MaterialInfo? info) => info?.Type switch
     {
         null => MaterialGroupTypes.Unspecified,
         MaterialType.Colorant => MaterialGroupTypes.Colorant,

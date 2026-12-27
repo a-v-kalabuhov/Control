@@ -164,15 +164,20 @@ public static class MaterialConsumptionExcel
 
     private static string WarningText(MaterialReportWarningDto warning) => warning.Kind switch
     {
-        MaterialReportWarningKinds.NoRecipe => "Нет рецепта: масса отнесена к строке «Материал не указан»",
-        MaterialReportWarningKinds.PlasticSumBelow100 =>
-            "Сумма пластиков меньше 100 %: остаток отнесён к строке «Материал не указан»",
-        MaterialReportWarningKinds.PlasticSumAbove100 => "Сумма пластиков больше 100 %: доли уменьшены до 100 %",
         MaterialReportWarningKinds.ClosedOutputMismatch =>
             $"Смена {warning.ShiftDate?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)} № {warning.ShiftNumber}: "
             + $"привязка циклов изменилась после закрытия. В рапорте {Pieces(warning.ReportQuantity ?? 0)} шт, "
             + $"по циклам {Pieces(warning.CyclesQuantity ?? 0)} шт. В отчёте число из рапорта",
-        _ => warning.Kind
+        _ => RecipeWarningText(warning.Kind)
+    };
+
+    internal static string RecipeWarningText(string kind) => kind switch
+    {
+        MaterialReportWarningKinds.NoRecipe => "Нет рецепта: масса отнесена к строке «Материал не указан»",
+        MaterialReportWarningKinds.PlasticSumBelow100 =>
+            "Сумма пластиков меньше 100 %: остаток отнесён к строке «Материал не указан»",
+        MaterialReportWarningKinds.PlasticSumAbove100 => "Сумма пластиков больше 100 %: доли уменьшены до 100 %",
+        _ => kind
     };
 
     // ── Общее ──
@@ -193,12 +198,12 @@ public static class MaterialConsumptionExcel
         }
     }
 
-    private static string Label(string name, string? article, bool isActive) =>
+    internal static string Label(string name, string? article, bool isActive) =>
         (article is null ? name : $"{name}, {article}") + (isActive ? string.Empty : " (архив)");
 
     private static string Pieces(long quantity) => quantity.ToString("#,##0", Spaced);
 
-    private static void WriteKg(IXLCell cell, decimal grams) => WriteNumber(cell, grams / 1000m);
+    internal static void WriteKg(IXLCell cell, decimal grams) => WriteNumber(cell, grams / 1000m);
 
     private static void WriteNumber(IXLCell cell, decimal value)
     {

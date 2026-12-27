@@ -1,7 +1,8 @@
 import dayjs from 'dayjs'
 
 // Отчёт о расходе материалов (BL-57): сервер отдаёт граммы и проценты без округления,
-// здесь только их показ. Тексты предупреждений те же, что в Excel (MaterialConsumptionExcel.cs).
+// здесь только их показ. Тексты предупреждений те же, что в выгрузках
+// (MaterialConsumptionExcel.cs, для потребности в сырье BL-54 — MaterialDemandText.cs).
 
 const DASH = '—'
 const MINUS = '\u2212'
@@ -89,6 +90,10 @@ export function warningText(warning) {
       return 'Сумма пластиков меньше 100 %: остаток отнесён к строке «Материал не указан»'
     case 'plasticSumAbove100':
       return 'Сумма пластиков больше 100 %: доли уменьшены до 100 %'
+    case 'unknownCycle':
+      return 'Не задан цикл или число гнёзд: вся потребность отнесена к началу выпуска'
+    case 'overdueNotIssued':
+      return 'Плановое начало прошло, задание не выдано: потребность посчитана от текущего момента'
     case 'closedOutputMismatch':
       return `Смена ${dayjs(warning.shiftDate).format('DD.MM.YYYY')} № ${warning.shiftNumber}: `
         + `привязка циклов изменилась после закрытия. В рапорте ${formatPieces(warning.reportQuantity)} шт, `

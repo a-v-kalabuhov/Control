@@ -7,6 +7,7 @@ using Control.Core.Entities;
 using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.Reports;
 using Control.Shared.Constants;
 using TaskStatus = Control.Core.Enums.TaskStatus;
 
@@ -24,14 +25,17 @@ public class PlanningController : ControllerBase
     private readonly IFactoryClock _factoryClock;
     private readonly IReleaseForecastService _releaseForecast;
     private readonly IPlanConflictService _conflicts;
+    private readonly IMaterialDemandService _materialDemand;
 
     public PlanningController(ControlDbContext context, IFactoryClock factoryClock,
-                              IReleaseForecastService releaseForecast, IPlanConflictService conflicts)
+                              IReleaseForecastService releaseForecast, IPlanConflictService conflicts,
+                              IMaterialDemandService materialDemand)
     {
         _context = context;
         _factoryClock = factoryClock;
         _releaseForecast = releaseForecast;
         _conflicts = conflicts;
+        _materialDemand = materialDemand;
     }
 
     /// <summary>
@@ -128,6 +132,45 @@ public class PlanningController : ControllerBase
                 Tasks = byImm[imm.Id].OrderBy(i => i.Plan.SetupStart).ThenBy(i => i.Task.Id).ToList()
             }).ToList()
         });
+    }
+
+    /// <summary>
+    /// Потребность в сырье по плану незавершённых заданий (BL-54) за даты смен; без дат — 7 дней от идущей смены.
+    /// </summary>
+    [HttpGet("material-demand")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public Task<IActionResult> GetMaterialDemand([FromQuery] DateOnly? dateFrom, [FromQuery] DateOnly? dateTo,
+        CancellationToken ct) =>
+        MaterialDemandAsync(dateFrom, dateTo, Ok, ct);
+
+    [HttpGet("material-demand/excel")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public Task<IActionResult> GetMaterialDemandExcel([FromQuery] DateOnly? dateFrom, [FromQuery] DateOnly? dateTo,
+        CancellationToken ct) =>
+        MaterialDemandAsync(dateFrom, dateTo, demand => File(MaterialDemandExcel.Write(demand),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"material-demand-{demand.DateFrom:yyyy-MM-dd}-{demand.DateTo:yyyy-MM-dd}.xlsx"), ct);
+
+    [HttpGet("material-demand/pdf")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public Task<IActionResult> GetMaterialDemandPdf([FromQuery] DateOnly? dateFrom, [FromQuery] DateOnly? dateTo,
+        CancellationToken ct) =>
+        MaterialDemandAsync(dateFrom, dateTo, demand => File(MaterialDemandPdf.Render(demand), "application/pdf",
+            $"material-demand-{demand.DateFrom:yyyy-MM-dd}-{demand.DateTo:yyyy-MM-dd}.pdf"), ct);
+
+    private async Task<IActionResult> MaterialDemandAsync(DateOnly? dateFrom, DateOnly? dateTo,
+        Func<MaterialDemandDto, IActionResult> result, CancellationToken ct)
+    {
+        MaterialDemandDto demand;
+        try
+        {
+            demand = await _materialDemand.GetAsync(dateFrom, dateTo, ct);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        return result(demand);
     }
 
     private IQueryable<ShiftTask> TasksQuery() => _context.ShiftTasks
