@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { mobileApi } from '@/api/mobile'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 export const useMobileStore = defineStore('mobile', {
   state: () => ({
@@ -117,7 +117,7 @@ export const useMobileStore = defineStore('mobile', {
     // Начало простоя
     async startDowntime(immId, reasonId) {
       try {
-        await mobileApi.startDowntime({
+        const { data } = await mobileApi.startDowntime({
           immId,
           reasonId,
           startTime: new Date().toISOString()
@@ -127,28 +127,53 @@ export const useMobileStore = defineStore('mobile', {
           reasonId,
           startTime: new Date()
         }
-        ElMessage.success('Простой начат')
+        ElMessage.success(data?.isAuto
+          ? 'Простой уже зарегистрирован автоматически, причина записана'
+          : 'Простой начат')
         return { success: true }
       } catch (error) {
-        ElMessage.error('Ошибка начала простоя')
+        const conflict = error.response?.data?.code === 'downtimeAlreadyOpen'
+        ElMessage.error(conflict ? error.response.data.message : 'Ошибка начала простоя')
         return { success: false }
       }
     },
 
-    // Завершение простоя
-    async stopDowntime(immId) {
+    // Завершение простоя. Авто-простой система закроет сама — сервер просит подтверждение (409).
+    async stopDowntime(immId, confirmAutoStop = false) {
       try {
         await mobileApi.stopDowntime({
           immId,
-          endTime: new Date().toISOString()
+          endTime: new Date().toISOString(),
+          confirmAutoStop
         })
-        this.activeDowntime = null
+        this.clearActiveDowntime(immId)
         ElMessage.success('Простой завершён')
         return { success: true }
       } catch (error) {
+        if (error.response?.data?.code === 'autoDowntimeStop' && !confirmAutoStop) {
+          try {
+            await ElMessageBox.confirm(
+              'Простой зарегистрирован автоматически. Ручное завершение не требуется. Всё равно завершить?',
+              'Завершить простой?',
+              { confirmButtonText: 'Завершить', cancelButtonText: 'Не завершать', type: 'warning' })
+          } catch {
+            return { success: false }
+          }
+          return this.stopDowntime(immId, true)
+        }
+        // Пока экран был открыт, станок заработал и простой закрылся сам.
+        if (error.response?.status === 404) {
+          this.clearActiveDowntime(immId)
+          ElMessage.info('Простой уже завершён')
+          return { success: true }
+        }
         ElMessage.error('Ошибка завершения простоя')
         return { success: false }
       }
+    },
+
+    clearActiveDowntime(immId) {
+      if (this.activeDowntime?.immId === immId) this.activeDowntime = null
     }
   }
 })

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Control.Core.DTOs.Downtime;
 using Control.Core.Entities;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.Services;
 using Control.Shared.Constants;
 
 namespace Control.API.Controllers;
@@ -135,7 +136,8 @@ public class DowntimeController : ControllerBase
     }
 
     /// <summary>
-    /// Начать простой (вручную)
+    /// Начать простой (вручную). Если на ТПА уже открыт авто-простой, причина записывается в него:
+    /// открытый простой у ТПА один. При открытом ручном — 409.
     /// </summary>
     [HttpPost("events/downtime/start")]
     [Authorize(Roles = $"{Roles.Adjuster},{Roles.Manager}")]
@@ -148,6 +150,26 @@ public class DowntimeController : ControllerBase
         var reason = await _context.DowntimeReasons.FindAsync(request.ReasonId);
         if (reason == null)
             return NotFound("Причина простоя не найдена");
+
+        using var gate = await DowntimeGate.AcquireAsync(request.ImmId, HttpContext.RequestAborted);
+
+        var open = await _context.Events
+            .Where(e => e.ImmId == request.ImmId && e.EventType == Core.Enums.EventType.Downtime && e.EndTime == null)
+            .OrderByDescending(e => e.StartTime)
+            .FirstOrDefaultAsync();
+        if (open is { IsAuto: false })
+            return Conflict(new
+            {
+                code = "downtimeAlreadyOpen",
+                message = "На этом ТПА уже идёт простой. Завершите его или измените причину на вкладке «Простои»."
+            });
+        if (open != null)
+        {
+            open.ReasonId = reason.Id;
+            open.ReasonName = reason.Name;
+            await _context.SaveChangesAsync();
+            return Ok(new { eventId = open.Id, isAuto = true, message = "Причина записана в открытый простой" });
+        }
 
         var evt = new Event
         {
@@ -163,16 +185,19 @@ public class DowntimeController : ControllerBase
         _context.Events.Add(evt);
         await _context.SaveChangesAsync();
 
-        return Ok(new { eventId = evt.Id, message = "Простой начат" });
+        return Ok(new { eventId = evt.Id, isAuto = false, message = "Простой начат" });
     }
 
     /// <summary>
-    /// Завершить простой
+    /// Завершить простой. Авто-простой закроется сам, когда ТПА начнёт работать, поэтому без
+    /// <c>ConfirmAutoStop</c> — 409.
     /// </summary>
     [HttpPost("events/downtime/stop")]
     [Authorize(Roles = $"{Roles.Adjuster},{Roles.Manager}")]
     public async Task<IActionResult> StopDowntime([FromBody] StopDowntimeRequestDto request)
     {
+        using var gate = await DowntimeGate.AcquireAsync(request.ImmId, HttpContext.RequestAborted);
+
         var evt = await _context.Events
             .Where(e => e.ImmId == request.ImmId && e.EndTime == null)
             .OrderByDescending(e => e.StartTime)
@@ -180,6 +205,13 @@ public class DowntimeController : ControllerBase
 
         if (evt == null)
             return NotFound("Активный простой не найден");
+
+        if (evt.IsAuto && !request.ConfirmAutoStop)
+            return Conflict(new
+            {
+                code = "autoDowntimeStop",
+                message = "Простой зарегистрирован автоматически. Ручное завершение не требуется."
+            });
 
         evt.EndTime = request.EndTime ?? DateTime.UtcNow;
         await _context.SaveChangesAsync();
