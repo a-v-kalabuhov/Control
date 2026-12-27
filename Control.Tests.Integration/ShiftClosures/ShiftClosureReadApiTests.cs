@@ -756,6 +756,139 @@ public class ShiftClosureReadApiTests : IClassFixture<IntegrationTestFactory>
         timelineOperator.GetProperty("employeeId").GetString().Should().Be("CURRENT-77");
     }
 
+    [Fact]
+    public async Task Draft_FinishThenAssignReplacement_SplitsOutputByTime()
+    {
+        var s = await SeedEndedStaffingShiftAsync(DateTime.UtcNow);
+        var a = await AssignAsync(s, s.First);
+        await FinishAsync(s, a, s.Mid);
+        await AssignAsync(s, s.Second, s.Mid);
+
+        var (body, totals) = await ReadTotalsAsync(s);
+
+        totals.Should().BeEquivalentTo(new Dictionary<string, int> { [s.First.Id] = 3, [s.Second.Id] = 4 });
+        HasOrphanOutput(body, s.ImmId).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Draft_FinishOneOfTwo_GivesRemainingOutputToOther()
+    {
+        var s = await SeedEndedStaffingShiftAsync(DateTime.UtcNow);
+        var a = await AssignAsync(s, s.First);
+        await AssignAsync(s, s.Second);
+        await FinishAsync(s, a, s.Mid);
+
+        var (_, totals) = await ReadTotalsAsync(s);
+
+        totals.Should().BeEquivalentTo(new Dictionary<string, int> { [s.First.Id] = 2, [s.Second.Id] = 5 });
+    }
+
+    [Fact]
+    public async Task Draft_SecondOperatorFromMid_KeepsEarlierOutputForFirst()
+    {
+        var s = await SeedEndedStaffingShiftAsync(DateTime.UtcNow);
+        await AssignAsync(s, s.First);
+        await AssignAsync(s, s.Second, s.Mid);
+
+        var (_, totals) = await ReadTotalsAsync(s);
+
+        totals.Should().BeEquivalentTo(new Dictionary<string, int> { [s.First.Id] = 5, [s.Second.Id] = 2 });
+    }
+
+    [Fact]
+    public async Task Draft_DeleteOnlyOperator_MakesOrphanAndBlocksClose()
+    {
+        // Закрытие проверяет все ТПА смены, а БД общая для класса: берём окно в стороне от других тестов.
+        var s = await SeedEndedStaffingShiftAsync(DateTime.UtcNow.AddDays(-40));
+        var a = await AssignAsync(s, s.First);
+        await DeleteAssignmentAsync(s, a);
+
+        var (body, totals) = await ReadTotalsAsync(s);
+
+        totals.Should().BeEmpty();
+        HasOrphanOutput(body, s.ImmId).Should().BeTrue();
+        await RequiredJsonAsync(await s.Client.PutAsJsonAsync(
+            $"/api/shift-closures/items/{s.ItemId}/draft",
+            new
+            {
+                entries = new[] { new { shiftTaskId = s.TaskId, actualPartWeightGrams = 5, actualPackagingUnit = 20 } }
+            }));
+        var close = await s.Client.PostAsJsonAsync(
+            $"/api/shift-closures/items/{s.ItemId}/close", new { confirmEarlyClose = false });
+        var raw = await close.Content.ReadAsStringAsync();
+        close.StatusCode.Should().Be(HttpStatusCode.BadRequest, raw);
+        JsonSerializer.Deserialize<JsonElement>(raw, JsonOptions).GetProperty("message").GetString()
+            .Should().Be("orphanOutput");
+    }
+
+    [Fact]
+    public async Task Draft_DeleteOneOfTwo_GivesAllOutputToOther()
+    {
+        var s = await SeedEndedStaffingShiftAsync(DateTime.UtcNow);
+        var a = await AssignAsync(s, s.First);
+        await AssignAsync(s, s.Second);
+        await DeleteAssignmentAsync(s, a);
+
+        var (_, totals) = await ReadTotalsAsync(s);
+
+        totals.Should().BeEquivalentTo(new Dictionary<string, int> { [s.Second.Id] = 7 });
+    }
+
+    private sealed record StaffingShift(
+        HttpClient Client, Guid ItemId, Guid ImmId, Guid TaskId, DateTime Mid, TestUser First, TestUser Second);
+
+    /// <summary>Завершённая незакрытая смена с одним заданием и циклами по 3 и 4 гнезда по обе стороны Mid.</summary>
+    private async Task<StaffingShift> SeedEndedStaffingShiftAsync(DateTime anchor)
+    {
+        var start = Utc(anchor.AddHours(-5));
+        var end = Utc(anchor.AddHours(-1));
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var first = await SeedUserAsync(UserRole.Operator);
+        var second = await SeedUserAsync(UserRole.Operator);
+        var immId = await SeedImmAsync();
+        var item = (await SeedDayAsync(Item(1, lead.Id, start, end))).Items.Single();
+        var task = await SeedTaskAsync(immId, TaskStatus.Completed, end.AddDays(1),
+            planQuantity: 100, packagingUnit: 20, setupStartedAt: start, startedAt: start, completedAt: end);
+        await SeedCycleAsync(task, start.AddHours(1), cavities: 3);
+        await SeedCycleAsync(task, start.AddHours(3), cavities: 4);
+        return new StaffingShift(
+            await ClientAsync(lead), item.Id, immId, task.Id, start.AddHours(2), first, second);
+    }
+
+    private static async Task<Guid> AssignAsync(
+        StaffingShift shift, TestUser operatorUser, DateTime? assignedAt = null)
+    {
+        var body = await RequiredJsonAsync(await shift.Client.PostAsJsonAsync(
+            $"/api/shift-staffing/items/{shift.ItemId}/operators",
+            new { immId = shift.ImmId, operatorId = operatorUser.Id, assignedAt }));
+        return body.GetProperty("id").GetGuid();
+    }
+
+    private static async Task FinishAsync(StaffingShift shift, Guid assignmentId, DateTime finishedAt) =>
+        await RequiredJsonAsync(await shift.Client.PostAsJsonAsync(
+            $"/api/shift-staffing/assignments/{assignmentId}/finish", new { finishedAt }));
+
+    private static async Task DeleteAssignmentAsync(StaffingShift shift, Guid assignmentId)
+    {
+        var response = await shift.Client.DeleteAsync($"/api/shift-staffing/assignments/{assignmentId}");
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<(JsonElement Body, Dictionary<string, int> Totals)> ReadTotalsAsync(
+        StaffingShift shift)
+    {
+        var body = await RequiredJsonAsync(
+            await shift.Client.GetAsync($"/api/shift-closures/items/{shift.ItemId}"));
+        var totals = Entry(body, shift.TaskId).GetProperty("operatorTotals").EnumerateArray()
+            .ToDictionary(t => t.GetProperty("operatorId").GetString()!, t => t.GetProperty("quantity").GetInt32());
+        return (body, totals);
+    }
+
+    private static bool HasOrphanOutput(JsonElement body, Guid immId) => body.GetProperty("timelines")
+        .EnumerateArray().Single(t => t.GetProperty("immId").GetGuid() == immId)
+        .GetProperty("intervals").EnumerateArray()
+        .Any(i => i.GetProperty("hasOrphanOutput").GetBoolean());
+
     private async Task<HttpClient> ClientAsync(TestUser user)
     {
         var client = _factory.CreateClient();

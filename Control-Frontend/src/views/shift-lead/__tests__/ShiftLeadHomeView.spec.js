@@ -20,7 +20,7 @@ vi.mock('vue-router', async importOriginal => ({
 vi.mock('@/api/shiftStaffing', () => ({
   shiftStaffingApi: {
     nearest: vi.fn(), history: vi.fn(), item: vi.fn(), task: vi.fn(),
-    operators: vi.fn(), assign: vi.fn(), unassign: vi.fn()
+    operators: vi.fn(), assign: vi.fn(), finishOperatorWork: vi.fn(), deleteOperatorAssignment: vi.fn()
   }
 }))
 vi.mock('@/api/tasks', () => ({ tasksApi: { getResults: vi.fn(), getTasks: vi.fn() } }))

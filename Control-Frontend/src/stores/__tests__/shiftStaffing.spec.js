@@ -26,8 +26,9 @@ vi.mock('@/api/shiftStaffing', () => ({
     task: vi.fn(),
     operators: vi.fn(),
     assignOperator: vi.fn(),
-    unassignOperator: vi.fn(),
-    updateOperatorInterval: vi.fn()
+    updateOperatorInterval: vi.fn(),
+    finishOperatorWork: vi.fn(),
+    deleteOperatorAssignment: vi.fn()
   }
 }))
 
@@ -201,19 +202,6 @@ describe('shiftStaffing store', () => {
     expect(shiftStaffingApi.item).toHaveBeenCalledWith('item-1')
   })
 
-  it('unassignOperator по умолчанию отправляет {} и перезагружает текущий item', async () => {
-    const store = useShiftStaffingStore()
-    store.currentItem = detail()
-    shiftStaffingApi.unassignOperator.mockResolvedValue({ data: { id: 'assignment-1' } })
-    shiftStaffingApi.item.mockResolvedValue({ data: detail() })
-
-    const result = await store.unassignOperator('assignment-1')
-
-    expect(result.success).toBe(true)
-    expect(shiftStaffingApi.unassignOperator).toHaveBeenCalledWith('assignment-1', {})
-    expect(shiftStaffingApi.item).toHaveBeenCalledWith('item-1')
-  })
-
   it('updateOperatorInterval передаёт обе границы и перезагружает item', async () => {
     const store = useShiftStaffingStore()
     store.currentItem = detail()
@@ -230,7 +218,56 @@ describe('shiftStaffing store', () => {
     expect(shiftStaffingApi.item).toHaveBeenCalledWith('item-1')
   })
 
-  it.each(['assignOperator', 'unassignOperator'])('%s: ошибка перезагрузки после успешного POST блокирует редактирование до восстановления', async action => {
+  const finishPayload = { finishedAt: '2026-11-08T10:00:00.000Z' }
+  const mutations = {
+    assignOperator: store => store.assignOperator('item-1', { immId: 'imm-1', operatorId: 'operator-1' }),
+    updateOperatorInterval: store => store.updateOperatorInterval('assignment-1', {
+      assignedAt: '2026-11-08T09:00:00.000Z', unassignedAt: null
+    }),
+    finishOperatorWork: store => store.finishOperatorWork('assignment-1', finishPayload),
+    deleteOperatorAssignment: store => store.deleteOperatorAssignment('assignment-1')
+  }
+  const allActions = ['assignOperator', 'updateOperatorInterval', 'finishOperatorWork', 'deleteOperatorAssignment']
+
+  it.each([
+    ['finishOperatorWork', ['assignment-1', finishPayload]],
+    ['deleteOperatorAssignment', ['assignment-1']]
+  ])('%s вызывает API и перечитывает смену', async (action, args) => {
+    const store = useShiftStaffingStore()
+    store.currentItem = detail()
+    shiftStaffingApi[action].mockResolvedValue({ data: '' })
+    shiftStaffingApi.item.mockResolvedValue({ data: detail() })
+
+    const result = await mutations[action](store)
+
+    expect(result.success).toBe(true)
+    expect(shiftStaffingApi[action]).toHaveBeenCalledWith(...args)
+    expect(shiftStaffingApi.item).toHaveBeenCalledWith('item-1')
+  })
+
+  it.each([
+    ['updateOperatorInterval', 404],
+    ['finishOperatorWork', 404],
+    ['deleteOperatorAssignment', 404],
+    ['finishOperatorWork', 400]
+  ])('%s при %i показывает сообщение сервера и перечитывает смену', async (action, status) => {
+    const store = useShiftStaffingStore()
+    store.currentItem = detail()
+    shiftStaffingApi[action].mockRejectedValue({
+      response: { status, data: { message: 'Сообщение сервера' } }
+    })
+    shiftStaffingApi.item.mockResolvedValue({ data: detail() })
+
+    const result = await mutations[action](store)
+
+    expect(result).toEqual({
+      success: false, committed: false, message: 'Сообщение сервера', status
+    })
+    expect(errorMessage).toHaveBeenCalledWith('Сообщение сервера')
+    expect(shiftStaffingApi.item).toHaveBeenCalledWith('item-1')
+  })
+
+  it.each(allActions)('%s: ошибка перезагрузки после успешного POST блокирует редактирование до восстановления', async action => {
     const store = useShiftStaffingStore()
     store.currentItem = detail()
     shiftStaffingApi[action].mockResolvedValue({ data: { id: 'assignment-1' } })
@@ -238,9 +275,7 @@ describe('shiftStaffing store', () => {
       .mockRejectedValueOnce({ response: { status: 500, data: { message: 'Не удалось обновить смену' } } })
       .mockResolvedValueOnce({ data: detail() })
 
-    const result = action === 'assignOperator'
-      ? await store.assignOperator('item-1', { immId: 'imm-1', operatorId: 'operator-1' })
-      : await store.unassignOperator('assignment-1')
+    const result = await mutations[action](store)
 
     expect(result).toEqual({
       success: false,
@@ -328,7 +363,7 @@ describe('shiftStaffing store', () => {
     expect(store.canEditOperators).toBe(false)
   })
 
-  it.each(['assignOperator', 'unassignOperator'])('409 при %s показывает сообщение и обязательно перезагружает item', async action => {
+  it.each(allActions)('409 при %s показывает сообщение и обязательно перезагружает item', async action => {
     const store = useShiftStaffingStore()
     store.currentItem = detail()
     shiftStaffingApi[action].mockRejectedValue({
@@ -336,9 +371,7 @@ describe('shiftStaffing store', () => {
     })
     shiftStaffingApi.item.mockResolvedValue({ data: detail() })
 
-    const result = action === 'assignOperator'
-      ? await store.assignOperator('item-1', { immId: 'imm-1', operatorId: 'operator-1' })
-      : await store.unassignOperator('assignment-1')
+    const result = await mutations[action](store)
 
     expect(result.success).toBe(false)
     expect(errorMessage).toHaveBeenCalledWith('Состав литейщиков уже изменился')
@@ -556,16 +589,15 @@ describe('shiftStaffing store', () => {
     expect(shiftStaffingApi.item).not.toHaveBeenCalledWith('item-b')
   })
 
-  it.each(['assignOperator', 'unassignOperator'])('%s не отправляется при рассинхроне activeItemId/currentItem', async action => {
+  it.each(allActions)('%s не отправляется при рассинхроне activeItemId/currentItem', async action => {
     const store = useShiftStaffingStore()
     store.activateItem('item-a')
     store.currentItem = detail('item-b')
-    shiftStaffingApi.assignOperator.mockResolvedValue({ data: {} })
-    shiftStaffingApi.unassignOperator.mockResolvedValue({ data: {} })
+    shiftStaffingApi[action].mockResolvedValue({ data: {} })
 
     const result = action === 'assignOperator'
       ? await store.assignOperator('item-a', { immId: 'imm-a', operatorId: 'operator-1' })
-      : await store.unassignOperator('assignment-b')
+      : await mutations[action](store)
 
     expect(result.stale).toBe(true)
     expect(shiftStaffingApi[action]).not.toHaveBeenCalled()

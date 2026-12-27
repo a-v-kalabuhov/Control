@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Control.Core.Constants;
@@ -20,6 +21,8 @@ public sealed class ShiftStaffingService : IShiftStaffingService
 {
     private const string ConcurrencyMessage = "Состав литейщиков изменился. Обновите данные смены";
     private const string NearestConcurrencyMessage = "Ближайшая смена изменилась. Обновите данные";
+    private const string AssignmentNotFoundMessage =
+        "Запись о работе литейщика не найдена. Возможно, её уже удалили";
 
     private readonly ControlDbContext _context;
     private readonly IFactoryClock _factoryClock;
@@ -29,6 +32,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
     private readonly IShiftLeadFallbackProvider _fallbackProvider;
     private readonly IShiftPlanMaterializer _materializer;
     private readonly DowntimeSettings _downtime;
+    private readonly ILogger<ShiftStaffingService> _logger;
 
     public ShiftStaffingService(
         ControlDbContext context,
@@ -38,7 +42,8 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         ITaskResultsService taskResults,
         IShiftLeadFallbackProvider fallbackProvider,
         IShiftPlanMaterializer materializer,
-        IOptions<DowntimeSettings> downtime)
+        IOptions<DowntimeSettings> downtime,
+        ILogger<ShiftStaffingService> logger)
     {
         _context = context;
         _factoryClock = factoryClock;
@@ -48,6 +53,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         _fallbackProvider = fallbackProvider;
         _materializer = materializer;
         _downtime = downtime.Value;
+        _logger = logger;
     }
 
     public async Task<NearestShiftDto> GetNearestAsync(string userId, CancellationToken ct)
@@ -232,7 +238,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
                 await ValidateMutationAccessAsync(item, caller, now, initialClosureState, ct);
                 var start = assignedAt ?? Utc(item.StartAtUtc);
                 var end = unassignedAt ?? Utc(item.EndAtUtc);
-                ValidateIntervalBounds(start, end, item, allowPreStartCancel: unassignedAt.HasValue, now);
+                ValidateIntervalBounds(start, end, item);
 
                 // Общий порядок: schedule advisory -> ShiftPlanItem -> IMM/User.
                 // Свежие no-tracking FOR UPDATE чтения не используют сущности, загруженные
@@ -284,37 +290,28 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         });
     }
 
-    public async Task<ShiftOperatorAssignmentDto> UnassignAsync(
-        Guid assignmentId, UnassignOperatorRequest request, StaffingCaller caller, CancellationToken ct)
+    public async Task<ShiftOperatorAssignmentDto> FinishAsync(
+        Guid assignmentId, FinishOperatorWorkRequest request, StaffingCaller caller, CancellationToken ct)
     {
-        var requestedEnd = NormalizeClientTime(request.UnassignedAt);
+        var end = NormalizeClientTime(request.FinishedAt
+            ?? throw new DomainException("Укажите время окончания работы"));
         var strategy = _context.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
             try
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(ct);
-                var initial = await _context.ShiftImmOperatorAssignments
-                    .AsNoTracking()
-                    .Include(a => a.ShiftPlanItem).ThenInclude(i => i.Closure)
-                    .SingleOrDefaultAsync(a => a.Id == assignmentId, ct)
-                    ?? throw new ShiftNotFoundException("Назначение литейщика не найдено");
-                var initialClosureState = initial.ShiftPlanItem.Closure?.State;
-
-                await ShiftScheduleLock.AcquireAsync(_context, ct);
-                var item = await LockItemAsync(initial.ShiftPlanItemId, ct);
-                var now = Now;
-                await ValidateMutationAccessAsync(item, caller, now, initialClosureState, ct);
-                var assignment = item.OperatorAssignments.SingleOrDefault(a => a.Id == assignmentId)
-                    ?? throw new ShiftConcurrencyException(ConcurrencyMessage);
+                var (item, assignment, now) = await LockAssignmentForMutationAsync(assignmentId, caller, ct);
                 if (assignment.UnassignedAt != null)
-                    throw new DomainException("Литейщик уже снят с этого ТПА");
+                    throw new DomainException("Работа литейщика уже завершена. Чтобы исправить время, измените его");
 
                 var interval = OperatorWorkIntervalPolicy.Resolve(
                     assignment.AssignedAt, null, item.StartAtUtc, item.EndAtUtc);
-                var end = requestedEnd ?? OperatorWorkIntervalPolicy.DefaultUnassignedAt(
-                    now, interval.WorkStart, Utc(item.EndAtUtc));
-                ValidateIntervalEnd(end, interval.WorkStart, item, now);
+                if (now < interval.WorkStart)
+                    throw new DomainException("Работа ещё не началась. Удалите запись или измените время");
+                if (end <= interval.WorkStart || end > Utc(item.EndAtUtc))
+                    throw new DomainException(
+                        "Время окончания должно быть позже начала работы и не позже конца смены");
                 assignment.UnassignedAt = end;
                 assignment.UpdatedById = caller.UserId;
                 assignment.UpdatedAt = now;
@@ -340,21 +337,9 @@ public sealed class ShiftStaffingService : IShiftStaffingService
             try
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(ct);
-                var initial = await _context.ShiftImmOperatorAssignments
-                    .AsNoTracking()
-                    .Include(a => a.ShiftPlanItem).ThenInclude(i => i.Closure)
-                    .SingleOrDefaultAsync(a => a.Id == assignmentId, ct)
-                    ?? throw new ShiftNotFoundException("Назначение литейщика не найдено");
-                var initialClosureState = initial.ShiftPlanItem.Closure?.State;
-
-                await ShiftScheduleLock.AcquireAsync(_context, ct);
-                var item = await LockItemAsync(initial.ShiftPlanItemId, ct);
-                var now = Now;
-                await ValidateMutationAccessAsync(item, caller, now, initialClosureState, ct);
-                var assignment = item.OperatorAssignments.SingleOrDefault(a => a.Id == assignmentId)
-                    ?? throw new ShiftConcurrencyException(ConcurrencyMessage);
+                var (item, assignment, now) = await LockAssignmentForMutationAsync(assignmentId, caller, ct);
                 var end = unassignedAt ?? Utc(item.EndAtUtc);
-                ValidateIntervalBounds(assignedAt, end, item, allowPreStartCancel: false, now);
+                ValidateIntervalBounds(assignedAt, end, item);
                 EnsureOperatorDoesNotOverlap(
                     item, assignment.ImmId, assignment.OperatorId, assignedAt, end, assignment.Id);
                 assignment.Slot = SelectSlot(item, assignment.ImmId, assignedAt, end, assignment.Id);
@@ -373,28 +358,63 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         });
     }
 
-    private static void ValidateIntervalBounds(
-        DateTime start, DateTime end, ShiftPlanItem item, bool allowPreStartCancel, DateTime now)
+    public async Task DeleteAssignmentAsync(
+        Guid assignmentId, StaffingCaller caller, CancellationToken ct)
+    {
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            try
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+                var (_, assignment, _) = await LockAssignmentForMutationAsync(assignmentId, caller, ct);
+                _context.ShiftImmOperatorAssignments.Remove(assignment);
+                await _context.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                _logger.LogInformation(
+                    "Пользователь {UserId} удалил запись {AssignmentId} о работе литейщика {OperatorId} " +
+                    "на ТПА {ImmId}, позиция смены {ShiftPlanItemId}, с {AssignedAt:O} по {UnassignedAt:O}",
+                    caller.UserId, assignment.Id, assignment.OperatorId, assignment.ImmId,
+                    assignment.ShiftPlanItemId, assignment.AssignedAt, assignment.UnassignedAt);
+            }
+            catch (Exception exception) when (IsConcurrencyFailure(exception))
+            {
+                throw new ShiftConcurrencyException(ConcurrencyMessage);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Общее начало изменения записи литейщика внутри уже открытой транзакции: 404 до блокировок,
+    /// ShiftScheduleLock, блокировка позиции, проверка доступа и закрытия, 409 для исчезнувшей записи.
+    /// </summary>
+    private async Task<(ShiftPlanItem Item, ShiftImmOperatorAssignment Assignment, DateTime Now)>
+        LockAssignmentForMutationAsync(Guid assignmentId, StaffingCaller caller, CancellationToken ct)
+    {
+        var initial = await _context.ShiftImmOperatorAssignments
+            .AsNoTracking()
+            .Include(a => a.ShiftPlanItem).ThenInclude(i => i.Closure)
+            .SingleOrDefaultAsync(a => a.Id == assignmentId, ct)
+            ?? throw new ShiftNotFoundException(AssignmentNotFoundMessage);
+        var initialClosureState = initial.ShiftPlanItem.Closure?.State;
+
+        await ShiftScheduleLock.AcquireAsync(_context, ct);
+        var item = await LockItemAsync(initial.ShiftPlanItemId, ct);
+        var now = Now;
+        await ValidateMutationAccessAsync(item, caller, now, initialClosureState, ct);
+        var assignment = item.OperatorAssignments.SingleOrDefault(a => a.Id == assignmentId)
+            ?? throw new ShiftConcurrencyException(ConcurrencyMessage);
+        return (item, assignment, now);
+    }
+
+    private static void ValidateIntervalBounds(DateTime start, DateTime end, ShiftPlanItem item)
     {
         var shiftStart = Utc(item.StartAtUtc);
         var shiftEnd = Utc(item.EndAtUtc);
         if (start < shiftStart || start > shiftEnd || end < shiftStart || end > shiftEnd)
             throw new DomainException("Границы работы литейщика должны находиться внутри смены");
-        if (end < start)
-            throw new DomainException("Окончание работы литейщика не может предшествовать началу");
-        if (end == start && (!allowPreStartCancel || now >= start))
-            throw new DomainException("Пустой интервал допустим только при отмене предварительного назначения");
-    }
-
-    private static void ValidateIntervalEnd(
-        DateTime end, DateTime workStart, ShiftPlanItem item, DateTime now)
-    {
-        if (end < Utc(item.StartAtUtc) || end > Utc(item.EndAtUtc))
-            throw new DomainException("Окончание работы литейщика должно находиться внутри смены");
-        if (end < workStart)
-            throw new DomainException("Окончание работы литейщика не может предшествовать началу");
-        if (end == workStart && now >= workStart)
-            throw new DomainException("Пустой интервал допустим только при отмене предварительного назначения");
+        if (end <= start)
+            throw new DomainException("Окончание работы литейщика должно быть позже начала");
     }
 
     private static void EnsureOperatorDoesNotOverlap(
@@ -410,14 +430,22 @@ public sealed class ShiftStaffingService : IShiftStaffingService
     private static int SelectSlot(
         ShiftPlanItem item, Guid immId, DateTime start, DateTime end, Guid exceptId)
     {
-        var usedSlots = item.OperatorAssignments
+        var overlapping = item.OperatorAssignments
             .Where(a => a.ImmId == immId && Overlaps(a, start, end, exceptId))
-            .Select(a => a.Slot)
-            .ToHashSet();
+            .ToList();
+        var usedSlots = overlapping.Select(a => a.Slot).ToHashSet();
         var slot = new[] { 1, 2 }.FirstOrDefault(s => !usedSlots.Contains(s));
         if (slot == 0)
+        {
+            var names = string.Join(", ", overlapping
+                .DistinctBy(a => a.OperatorId)
+                .Select(a => a.Operator.FullName)
+                .Order());
+            // ФИО с инициалами уже заканчивается точкой — вторую не ставим.
             throw new ShiftConcurrencyException(
-                "Ни один слот не свободен на всём запрошенном интервале. Измените границы");
+                $"На выбранное время нет свободного места: на ТПА работают {names.TrimEnd('.')}. " +
+                "Измените время или завершите работу одного из них");
+        }
         return slot;
     }
 

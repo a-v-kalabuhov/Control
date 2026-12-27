@@ -178,14 +178,15 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
 
         await RussianErrorAsync(await AssignAsync(client, foreignHistorical.Id, immId, @operator.Id),
             HttpStatusCode.Forbidden);
-        await RussianErrorAsync(await UnassignAsync(client, existing.Id), HttpStatusCode.Forbidden);
+        await RussianErrorAsync(await FinishAsync(client, existing.Id, now), HttpStatusCode.Forbidden);
+        await RussianErrorAsync(await DeleteAsync(client, existing.Id), HttpStatusCode.Forbidden);
 
         (await AssignmentsAsync(foreignHistorical.Id)).Should().ContainSingle()
             .Which.UnassignedAt.Should().BeNull();
     }
 
     [Fact]
-    public async Task ManagerAndAdmin_CanAssignAndUnassignNearestShift()
+    public async Task ManagerAndAdmin_CanAssignAndFinishNearestShift()
     {
         var now = DateTime.UtcNow;
         var lead = await SeedUserAsync(UserRole.ShiftLead);
@@ -197,88 +198,17 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         var admin = await AdminClientAsync();
 
         var assigned = await RequiredAssignmentAsync(await AssignAsync(manager, item.Id, immId, @operator.Id));
-        var unassigned = await RequiredAssignmentAsync(await UnassignAsync(admin, assigned.Id));
+        var finished = await RequiredAssignmentAsync(
+            await FinishAsync(admin, assigned.Id, DateTime.UtcNow));
 
-        unassigned.Id.Should().Be(assigned.Id);
-        unassigned.UnassignedAt.Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task UnassignBeforeShift_PreservesEmptyWorkIntervalAndRepeatReturns400()
-    {
-        var now = DateTime.UtcNow;
-        var lead = await SeedUserAsync(UserRole.ShiftLead);
-        var @operator = await SeedUserAsync(UserRole.Operator);
-        var immId = await SeedImmAsync(isActive: true);
-        var item = (await SeedDayAsync(
-            Item(1, lead.Id, now.AddHours(2), now.AddHours(3)))).Items.Single();
-        var client = await ClientAsync(lead);
-        var assigned = await RequiredAssignmentAsync(await AssignAsync(client, item.Id, immId, @operator.Id));
-
-        var unassigned = await RequiredAssignmentAsync(await UnassignAsync(client, assigned.Id));
-
-        unassigned.UnassignedAt.Should().NotBeNull();
-        unassigned.UnassignedAt!.Value.Should().BeCloseTo(item.StartAtUtc, TimeSpan.FromSeconds(1));
-        unassigned.IsWorkIntervalEmpty.Should().BeTrue();
-        unassigned.WorkStart.Should().BeCloseTo(item.StartAtUtc, TimeSpan.FromSeconds(1));
-        unassigned.WorkEnd.Should().BeCloseTo(item.StartAtUtc, TimeSpan.FromSeconds(1));
-        await RussianErrorAsync(await UnassignAsync(client, assigned.Id), HttpStatusCode.BadRequest);
-
-        var stored = (await AssignmentsAsync(item.Id)).Should().ContainSingle().Subject;
-        stored.UnassignedAt.Should().BeCloseTo(unassigned.UnassignedAt.Value, TimeSpan.FromSeconds(1));
-        var body = await RequiredJsonAsync(await client.GetAsync($"/api/shift-staffing/items/{item.Id}"));
-        var read = Imm(body, immId).GetProperty("assignments").EnumerateArray().Should().ContainSingle().Subject;
-        read.GetProperty("id").GetGuid().Should().Be(assigned.Id);
-        read.GetProperty("isWorkIntervalEmpty").GetBoolean().Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task UnassignDuringShift_UsesServerTime_HistoricalOpenRowEndsAtShiftEnd()
-    {
-        var now = DateTime.UtcNow;
-        var currentLead = await SeedUserAsync(UserRole.ShiftLead);
-        var historicalLead = await SeedUserAsync(UserRole.ShiftLead);
-        var currentOperator = await SeedUserAsync(UserRole.Operator);
-        var historicalOperator = await SeedUserAsync(UserRole.Operator);
-        var currentImm = await SeedImmAsync(isActive: true);
-        var historicalImm = await SeedImmAsync(isActive: true);
-        var current = (await SeedDayAsync(
-            Item(1, currentLead.Id, now.AddHours(-1), now.AddHours(1)))).Items.Single();
-        var historical = (await SeedDayAsync(
-            Item(1, historicalLead.Id, now.AddHours(-5), now.AddHours(-4)))).Items.Single();
-        var historicalAssignment = await SeedAssignmentAsync(historical, historicalImm, historicalOperator.Id,
-            historical.StartAtUtc.AddMinutes(10));
-        var currentClient = await ClientAsync(currentLead);
-        var historicalClient = await ClientAsync(historicalLead);
-        var assigned = await RequiredAssignmentAsync(
-            await AssignAsync(currentClient, current.Id, currentImm, currentOperator.Id));
-        var before = DateTime.UtcNow;
-
-        var unassigned = await RequiredAssignmentAsync(await UnassignAsync(currentClient, assigned.Id));
-        var after = DateTime.UtcNow;
-
-        unassigned.UnassignedAt!.Value.Should().BeOnOrAfter(before).And.BeOnOrBefore(after);
-        unassigned.IsWorkIntervalEmpty.Should().BeFalse();
-        unassigned.WorkEnd.Should().BeCloseTo(unassigned.UnassignedAt.Value, TimeSpan.FromSeconds(1));
-
-        var historicalClosed = await RequiredAssignmentAsync(
-            await UnassignAsync(historicalClient, historicalAssignment.Id));
-        historicalClosed.UnassignedAt.Should().BeCloseTo(historical.EndAtUtc, TimeSpan.FromSeconds(1));
-        var storedHistorical = (await AssignmentsAsync(historical.Id)).Should().ContainSingle().Subject;
-        storedHistorical.UnassignedAt.Should().BeCloseTo(historical.EndAtUtc, TimeSpan.FromSeconds(1));
-        var body = await RequiredJsonAsync(
-            await historicalClient.GetAsync($"/api/shift-staffing/items/{historical.Id}"));
-        var read = Imm(body, historicalImm).GetProperty("assignments").EnumerateArray()
-            .Should().ContainSingle().Subject;
-        read.GetProperty("unassignedAt").GetDateTime().Should()
-            .BeCloseTo(historical.EndAtUtc, TimeSpan.FromSeconds(1));
-        read.GetProperty("workEnd").GetDateTime().Should().BeCloseTo(historical.EndAtUtc, TimeSpan.FromSeconds(1));
+        finished.Id.Should().Be(assigned.Id);
+        finished.UnassignedAt.Should().NotBeNull();
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ReassignAfterUnassign_ReusesSlotWithNewRowAndPreservesHistory(bool sameOperator)
+    public async Task ReassignAfterFinish_ReusesSlotWithNewRowAndPreservesHistory(bool sameOperator)
     {
         var now = DateTime.UtcNow;
         var lead = await SeedUserAsync(UserRole.ShiftLead);
@@ -288,7 +218,8 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         var item = (await SeedDayAsync(Item(1, lead.Id, now.AddHours(-1), now.AddHours(1)))).Items.Single();
         var client = await ClientAsync(lead);
         var old = await RequiredAssignmentAsync(await AssignAsync(client, item.Id, immId, first.Id));
-        var closed = await RequiredAssignmentAsync(await UnassignAsync(client, old.Id));
+        var closed = await RequiredAssignmentAsync(
+            await FinishAsync(client, old.Id, DateTime.UtcNow));
 
         var replacementOperatorId = sameOperator ? first.Id : second.Id;
         var replacement = await RequiredAssignmentAsync(
@@ -320,7 +251,7 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         var @operator = await SeedUserAsync(UserRole.Operator);
         var immId = await SeedImmAsync(isActive: true);
         var item = (await SeedDayAsync(Item(1, lead.Id, now.AddHours(-1), now.AddHours(1)))).Items.Single();
-        var assignmentId = Guid.NewGuid();
+        var assignmentId = (await SeedAssignmentAsync(item, immId, @operator.Id, item.StartAtUtc)).Id;
 
         foreach (var role in new[] { UserRole.Adjuster, UserRole.Observer, UserRole.Operator })
         {
@@ -328,8 +259,11 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
             var client = await ClientAsync(user);
             (await AssignAsync(client, item.Id, immId, @operator.Id)).StatusCode.Should()
                 .Be(HttpStatusCode.Forbidden);
-            (await UnassignAsync(client, assignmentId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await FinishAsync(client, assignmentId, now)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await DeleteAsync(client, assignmentId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
+        (await AssignmentsAsync(item.Id)).Should().ContainSingle(a => a.Id == assignmentId)
+            .Which.UnassignedAt.Should().BeNull();
     }
 
     [Fact]
@@ -400,7 +334,7 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
     }
 
     [Fact]
-    public async Task ConcurrentUnassign_ClosesAssignmentExactlyOnce()
+    public async Task ConcurrentFinish_ClosesAssignmentExactlyOnce()
     {
         var now = DateTime.UtcNow;
         var lead = await SeedUserAsync(UserRole.ShiftLead);
@@ -413,8 +347,8 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
             await AssignAsync(firstClient, item.Id, immId, @operator.Id));
 
         var responses = await RunPairBehindParentRowLockAsync(item.Id,
-            () => UnassignAsync(firstClient, assignment.Id),
-            () => UnassignAsync(secondClient, assignment.Id));
+            () => FinishAsync(firstClient, assignment.Id, DateTime.UtcNow),
+            () => FinishAsync(secondClient, assignment.Id, DateTime.UtcNow));
 
         responses.Count(r => r.StatusCode == HttpStatusCode.OK).Should().Be(1);
         var failed = responses.Single(r => r.StatusCode != HttpStatusCode.OK);
@@ -426,6 +360,50 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         rows.Should().ContainSingle();
         rows[0].UnassignedAt.Should().NotBeNull();
         rows[0].UnassignedAt.Should().BeCloseTo(closed.UnassignedAt!.Value, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task ConcurrentDelete_RemovesExactlyOnce()
+    {
+        var now = DateTime.UtcNow;
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var @operator = await SeedUserAsync(UserRole.Operator);
+        var immId = await SeedImmAsync(isActive: true);
+        var item = (await SeedDayAsync(Item(1, lead.Id, now.AddHours(-1), now.AddHours(1)))).Items.Single();
+        var assignment = await SeedAssignmentAsync(item, immId, @operator.Id, item.StartAtUtc);
+        var firstClient = await ClientAsync(lead);
+        var secondClient = await ClientAsync(lead);
+
+        var responses = await RunPairBehindParentRowLockAsync(item.Id,
+            () => DeleteAsync(firstClient, assignment.Id),
+            () => DeleteAsync(secondClient, assignment.Id));
+
+        responses.Select(r => r.StatusCode).Should()
+            .BeEquivalentTo(new[] { HttpStatusCode.NoContent, HttpStatusCode.Conflict });
+        await RussianErrorAsync(
+            responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict);
+        (await AssignmentsAsync(item.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ConcurrentFinishAndDelete_LeavesNoRow()
+    {
+        var now = DateTime.UtcNow;
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var @operator = await SeedUserAsync(UserRole.Operator);
+        var immId = await SeedImmAsync(isActive: true);
+        var item = (await SeedDayAsync(Item(1, lead.Id, now.AddHours(-1), now.AddHours(1)))).Items.Single();
+        var assignment = await SeedAssignmentAsync(item, immId, @operator.Id, item.StartAtUtc);
+        var firstClient = await ClientAsync(lead);
+        var secondClient = await ClientAsync(lead);
+
+        var responses = await RunPairBehindParentRowLockAsync(item.Id,
+            () => FinishAsync(firstClient, assignment.Id, DateTime.UtcNow),
+            () => DeleteAsync(secondClient, assignment.Id));
+
+        responses[1].StatusCode.Should().Be(HttpStatusCode.NoContent);
+        responses[0].StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Conflict);
+        (await AssignmentsAsync(item.Id)).Should().BeEmpty();
     }
 
     [Theory]
@@ -626,8 +604,13 @@ public class ShiftStaffingMutationApiTests : IClassFixture<IntegrationTestFactor
         client.PostAsJsonAsync($"/api/shift-staffing/items/{itemId}/operators",
             new { ImmId = immId, OperatorId = operatorId, AssignedAt = assignedAt, UnassignedAt = unassignedAt });
 
-    private static Task<HttpResponseMessage> UnassignAsync(HttpClient client, Guid assignmentId) =>
-        client.PostAsJsonAsync($"/api/shift-staffing/assignments/{assignmentId}/unassign", new { });
+    private static Task<HttpResponseMessage> FinishAsync(
+        HttpClient client, Guid assignmentId, DateTime? finishedAt) =>
+        client.PostAsJsonAsync(
+            $"/api/shift-staffing/assignments/{assignmentId}/finish", new { finishedAt });
+
+    private static Task<HttpResponseMessage> DeleteAsync(HttpClient client, Guid assignmentId) =>
+        client.DeleteAsync($"/api/shift-staffing/assignments/{assignmentId}");
 
     private async Task<HttpClient> ClientAsync(TestUser user)
     {

@@ -13,8 +13,9 @@ public interface IShiftStaffingService
     Task<IReadOnlyList<StaffPersonDto>> GetOperatorsAsync(StaffingCaller caller, CancellationToken ct);
     Task<ShiftOperatorAssignmentDto> AssignAsync(
         Guid itemId, AssignOperatorRequest request, StaffingCaller caller, CancellationToken ct);
-    Task<ShiftOperatorAssignmentDto> UnassignAsync(
-        Guid assignmentId, UnassignOperatorRequest request, StaffingCaller caller, CancellationToken ct);
+    Task<ShiftOperatorAssignmentDto> FinishAsync(
+        Guid assignmentId, FinishOperatorWorkRequest request, StaffingCaller caller, CancellationToken ct);
     Task<ShiftOperatorAssignmentDto> UpdateIntervalAsync(
         Guid assignmentId, UpdateOperatorIntervalRequest request, StaffingCaller caller, CancellationToken ct);
+    Task DeleteAssignmentAsync(Guid assignmentId, StaffingCaller caller, CancellationToken ct);
 }

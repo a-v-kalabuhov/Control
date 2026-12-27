@@ -35,7 +35,9 @@ function isShiftClosed(error) {
     (data?.code === 'shiftClosed' || data?.message === 'shiftClosed')
 }
 
-async function runMutation(store, itemId, request, fallback) {
+async function runMutation(
+  store, itemId, request, fallback, { reloadStatuses = [403, 404, 409] } = {}
+) {
   if (store.saving) return { success: false, pending: true }
   if ((store.activeItemId && store.activeItemId !== itemId) ||
     store.currentItem?.shift?.itemId !== itemId) {
@@ -74,7 +76,7 @@ async function runMutation(store, itemId, request, fallback) {
     if (isShiftClosed(error) && store.currentItem?.shift) {
       store.currentItem.shift.canEditOperators = false
     }
-    if ([403, 409].includes(error?.response?.status) || isShiftClosed(error)) {
+    if (reloadStatuses.includes(error?.response?.status) || isShiftClosed(error)) {
       await store.loadItem(itemId)
     }
 
@@ -305,13 +307,25 @@ export const useShiftStaffingStore = defineStore('shiftStaffing', {
       )
     },
 
-    async unassignOperator(assignmentId, payload = {}) {
+    async finishOperatorWork(assignmentId, payload) {
       const itemId = this.currentItem?.shift?.itemId
       return runMutation(
         this,
         itemId,
-        () => shiftStaffingApi.unassignOperator(assignmentId, payload),
-        'Не удалось снять литейщика'
+        () => shiftStaffingApi.finishOperatorWork(assignmentId, payload),
+        'Не удалось завершить работу литейщика',
+        // 400 «уже завершена»: экран показывает устаревшую запись.
+        { reloadStatuses: [400, 403, 404, 409] }
+      )
+    },
+
+    async deleteOperatorAssignment(assignmentId) {
+      const itemId = this.currentItem?.shift?.itemId
+      return runMutation(
+        this,
+        itemId,
+        () => shiftStaffingApi.deleteOperatorAssignment(assignmentId),
+        'Не удалось удалить запись о работе литейщика'
       )
     },
 
