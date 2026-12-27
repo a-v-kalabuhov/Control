@@ -29,8 +29,11 @@ public static class ImmEffectiveStatus
 
         if (task == ActiveTaskStatus.InProgress)
         {
+            // Записанный простой важнее Auto (ADR-0042): его начало может быть раньше ухода из Auto
+            // (прерванный цикл), а ручной простой наладчик ведёт и при работающем автомате.
+            if (hasOpenDowntime) return EffectiveStatus.Downtime;
             if (isAuto) return EffectiveStatus.Production;
-            if (hasOpenDowntime || thresholdPassed) return EffectiveStatus.Downtime;
+            if (thresholdPassed) return EffectiveStatus.Downtime;
             return EffectiveStatus.Production; // до порога — «Stopped» растворён в Работу
         }
 

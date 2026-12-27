@@ -24,6 +24,29 @@ public class DowntimeDecisionTests
     }
 
     [Fact]
+    public void StopBeganBeforeStatusChange_ThresholdCountsFromStop()
+    {
+        // Прерванный цикл: Alarm пришёл только что, но ТПА стоит уже дольше порога (ADR-0042).
+        var stopSince = Now.AddSeconds(-130);
+        var r = DowntimeDecision.Evaluate(
+            ImmStatus.Alarm, Now, Now, ActiveTaskStatus.InProgress, Started,
+            false, false, 120, stopSince);
+
+        r.Action.Should().Be(DowntimeAction.Open);
+        r.At.Should().Be(stopSince);
+    }
+
+    [Fact]
+    public void StopSince_ClampedToTaskStarted()
+    {
+        var r = DowntimeDecision.Evaluate(
+            ImmStatus.Alarm, Now, Now, ActiveTaskStatus.InProgress, Started,
+            false, false, 120, Started.AddSeconds(-60));
+
+        r.At.Should().Be(Started);
+    }
+
+    [Fact]
     public void NonAuto_InProgress_BeforeThreshold_None()
     {
         var since = Now.AddSeconds(-30);

@@ -49,6 +49,25 @@ public class EffectiveStatusTimelineTests
     }
 
     [Fact]
+    public void Build_DowntimeStartedBeforeAlarm_CoversAutoPart()
+    {
+        // Прерванный цикл (ADR-0042): коннектор держал Auto до таймаута на 35-й минуте,
+        // простой записан с начала цикла — с 20-й.
+        var raw = new[]
+        {
+            new RawSegment(ImmStatus.Auto,  M(0),  M(35)),
+            new RawSegment(ImmStatus.Alarm, M(35), M(60)),
+        };
+        var tasks = new[] { new TaskInterval(ActiveTaskStatus.InProgress, M(0), M(60)) };
+
+        var result = EffectiveStatusTimeline.Build(raw, tasks, [new Interval(M(20), M(60))], M(0), M(60));
+
+        result.Should().Equal(
+            new EffectiveSegment(EffectiveStatus.Production, M(0), M(20)),
+            new EffectiveSegment(EffectiveStatus.Downtime, M(20), M(60)));
+    }
+
+    [Fact]
     public void Build_ClampsToWindow_AndMergesAdjacentEqual()
     {
         // Сырой статус выходит за окно; два смежных auto-InProgress сегмента должны слиться.

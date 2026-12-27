@@ -1,7 +1,12 @@
+using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Control.Core.Constants;
+using Control.Core.DTOs.Downtime;
+using Control.Core.DTOs.Imm;
 using Control.Core.DTOs.Mqtt;
+using Control.Core.Entities;
 using Control.Infrastructure.Behaviors;
 using Control.Infrastructure.Data;
 using Control.Tests.Integration.Infrastructure;
@@ -293,6 +298,79 @@ public class MqttPipelineTests : IClassFixture<IntegrationTestFactory>
         (await db.Telemetry.AsNoTracking()
             .AnyAsync(r => r.Stream.ImmId == unknownId)).Should().BeFalse();
     }
+
+    // =========================================================================
+    // Прерванный цикл → простой (ADR-0042)
+    // =========================================================================
+
+    /// <summary>
+    /// ТПА встал с сомкнутой формой: сообщение с alarm и прерванным циклом сразу, без воркера,
+    /// открывает простой с начала цикла; причину назначают в журнале; возврат в Auto закрывает
+    /// простой до учёта первого же цикла, и его выпуск не теряется.
+    /// </summary>
+    [Fact]
+    public async Task InterruptedCycle_OpensDowntimeImmediately_AndResumeClosesItBeforeOutput()
+    {
+        var immId = await _factory.CreateFreshImmAsync();
+        var now = DateTime.UtcNow;
+        var cycleStart = now.AddMinutes(-16);
+        var alarmAt = now.AddSeconds(-40);
+        Guid taskId, reasonId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            var task = new ShiftTask
+            {
+                ImmId = immId, MoldId = _factory.TestMoldId, ProductId = _factory.TestProductId, Cavities = 1,
+                PlanQuantity = 100, Status = Control.Core.Enums.TaskStatus.InProgress,
+                SetupStartedAt = now.AddHours(-2), StartedAt = now.AddHours(-1)
+            };
+            var reason = new DowntimeReason { Name = $"Авария {Guid.NewGuid():N}", Type = "Emergency" };
+            db.AddRange(task, reason);
+            await db.SaveChangesAsync();
+            (taskId, reasonId) = (task.Id, reason.Id);
+        }
+
+        static string Cycle(int number, DateTime start, DateTime? end = null) =>
+            $"{{\"number\": {number}, \"startTime\": \"{start:O}\", \"injectionStartTime\": \"{start.AddSeconds(1):O}\", " +
+            (end is { } e ? $"\"endTime\": \"{e:O}\", " : "") + "\"cushion\": null}";
+
+        await RunPipelineAsync(BuildCycleContext(immId, Cycle(7, cycleStart), "null", "auto", cycleStart.AddSeconds(1)));
+        await RunPipelineAsync(BuildCycleContext(immId, "null", Cycle(7, cycleStart, alarmAt), "alarm", alarmAt));
+
+        var client = _factory.CreateClient();
+        var token = await AuthHelper.GetTokenAsync(client, "test_manager", "Manager123!");
+        AuthHelper.SetBearerToken(client, token!);
+
+        var journal = await client.GetFromJsonAsync<List<EventDto>>($"/api/downtime/events?immId={immId}");
+        var downtime = journal!.Should().ContainSingle().Subject;
+        downtime.StartTime.Should().BeCloseTo(cycleStart, TimeSpan.FromMilliseconds(1));
+        downtime.EndTime.Should().BeNull();
+        downtime.IsAuto.Should().BeTrue();
+        downtime.TaskId.Should().Be(taskId);
+        downtime.ReasonId.Should().BeNull();
+        (await GetEffectiveStatusAsync(client, immId)).Should().Be(EffectiveStatus.Downtime);
+
+        (await client.PatchAsJsonAsync($"/api/downtime/events/{downtime.Id}", new { reasonId })).EnsureSuccessStatusCode();
+
+        // Возобновление: новый цикл подтверждён, затем сразу закрыт — воркер между ними не запускался.
+        var resumedAt = now.AddSeconds(-10);
+        await RunPipelineAsync(BuildCycleContext(immId, Cycle(1, resumedAt.AddSeconds(-1)), Cycle(7, cycleStart, alarmAt), "auto", resumedAt));
+        await RunPipelineAsync(BuildCycleContext(immId, "null", Cycle(1, resumedAt.AddSeconds(-1), now.AddSeconds(-8)), "auto", now.AddSeconds(-8)));
+
+        journal = await client.GetFromJsonAsync<List<EventDto>>($"/api/downtime/events?immId={immId}");
+        downtime = journal!.Should().ContainSingle().Subject;
+        downtime.EndTime.Should().BeCloseTo(resumedAt, TimeSpan.FromMilliseconds(1));
+        downtime.ReasonId.Should().Be(reasonId);
+        (await GetEffectiveStatusAsync(client, immId)).Should().Be(EffectiveStatus.Production);
+
+        using var check = _factory.Services.CreateScope();
+        var checkDb = check.ServiceProvider.GetRequiredService<ControlDbContext>();
+        (await checkDb.ShiftTasks.AsNoTracking().SingleAsync(t => t.Id == taskId)).ActualQuantity.Should().Be(1);
+    }
+
+    private static async Task<string?> GetEffectiveStatusAsync(HttpClient client, Guid immId) =>
+        (await client.GetFromJsonAsync<List<ImmDto>>("/api/imm"))!.Single(i => i.Id == immId).EffectiveStatus;
 
     // =========================================================================
     // Вспомогательные методы

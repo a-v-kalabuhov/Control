@@ -1,4 +1,6 @@
+using Control.Core.Constants;
 using Control.Core.DTOs.Mqtt;
+using Control.Core.Interfaces;
 using Control.Infrastructure.Handlers;
 
 namespace Control.Infrastructure.Behaviors;
@@ -17,12 +19,16 @@ namespace Control.Infrastructure.Behaviors;
 /// <param name="store">Сохранение телеметрии в БД.</param>
 /// <param name="statusUpdater">Обновление статуса ТПА по полю mode.</param>
 /// <param name="cycleProcessor">Детектирование и сохранение циклов.</param>
+/// <param name="statusCache">Текущий статус ТПА — чтобы заметить его смену.</param>
+/// <param name="autoDowntime">Открытие и закрытие автоматического простоя.</param>
 public class MessageProcessingPipeline(
     IDecodeTelemetryDataHandler decoder,
     IValidateTelemetryDataHandler validator,
     IStoreTelemetryDataHandler store,
     IUpdateImmStatusHandler statusUpdater,
-    ICycleProcessingHandler cycleProcessor)
+    ICycleProcessingHandler cycleProcessor,
+    IImmStatusCache statusCache,
+    IAutoDowntimeService autoDowntime)
 {
     public async Task ProcessAsync(MqttProcessingContext context, CancellationToken ct)
     {
@@ -58,6 +64,21 @@ public class MessageProcessingPipeline(
 
         // Обрабатываем циклы: детектируем смыкания по cycleCounter, сохраняем цикл в БД,
         // обновляем выработку задания и ресурс пресс-формы
+        //
+        // Простой проверяем только при смене статуса (ADR-0042): закрываем до обработки циклов —
+        // при открытом простое выпуск не считается, а открываем после — начало остановки берётся
+        // из прерванного цикла, который сохраняется здесь же. Порог для остальных остановок ведёт воркер.
+        var immId = context.Device!.Id;
+        var status = statusCache.GetEntry(immId);
+        var statusChanged = status is not null && status.SinceUtc == context.Data!.TimestampUtc;
+        var resumed = status?.Status == ImmStatus.Auto;
+
+        if (statusChanged && resumed)
+            await autoDowntime.EvaluateAsync(immId, ct);
+
         await cycleProcessor.ProcessAsync(context, ct);
+
+        if (statusChanged && !resumed)
+            await autoDowntime.EvaluateAsync(immId, ct);
     }
 }
