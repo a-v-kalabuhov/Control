@@ -28,12 +28,29 @@ public class DowntimeReportService : IDowntimeReportService
         DateTime StartTime, DateTime? EndTime, long Seconds);
 
     /// <summary>Результат расчёта по всем причинам за окно [Start, End).</summary>
-    private sealed record Calculation(DateTime Start, DateTime End, DateTime AsOf, IReadOnlyList<Counted> Items);
+    private sealed record Calculation(
+        DateTime Start, DateTime End, DateTime AsOf, TimeZoneInfo TimeZone, IReadOnlyList<Counted> Items);
 
     public async Task<DowntimeReportDto> GetSummaryAsync(DowntimeReportFilter filter, CancellationToken ct = default)
     {
         var calculation = await CalculateAsync(filter, null, ct);
+        return BuildSummary(filter, calculation);
+    }
 
+    public async Task<DowntimeReportExport> GetExportAsync(DowntimeReportFilter filter, CancellationToken ct = default)
+    {
+        var calculation = await CalculateAsync(filter, null, ct);
+        var summary = BuildSummary(filter, calculation);
+        // Назначения загружаются один раз на все причины.
+        var assignments = await LoadAssignmentsAsync(calculation.Items, calculation.Start, calculation.End, ct);
+        var details = summary.Reasons
+            .Select(r => BuildDetails(r.ReasonId, assignments, calculation))
+            .ToList();
+        return new DowntimeReportExport(summary, details, calculation.TimeZone);
+    }
+
+    private static DowntimeReportDto BuildSummary(DowntimeReportFilter filter, Calculation calculation)
+    {
         var reasons = calculation.Items
             .GroupBy(x => x.ReasonId)
             .Select(g => new DowntimeReportReasonDto
@@ -65,9 +82,16 @@ public class DowntimeReportService : IDowntimeReportService
     {
         var calculation = await CalculateAsync(filter, asOf, ct);
 
-        // Отбор по причине — после расчёта: пересечения делятся между всеми простоями ТПА.
         var selected = calculation.Items.Where(x => x.ReasonId == reasonId).ToList();
         var assignments = await LoadAssignmentsAsync(selected, calculation.Start, calculation.End, ct);
+        return BuildDetails(reasonId, assignments, calculation);
+    }
+
+    private static DowntimeReportDetailsDto BuildDetails(Guid? reasonId,
+        ILookup<Guid, OperatorAssignmentPeriod> assignments, Calculation calculation)
+    {
+        // Отбор по причине — после расчёта: пересечения делятся между всеми простоями ТПА.
+        var selected = calculation.Items.Where(x => x.ReasonId == reasonId);
 
         var imms = selected
             .GroupBy(x => x.ImmId)
@@ -129,7 +153,7 @@ public class DowntimeReportService : IDowntimeReportService
         var periodEnd = FactoryCalendar.DayStartUtc(filter.DateTo.Date.AddDays(1), zone);
         var end = periodEnd < asOf ? periodEnd : asOf;
         if (end <= start)
-            return new Calculation(start, end, asOf, []);
+            return new Calculation(start, end, asOf, zone, []);
 
         var imms = await _context.Imms.AsNoTracking()
             .ForReport(filter.Archive, filter.ImmIds)
@@ -163,7 +187,7 @@ public class DowntimeReportService : IDowntimeReportService
             }
         }
 
-        return new Calculation(start, end, asOf, items);
+        return new Calculation(start, end, asOf, zone, items);
     }
 
     private async Task<ILookup<Guid, OperatorAssignmentPeriod>> LoadAssignmentsAsync(

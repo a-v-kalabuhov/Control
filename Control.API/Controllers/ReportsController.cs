@@ -197,6 +197,9 @@ public class ReportsController : ControllerBase
                 "assets" => await _reportService.GetAssetsReportAsync(request.DateFrom, request.DateTo, request.AssetSubType ?? "Molds"),
                 "materials" => await _materialReportService.GetAsync(
                     DateOnly.FromDateTime(request.DateFrom), DateOnly.FromDateTime(request.DateTo), HttpContext.RequestAborted),
+                "downtimes" => await _downtimeReportService.GetExportAsync(
+                    new DowntimeReportFilter(request.DateFrom, request.DateTo, request.ImmIds, request.Archive),
+                    HttpContext.RequestAborted),
                 _ => throw new ArgumentException("Неизвестный тип отчёта")
             };
 

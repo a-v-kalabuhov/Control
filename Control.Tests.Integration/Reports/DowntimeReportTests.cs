@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using ClosedXML.Excel;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -387,6 +388,62 @@ public class DowntimeReportTests : IClassFixture<IntegrationTestFactory>
         var client = await ClientAsync("test_adjuster", "Adjuster123!");
 
         var response = await client.GetAsync($"/api/reports/{path}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    // ---------- Excel ----------
+
+    private static Task<HttpResponseMessage> ExportAsync(HttpClient client, DateTime from, DateTime to,
+        params Guid[] immIds) =>
+        client.PostAsJsonAsync("/api/reports/export/excel",
+            new { reportType = "downtimes", dateFrom = from, dateTo = to, immIds });
+
+    [Fact]
+    public async Task Excel_ContainsReasonsAndEvents()
+    {
+        var tz = await FactoryZoneAsync();
+        var imm = await SeedImmAsync();
+        var reason = await SeedReasonAsync("Для выгрузки");
+        await SeedDowntimeAsync(imm, At(tz, Day, 17), At(tz, Day, 18), reason);
+        await SeedDowntimeAsync(imm, At(tz, Day, 19), At(tz, Day, 19, 30));
+        var client = await ClientAsync();
+        var summary = await SummaryAsync(client, Query(Day, Day, new[] { imm }));
+
+        var response = await ExportAsync(client, Day, Day, imm);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var book = new XLWorkbook(new MemoryStream(await response.Content.ReadAsByteArrayAsync()));
+        book.Worksheets.Select(w => w.Name).Should().Equal("По причинам", "Простои");
+
+        var reasons = book.Worksheet("По причинам");
+        var total = reasons.LastRowUsed()!;
+        total.Cell(1).GetString().Should().Be("Итого");
+        total.Cell(2).GetDouble().Should().BeApproximately(summary.Seconds / 3600.0, 1e-9);
+        total.Cell(3).GetDouble().Should().Be(summary.EventCount);
+
+        var downtimes = book.Worksheet("Простои");
+        Enumerable.Range(7, downtimes.LastRowUsed()!.RowNumber() - 6)
+            .Select(r => downtimes.Cell(r, 1).GetString())
+            .Should().Equal("Для выгрузки", "Причина не указана");
+    }
+
+    [Fact]
+    public async Task Excel_BadPeriod_400()
+    {
+        var client = await ClientAsync();
+
+        var response = await ExportAsync(client, Day, Day.AddDays(-1));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Excel_Adjuster_403()
+    {
+        var client = await ClientAsync("test_adjuster", "Adjuster123!");
+
+        var response = await ExportAsync(client, Day, Day);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
