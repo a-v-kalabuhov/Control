@@ -237,16 +237,7 @@ public class ReportService : IReportService
         var nowUtc = DateTime.UtcNow;
         var windowEnd = periodEnd < nowUtc ? periodEnd : nowUtc;
 
-        var immQuery = archive switch
-        {
-            ArchiveFilter.Include => _context.Imms.AsQueryable(),
-            ArchiveFilter.Only    => _context.Imms.Where(i => !i.IsActive),
-            _                     => _context.Imms.Where(i => i.IsActive)
-        };
-        if (immIds is { Count: > 0 })
-            immQuery = immQuery.Where(i => immIds.Contains(i.Id));
-
-        var imms = await immQuery.OrderBy(i => i.Name).ToListAsync(ct);
+        var imms = await _context.Imms.ForReport(archive, immIds).OrderBy(i => i.Name).ToListAsync(ct);
         var ids = imms.Select(i => i.Id).ToList();
 
         var inputs = await _effectiveStatusHistory.GatherAsync(ids, periodStart, periodEnd, windowEnd, ct);
