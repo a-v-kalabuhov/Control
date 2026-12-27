@@ -153,8 +153,9 @@ const isStale = computed(() => !!demand.value
   && (dateRange.value?.[0] !== demand.value.dateFrom || dateRange.value?.[1] !== demand.value.dateTo))
 
 // Идущая смена считается с момента формирования; время — в поясе браузера.
+// Пробел неразрывный: пометка переносится целиком.
 const columnLabel = (column) =>
-  column.isCurrent ? `${column.label} (с ${dayjs(demand.value.now).format('HH:mm')})` : column.label
+  column.isCurrent ? `${column.label} (с\u00a0${dayjs(demand.value.now).format('HH:mm')})` : column.label
 const rowClass = ({ row }) => row.isHeader ? 'font-semibold demand-header' : row.isTotal ? 'font-semibold' : ''
 
 const load = async () => {

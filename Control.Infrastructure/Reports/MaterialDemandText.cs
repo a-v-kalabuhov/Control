@@ -22,9 +22,10 @@ internal static class MaterialDemandText
     public static string Time(MaterialDemandColumnDto column) => string.Create(CultureInfo.InvariantCulture,
         $"{Local(column.StartAt, column.TimeZoneId):HH:mm}–{Local(column.EndAt, column.TimeZoneId):HH:mm}");
 
-    /// <summary>Пометка идущей смены: потребность посчитана с момента формирования, а не с начала смены.</summary>
+    /// <summary>Пометка идущей смены: потребность посчитана с момента формирования, а не с начала смены.
+    /// Пробел неразрывный: пометка переносится целиком.</summary>
     public static string Since(MaterialDemandDto demand, MaterialDemandColumnDto column) => string.Create(
-        CultureInfo.InvariantCulture, $"(с {Local(demand.Now, column.TimeZoneId):HH:mm})");
+        CultureInfo.InvariantCulture, $"(с\u00a0{Local(demand.Now, column.TimeZoneId):HH:mm})");
 
     public static string Shift(MaterialDemandColumnDto column) =>
         column.ShiftNumber is { } number ? $"Смена {number}" : "Сутки";
