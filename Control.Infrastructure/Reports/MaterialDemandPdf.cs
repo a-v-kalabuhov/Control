@@ -26,7 +26,7 @@ public static class MaterialDemandPdf
         var blocks = demand.Columns.Select((column, index) => new Block(
             MaterialDemandText.Date(column.ShiftDate),
             MaterialDemandText.Shift(column),
-            MaterialDemandText.Time(column) + (column.IsCurrent ? " (остаток)" : string.Empty),
+            MaterialDemandText.Time(column) + (column.IsCurrent ? " " + MaterialDemandText.Since(demand, column) : string.Empty),
             demand.Groups.SelectMany(g => g.Materials)
                 .Where(m => m.Grams[index] != 0m)
                 .Select(m => MaterialLine(m, m.Grams[index]))
