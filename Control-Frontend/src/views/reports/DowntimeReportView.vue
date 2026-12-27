@@ -107,7 +107,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useReportsStore } from '@/stores/reports'
 import { immApi } from '@/api/imm'
@@ -166,10 +166,14 @@ const detailsError = ref(false)
 // Ответы могут прийти не в порядке запросов: показывается только ответ на последний.
 let reportRequest = 0
 let detailsRequest = 0
-let unmounted = false
+// Уход начинается раньше размонтирования: пока грузится чанк следующей страницы, компонент ещё жив
+let left = false
+onBeforeRouteLeave(() => {
+  left = true
+})
 
 onUnmounted(() => {
-  unmounted = true
+  left = true
   reportRequest++
   detailsRequest++
 })
@@ -237,11 +241,11 @@ onMounted(async () => {
     const { data } = await immApi.getList()
     imms = [...data].sort((a, b) => a.name.localeCompare(b.name))
   } catch {
-    if (!unmounted) ElMessage.error('Ошибка загрузки списка ТПА')
+    if (!left) ElMessage.error('Ошибка загрузки списка ТПА')
     return
   }
   // Пользователь ушёл, пока грузился список: запись адреса вернула бы его назад
-  if (unmounted) return
+  if (left) return
   allImms.value = imms
   const filters = parseReportFilters(route.query, imms)
   dateRange.value = filters.dateRange

@@ -8,7 +8,12 @@ import dayjs from 'dayjs'
 
 const route = { query: {} }
 const router = { push: vi.fn(), replace: vi.fn() }
-vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router }))
+let leaveGuard
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => router,
+  onBeforeRouteLeave: guard => { leaveGuard = guard }
+}))
 vi.mock('@/api/imm', () => ({ immApi: { getList: vi.fn() } }))
 vi.mock('@/api/reports', () => ({
   reportsApi: { getDowntimes: vi.fn(), getDowntimeDetails: vi.fn(), exportExcel: vi.fn() }
@@ -225,6 +230,18 @@ describe('DowntimeReportView', () => {
     immApi.getList.mockReturnValueOnce(pending.promise)
     const w = mountView()
     w.unmount()
+    pending.resolve({ data: imms })
+    await flushPromises()
+    expect(router.replace).not.toHaveBeenCalled()
+    expect(reportsApi.getDowntimes).not.toHaveBeenCalled()
+  })
+
+  // Пока грузится чанк следующей страницы, компонент ещё смонтирован: replace отменил бы переход
+  it('переход начат до списка ТПА: адрес не меняется, отчёт не запрашивается', async () => {
+    const pending = deferred()
+    immApi.getList.mockReturnValueOnce(pending.promise)
+    mountView()
+    expect(leaveGuard()).toBeUndefined() // переход не отменяется
     pending.resolve({ data: imms })
     await flushPromises()
     expect(router.replace).not.toHaveBeenCalled()
