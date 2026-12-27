@@ -248,7 +248,7 @@ if ($resetRunning -and -not $ResetDbOnly) {
 if ($ResetDbOnly) {
     if (-not $resetRunning) {
         Assert-ResetDbOnlyPrerequisites
-        Copy-ToRemote @((Join-Path $PackageDir "reset-db.sh"), $SeedFile) "$Remote/"
+        Copy-ToRemote @((Join-Path $PackageDir "reset-db.sh"), (Join-Path $PackageDir "reset-gate.sh"), $SeedFile) "$Remote/"
     }
 } else {
     $Version = (Get-Content (Join-Path $ControlRoot "VERSION") -Raw).Trim()
@@ -266,7 +266,8 @@ if ($ResetDbOnly) {
     Write-Host "==> Пакет на VPS..."
     Invoke-Remote "mkdir -p $Remote"
     Copy-ToRemote @((Join-Path $PackageDir "docker-compose.yml"), (Join-Path $PackageDir "mosquitto.conf"),
-                    (Join-Path $PackageDir ".env.example"), (Join-Path $PackageDir "reset-db.sh"), $SeedFile) "$Remote/"
+                    (Join-Path $PackageDir ".env.example"), (Join-Path $PackageDir "reset-db.sh"),
+                    (Join-Path $PackageDir "reset-gate.sh"), $SeedFile) "$Remote/"
 
     Write-Host "==> Версия в .env, остановка API, миграции, запуск API..."
     # pull — явным списком: без имён compose пропускает сервисы с profiles (demo-tools)
