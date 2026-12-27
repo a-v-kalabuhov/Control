@@ -98,13 +98,13 @@ public sealed class DemoOperationsRunner
                 break;
             }
 
-            case DemoActionKind.Unassign:
+            case DemoActionKind.Finish:
             {
                 var op = action.Staffing!;
                 var itemId = itemIds[key];
                 var assignmentKey = (itemId, op.ImmId, op.OperatorId);
-                await sp.GetRequiredService<IShiftStaffingService>().UnassignAsync(
-                    openAssignments[assignmentKey], new UnassignOperatorRequest(op.UnassignedAt), action.Caller, ct);
+                await sp.GetRequiredService<IShiftStaffingService>().FinishAsync(
+                    openAssignments[assignmentKey], new FinishOperatorWorkRequest(op.UnassignedAt), action.Caller, ct);
                 openAssignments.Remove(assignmentKey);
                 break;
             }

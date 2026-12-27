@@ -34,18 +34,6 @@ public class OperatorWorkIntervalPolicyTests
         result.IsEmpty.Should().BeTrue();
     }
 
-    [Theory]
-    [InlineData("2026-11-18T07:00:00Z", "2026-11-18T08:00:00Z")]
-    [InlineData("2026-11-18T12:00:00Z", "2026-11-18T12:00:00Z")]
-    [InlineData("2026-11-18T21:00:00Z", "2026-11-18T20:00:00Z")]
-    public void DefaultUnassignedAt_is_clamped_to_actual_work_and_shift_end(
-        string now, string expected)
-    {
-        OperatorWorkIntervalPolicy.DefaultUnassignedAt(
-            Utc(now), Utc("2026-11-18T08:00:00Z"), Utc("2026-11-18T20:00:00Z"))
-            .Should().Be(Utc(expected));
-    }
-
     private static DateTime Utc(string value) =>
         DateTime.SpecifyKind(DateTime.Parse(value), DateTimeKind.Utc);
 }

@@ -123,48 +123,7 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
     }
 
     [Fact]
-    public async Task Unassign_DefaultUsesActualWorkStartNowOrShiftEnd_AndRepeatIsRejected()
-    {
-        var now = DateTime.UtcNow;
-        var futureLead = await SeedUserAsync(UserRole.ShiftLead);
-        var currentLead = await SeedUserAsync(UserRole.ShiftLead);
-        var historicalLead = await SeedUserAsync(UserRole.ShiftLead);
-        var @operator = await SeedUserAsync(UserRole.Operator);
-        var future = await SeedItemAsync(futureLead.Id, now.AddHours(2), now.AddHours(3));
-        var current = await SeedItemAsync(currentLead.Id, now.AddHours(-1), now.AddHours(1));
-        var historical = await SeedItemAsync(historicalLead.Id, now.AddHours(-5), now.AddHours(-4));
-        var futureAssignment = await RequiredAssignmentAsync(await AssignAsync(
-            await ClientAsync(futureLead), future.Id, await SeedImmAsync(), @operator.Id));
-        var currentAssignment = await RequiredAssignmentAsync(await AssignAsync(
-            await ClientAsync(currentLead), current.Id, await SeedImmAsync(), @operator.Id));
-        var historicalAssignment = await SeedAssignmentAsync(
-            historical, await SeedImmAsync(), @operator.Id, historical.StartAtUtc);
-
-        var cancelled = await RequiredAssignmentAsync(
-            await UnassignAsync(await ClientAsync(futureLead), futureAssignment.Id));
-        var before = DateTime.UtcNow;
-        var closedCurrent = await RequiredAssignmentAsync(
-            await UnassignAsync(await ClientAsync(currentLead), currentAssignment.Id));
-        var after = DateTime.UtcNow;
-        var closedHistorical = await RequiredAssignmentAsync(
-            await UnassignAsync(await ClientAsync(historicalLead), historicalAssignment.Id));
-
-        cancelled.UnassignedAt.Should().BeCloseTo(future.StartAtUtc, TimeSpan.FromSeconds(1));
-        cancelled.IsWorkIntervalEmpty.Should().BeTrue();
-        closedCurrent.UnassignedAt.Should().NotBeNull();
-        closedCurrent.UnassignedAt!.Value.Should().BeOnOrAfter(before).And.BeOnOrBefore(after);
-        closedHistorical.UnassignedAt.Should().BeCloseTo(historical.EndAtUtc, TimeSpan.FromSeconds(1));
-        closedHistorical.WorkEnd.Should().BeCloseTo(historical.EndAtUtc, TimeSpan.FromSeconds(1));
-        closedCurrent.UpdatedById.Should().Be(currentLead.Id);
-        closedCurrent.UpdatedAt.Should().NotBeNull();
-        closedCurrent.CreatedAt.Should().BeCloseTo(currentAssignment.CreatedAt, TimeSpan.FromMilliseconds(1));
-        closedCurrent.CreatedById.Should().Be(currentLead.Id);
-        await ErrorAsync(await UnassignAsync(await ClientAsync(currentLead), currentAssignment.Id),
-            HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task Unassign_ExplicitEndIsStored_AndMustNotPrecedeWorkStart()
+    public async Task Finish_RequiresTimeAndRejectsInvalidBounds_ThenStoresEndAndAudit()
     {
         var now = DateTime.UtcNow;
         var lead = await SeedUserAsync(UserRole.ShiftLead);
@@ -175,15 +134,90 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
         var client = await ClientAsync(lead);
         var stored = (await AssignmentsAsync(item.Id)).Should().ContainSingle().Subject;
 
-        await ErrorAsync(await UnassignAsync(client, assignment.Id, item.StartAtUtc.AddMinutes(9)),
-            HttpStatusCode.BadRequest);
-        await ErrorAsync(await UnassignAsync(client, assignment.Id, stored.AssignedAt),
-            HttpStatusCode.BadRequest);
-        var closed = await RequiredAssignmentAsync(
-            await UnassignAsync(client, assignment.Id, item.StartAtUtc.AddMinutes(30)));
+        await ErrorAsync(await FinishAsync(client, assignment.Id, null),
+            HttpStatusCode.BadRequest, "Укажите время окончания работы");
+        foreach (var invalid in new[]
+                 { stored.AssignedAt.AddMinutes(-1), stored.AssignedAt, item.EndAtUtc.AddMinutes(1) })
+            await ErrorAsync(await FinishAsync(client, assignment.Id, invalid), HttpStatusCode.BadRequest,
+                "Время окончания должно быть позже начала работы и не позже конца смены");
+        (await AssignmentsAsync(item.Id)).Single().UnassignedAt.Should().BeNull();
 
-        closed.UnassignedAt.Should().BeCloseTo(item.StartAtUtc.AddMinutes(30), TimeSpan.FromSeconds(1));
-        closed.IsWorkIntervalEmpty.Should().BeFalse();
+        var end = item.StartAtUtc.AddMinutes(30);
+        var finished = await RequiredAssignmentAsync(await FinishAsync(client, assignment.Id, end));
+
+        finished.Id.Should().Be(assignment.Id);
+        finished.UnassignedAt.Should().BeCloseTo(end, TimeSpan.FromMilliseconds(1));
+        finished.IsWorkIntervalEmpty.Should().BeFalse();
+        finished.UpdatedById.Should().Be(lead.Id);
+        finished.UpdatedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Finish_FutureTimeWithinShiftIsAllowed_AndRepeatIsRejected()
+    {
+        var now = DateTime.UtcNow;
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var @operator = await SeedUserAsync(UserRole.Operator);
+        var item = await SeedItemAsync(lead.Id, now.AddHours(-1), now.AddHours(2));
+        var client = await ClientAsync(lead);
+        var assignment = await RequiredAssignmentAsync(
+            await AssignAsync(client, item.Id, await SeedImmAsync(), @operator.Id));
+        var end = now.AddHours(1);
+
+        var finished = await RequiredAssignmentAsync(await FinishAsync(client, assignment.Id, end));
+
+        finished.UnassignedAt.Should().BeCloseTo(end, TimeSpan.FromMilliseconds(1));
+        await ErrorAsync(await FinishAsync(client, assignment.Id, now.AddMinutes(90)),
+            HttpStatusCode.BadRequest,
+            "Работа литейщика уже завершена. Чтобы исправить время, измените его");
+        (await AssignmentsAsync(item.Id)).Should().ContainSingle()
+            .Which.UnassignedAt.Should().BeCloseTo(end, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task Finish_BeforeWorkStart_IsRejected()
+    {
+        const string message = "Работа ещё не началась. Удалите запись или измените время";
+        var now = DateTime.UtcNow;
+        var futureLead = await SeedUserAsync(UserRole.ShiftLead);
+        var currentLead = await SeedUserAsync(UserRole.ShiftLead);
+        var @operator = await SeedUserAsync(UserRole.Operator);
+        var future = await SeedItemAsync(futureLead.Id, now.AddHours(2), now.AddHours(3));
+        var current = await SeedItemAsync(currentLead.Id, now.AddHours(-1), now.AddHours(2));
+        var futureClient = await ClientAsync(futureLead);
+        var currentClient = await ClientAsync(currentLead);
+        var futureAssignment = await RequiredAssignmentAsync(await AssignAsync(
+            futureClient, future.Id, await SeedImmAsync(), @operator.Id));
+        var currentAssignment = await RequiredAssignmentAsync(await AssignAsync(
+            currentClient, current.Id, await SeedImmAsync(), @operator.Id, now.AddHours(1)));
+
+        await ErrorAsync(await FinishAsync(
+                futureClient, futureAssignment.Id, future.StartAtUtc.AddMinutes(30)),
+            HttpStatusCode.BadRequest, message);
+        await ErrorAsync(await FinishAsync(currentClient, currentAssignment.Id, now.AddMinutes(90)),
+            HttpStatusCode.BadRequest, message);
+
+        (await AssignmentsAsync(future.Id)).Should().ContainSingle().Which.UnassignedAt.Should().BeNull();
+        (await AssignmentsAsync(current.Id)).Should().ContainSingle().Which.UnassignedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Finish_EndedUnclosedShift_AcceptsExactShiftEnd()
+    {
+        var now = DateTime.UtcNow;
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var @operator = await SeedUserAsync(UserRole.Operator);
+        var item = await SeedItemAsync(lead.Id, now.AddHours(-5), now.AddHours(-4));
+        var assignment = await SeedAssignmentAsync(
+            item, await SeedImmAsync(), @operator.Id, item.StartAtUtc);
+        var client = await ClientAsync(lead);
+        var body = await RequiredJsonAsync(await client.GetAsync($"/api/shift-staffing/items/{item.Id}"));
+        var shiftEnd = body.GetProperty("shift").GetProperty("endAtUtc").GetDateTime();
+
+        var finished = await RequiredAssignmentAsync(
+            await FinishAsync(client, assignment.Id, shiftEnd));
+
+        finished.UnassignedAt.Should().BeCloseTo(shiftEnd, TimeSpan.FromMilliseconds(1));
     }
 
     [Fact]
@@ -299,11 +333,13 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
             await AssignAsync(client, ended.Id, await SeedImmAsync(), @operator.Id));
         var updated = await RequiredAssignmentAsync(await UpdateIntervalAsync(
             client, assignment.Id, ended.StartAtUtc.AddMinutes(10), null));
-        var unassigned = await RequiredAssignmentAsync(await UnassignAsync(client, assignment.Id));
+        var finishedAt = ended.StartAtUtc.AddMinutes(30);
+        var finished = await RequiredAssignmentAsync(
+            await FinishAsync(client, assignment.Id, finishedAt));
 
         assigned.AssignedAt.Should().BeCloseTo(ended.StartAtUtc, TimeSpan.FromSeconds(1));
         updated.AssignedAt.Should().BeCloseTo(ended.StartAtUtc.AddMinutes(10), TimeSpan.FromSeconds(1));
-        unassigned.UnassignedAt.Should().BeCloseTo(ended.EndAtUtc, TimeSpan.FromSeconds(1));
+        finished.UnassignedAt.Should().BeCloseTo(finishedAt, TimeSpan.FromSeconds(1));
         var nearest = await RequiredJsonAsync(await client.GetAsync("/api/shift-staffing/nearest"));
         nearest.GetProperty("item").GetProperty("itemId").GetGuid().Should().Be(current.Id);
         var history = await RequiredJsonAsync(await client.GetAsync("/api/shift-staffing/history"));
@@ -328,7 +364,8 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
             await AssignAsync(client, ended.Id, await SeedImmAsync(), @operator.Id));
         await RequiredAssignmentAsync(await UpdateIntervalAsync(
             client, assignment.Id, ended.StartAtUtc.AddMinutes(10), null));
-        await RequiredAssignmentAsync(await UnassignAsync(client, assignment.Id));
+        await RequiredAssignmentAsync(
+            await FinishAsync(client, assignment.Id, ended.StartAtUtc.AddMinutes(30)));
 
         var body = await RequiredJsonAsync(
             await client.GetAsync($"/api/shift-staffing/items/{ended.Id}"));
@@ -349,7 +386,7 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
 
         await ErrorAsync(await AssignAsync(client, item.Id, await SeedImmAsync(), @operator.Id),
             HttpStatusCode.BadRequest, "shiftClosed");
-        await ErrorAsync(await UnassignAsync(client, assignment.Id),
+        await ErrorAsync(await FinishAsync(client, assignment.Id, now),
             HttpStatusCode.BadRequest, "shiftClosed");
         await ErrorAsync(await UpdateIntervalAsync(
             client, assignment.Id, item.StartAtUtc, item.StartAtUtc.AddMinutes(30)),
@@ -358,8 +395,10 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
         body.GetProperty("shift").GetProperty("canEditOperators").GetBoolean().Should().BeFalse();
     }
 
-    [Fact]
-    public async Task ClosureCommittedWhileMutationWaitsForScheduleLock_Returns409()
+    [Theory]
+    [InlineData("assign")]
+    [InlineData("finish")]
+    public async Task ClosureCommittedWhileMutationWaitsForScheduleLock_Returns409(string mutation)
     {
         var now = DateTime.UtcNow;
         var lead = await SeedUserAsync(UserRole.ShiftLead);
@@ -367,6 +406,9 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
         var immId = await SeedImmAsync();
         var item = await SeedItemAsync(lead.Id, now.AddHours(-1), now.AddHours(1));
         await SeedClosureAsync(item, lead.Id, ShiftClosureState.Draft);
+        var existing = mutation == "assign"
+            ? null
+            : await SeedAssignmentAsync(item, immId, @operator.Id, item.StartAtUtc);
         var client = await ClientAsync(lead);
         string connectionString;
         using (var scope = _factory.Services.CreateScope())
@@ -386,7 +428,9 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
             await lockCommand.ExecuteNonQueryAsync();
         }
 
-        var request = AssignAsync(client, item.Id, immId, @operator.Id);
+        var request = existing == null
+            ? AssignAsync(client, item.Id, immId, @operator.Id)
+            : FinishAsync(client, existing.Id, now);
         var waiting = false;
         for (var attempt = 0; attempt < 200 && !waiting && !request.IsCompleted; attempt++)
         {
@@ -411,7 +455,9 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
         await transaction.CommitAsync();
 
         await ErrorAsync(await request, HttpStatusCode.Conflict);
-        (await AssignmentsAsync(item.Id)).Should().BeEmpty();
+        var rows = await AssignmentsAsync(item.Id);
+        if (existing == null) rows.Should().BeEmpty();
+        else rows.Should().ContainSingle().Which.UnassignedAt.Should().BeNull();
     }
 
     private static Task<HttpResponseMessage> AssignAsync(
@@ -420,15 +466,10 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
         client.PostAsJsonAsync($"/api/shift-staffing/items/{itemId}/operators",
             new { immId, operatorId, assignedAt, unassignedAt });
 
-    private static Task<HttpResponseMessage> UnassignAsync(
-        HttpClient client, Guid assignmentId, DateTime? unassignedAt = null)
-    {
-        if (unassignedAt.HasValue)
-            return client.PostAsJsonAsync(
-                $"/api/shift-staffing/assignments/{assignmentId}/unassign", new { unassignedAt });
-        return client.PostAsJsonAsync(
-            $"/api/shift-staffing/assignments/{assignmentId}/unassign", new { });
-    }
+    private static Task<HttpResponseMessage> FinishAsync(
+        HttpClient client, Guid assignmentId, DateTime? finishedAt) =>
+        client.PostAsJsonAsync(
+            $"/api/shift-staffing/assignments/{assignmentId}/finish", new { finishedAt });
 
     private static Task<HttpResponseMessage> UpdateIntervalAsync(
         HttpClient client, Guid assignmentId, DateTime assignedAt, DateTime? unassignedAt) =>

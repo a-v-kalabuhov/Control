@@ -284,10 +284,11 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         });
     }
 
-    public async Task<ShiftOperatorAssignmentDto> UnassignAsync(
-        Guid assignmentId, UnassignOperatorRequest request, StaffingCaller caller, CancellationToken ct)
+    public async Task<ShiftOperatorAssignmentDto> FinishAsync(
+        Guid assignmentId, FinishOperatorWorkRequest request, StaffingCaller caller, CancellationToken ct)
     {
-        var requestedEnd = NormalizeClientTime(request.UnassignedAt);
+        var end = NormalizeClientTime(request.FinishedAt
+            ?? throw new DomainException("Укажите время окончания работы"));
         var strategy = _context.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
@@ -308,13 +309,15 @@ public sealed class ShiftStaffingService : IShiftStaffingService
                 var assignment = item.OperatorAssignments.SingleOrDefault(a => a.Id == assignmentId)
                     ?? throw new ShiftConcurrencyException(ConcurrencyMessage);
                 if (assignment.UnassignedAt != null)
-                    throw new DomainException("Литейщик уже снят с этого ТПА");
+                    throw new DomainException("Работа литейщика уже завершена. Чтобы исправить время, измените его");
 
                 var interval = OperatorWorkIntervalPolicy.Resolve(
                     assignment.AssignedAt, null, item.StartAtUtc, item.EndAtUtc);
-                var end = requestedEnd ?? OperatorWorkIntervalPolicy.DefaultUnassignedAt(
-                    now, interval.WorkStart, Utc(item.EndAtUtc));
-                ValidateIntervalEnd(end, interval.WorkStart, item, now);
+                if (now < interval.WorkStart)
+                    throw new DomainException("Работа ещё не началась. Удалите запись или измените время");
+                if (end <= interval.WorkStart || end > Utc(item.EndAtUtc))
+                    throw new DomainException(
+                        "Время окончания должно быть позже начала работы и не позже конца смены");
                 assignment.UnassignedAt = end;
                 assignment.UpdatedById = caller.UserId;
                 assignment.UpdatedAt = now;
@@ -383,17 +386,6 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         if (end < start)
             throw new DomainException("Окончание работы литейщика не может предшествовать началу");
         if (end == start && (!allowPreStartCancel || now >= start))
-            throw new DomainException("Пустой интервал допустим только при отмене предварительного назначения");
-    }
-
-    private static void ValidateIntervalEnd(
-        DateTime end, DateTime workStart, ShiftPlanItem item, DateTime now)
-    {
-        if (end < Utc(item.StartAtUtc) || end > Utc(item.EndAtUtc))
-            throw new DomainException("Окончание работы литейщика должно находиться внутри смены");
-        if (end < workStart)
-            throw new DomainException("Окончание работы литейщика не может предшествовать началу");
-        if (end == workStart && now >= workStart)
             throw new DomainException("Пустой интервал допустим только при отмене предварительного назначения");
     }
 
