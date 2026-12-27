@@ -46,7 +46,7 @@
       <el-table-column label="Наладчик" prop="personnelName" min-width="160">
         <template #default="{ row }">{{ row.personnelName ?? '—' }}</template>
       </el-table-column>
-      <el-table-column label="Действие" width="160">
+      <el-table-column v-if="canEdit" label="Действие" width="160">
         <template #default="{ row }">
           <el-button size="small" type="primary" @click="openAssign(row)">Назначить</el-button>
         </template>
@@ -79,7 +79,12 @@ import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { unplannedRunsApi } from '@/api/unplannedRuns'
 import { immApi } from '@/api/imm'
+import { usePermissions } from '@/composables/usePermissions'
 import { formatRunStatus } from './unplannedRunFormat'
+
+// Observer — только чтение (BL-43); запись защищена на бэкенде
+const { canAccess } = usePermissions()
+const canEdit = computed(() => canAccess(['Admin', 'Manager']))
 
 const runs = ref([])
 const imms = ref([])

@@ -61,7 +61,7 @@
             {{ row.reasonName || '—' }}
           </template>
         </el-table-column>
-        <el-table-column label="Действия" width="160" fixed="right">
+        <el-table-column v-if="canEdit" label="Действия" width="160" fixed="right">
           <template #default="{ row }">
             <el-button size="small" @click="openEditDialog(row)">
               Изменить причину
@@ -115,11 +115,16 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { downtimeApi } from '@/api/downtime'
 import { immApi } from '@/api/imm'
+import { usePermissions } from '@/composables/usePermissions'
+
+// Observer — только чтение (BL-43); запись защищена на бэкенде
+const { canAccess } = usePermissions()
+const canEdit = computed(() => canAccess(['Admin', 'Manager']))
 
 const loading = ref(false)
 const events = ref([])
@@ -139,7 +144,8 @@ const editDialog = reactive({
 })
 
 onMounted(async () => {
-  await Promise.all([loadImms(), loadReasons(), loadEvents()])
+  // Причины нужны только диалогу правки
+  await Promise.all([loadImms(), loadEvents(), ...(canEdit.value ? [loadReasons()] : [])])
 })
 
 const loadImms = async () => {

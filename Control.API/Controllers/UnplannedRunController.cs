@@ -27,7 +27,7 @@ public class UnplannedRunController : ControllerBase
 
     /// <summary>Журнал эпизодов «работы без задания» с деривированными агрегатами.</summary>
     [HttpGet]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Adjuster}")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Adjuster},{Roles.Observer}")]
     public async Task<ActionResult<IEnumerable<UnplannedRunDto>>> GetList(
         [FromQuery] Guid? immId = null,
         [FromQuery] DateTime? from = null,
