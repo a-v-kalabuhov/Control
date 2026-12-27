@@ -8,7 +8,7 @@
           data-test="warning-item"
           @click="emit('open-task', warning.taskId)"
         >
-          <span class="font-semibold">{{ warning.immName }}, {{ warning.productName }}</span>:
+          <span class="font-semibold">{{ warning.immName }}, {{ warning.productFullArticle }}</span>:
           {{ warningText(warning) }}
         </button>
       </li>

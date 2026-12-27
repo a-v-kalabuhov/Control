@@ -37,7 +37,7 @@ const report = (overrides = {}) => ({
   warnings: [],
   ...overrides
 })
-const warning = { taskId: 't1', immName: 'ТПА-3', productName: 'Крышка', kind: 'noRecipe' }
+const warning = { taskId: 't1', immName: 'ТПА-3', productFullArticle: 'Крышка', kind: 'noRecipe' }
 
 const defaultParams = () => ({
   dateFrom: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),

@@ -14,7 +14,7 @@ public sealed record ClosedTaskShift(DateOnly ShiftDate, int ShiftNumber, Closed
 /// Загруженные данные задания за период. <c>Plan</c> — план всего периода, <c>ClosedPlanQuantity</c> —
 /// план только за окна закрытых смен, <c>Preliminary*</c> — факт вне закрытых рапортов.
 /// </summary>
-public sealed record MaterialReportTask(Guid TaskId, string ImmName, Guid ProductId, string ProductName,
+public sealed record MaterialReportTask(Guid TaskId, string ImmName, Guid ProductId, string ProductFullArticle,
     IReadOnlyList<RecipeRow> Recipe, TaskPlanAmount Plan, long ClosedPlanQuantity,
     long PreliminaryQuantity, decimal PreliminaryGrams, IReadOnlyList<ClosedTaskShift> ClosedShifts);
 
@@ -149,7 +149,7 @@ public static class MaterialConsumptionReportBuilder
                 var product = new ProductDeviationDto
                 {
                     ProductId = g.Key,
-                    ProductName = g.First().Task.ProductName,
+                    ProductFullArticle = g.First().Task.ProductFullArticle,
                     Tasks = g.Select(BuildTask)
                         .OrderByDescending(t => t.OverrunGrams)
                         .ThenBy(t => t.ImmName, NameComparer)
@@ -161,7 +161,7 @@ public static class MaterialConsumptionReportBuilder
                 return product;
             })
             .OrderByDescending(p => p.OverrunGrams)
-            .ThenBy(p => p.ProductName, NameComparer)
+            .ThenBy(p => p.ProductFullArticle, NameComparer)
             .ToList();
 
     private static TaskDeviationDto BuildTask(TaskMaterial item)
@@ -222,7 +222,7 @@ public static class MaterialConsumptionReportBuilder
             }));
 
         return recipe.Concat(mismatch)
-            .OrderBy(w => w.ProductName, NameComparer)
+            .OrderBy(w => w.ProductFullArticle, NameComparer)
             .ThenBy(w => w.ImmName, NameComparer)
             .ThenBy(w => w.ShiftDate)
             .ThenBy(w => w.ShiftNumber)
@@ -234,7 +234,7 @@ public static class MaterialConsumptionReportBuilder
         Kind = kind,
         TaskId = task.TaskId,
         ImmName = task.ImmName,
-        ProductName = task.ProductName
+        ProductFullArticle = task.ProductFullArticle
     };
 
     // ── Общее ──

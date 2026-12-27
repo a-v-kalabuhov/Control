@@ -81,7 +81,7 @@ public static class MaterialConsumptionExcel
             sheet.Cell(row++, 1).Style.Font.Bold = true;
             foreach (var warning in report.Warnings)
             {
-                sheet.Cell(row, 1).Value = $"{warning.ImmName}, {warning.ProductName}";
+                sheet.Cell(row, 1).Value = $"{warning.ImmName}, {warning.ProductFullArticle}";
                 sheet.Cell(row++, 2).Value = WarningText(warning);
             }
             lastLabelRow = row - 1;
@@ -126,7 +126,7 @@ public static class MaterialConsumptionExcel
             foreach (var task in product.Tasks)
             {
                 sheet.Cell(row, 1).Value = label;
-                sheet.Cell(row, 2).Value = product.ProductName;
+                sheet.Cell(row, 2).Value = product.ProductFullArticle;
                 sheet.Cell(row, 3).Value = TaskLabel(task);
                 WritePieces(sheet.Cell(row, 4), task.PlanQuantity);
                 WritePieces(sheet.Cell(row, 5), task.FactQuantity);

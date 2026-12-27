@@ -57,7 +57,7 @@ const numbers = {
 const material = (materialId, name) => ({
   materialId, name, article: `A-${materialId}`, isActive: true, overrunGrams: 60200, overrunPercent: 8.6,
   products: [{
-    productId: 'p1', productName: 'Крышка 12.0', ...numbers,
+    productId: 'p1', productFullArticle: 'Крышка 12.0', ...numbers,
     tasks: [{
       taskId: 't1', immName: 'ТПА-3', releaseFrom: '2026-12-01', releaseTo: '2026-12-03',
       hasManualOutput: false, automaticQuantity: 7000, ...numbers

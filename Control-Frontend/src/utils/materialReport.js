@@ -64,7 +64,7 @@ export function deviationRows(deviations) {
         return {
           key: productKey,
           level: 'product',
-          label: product.productName,
+          label: product.productFullArticle,
           ...deviationNumbers(product),
           children: product.tasks.map(task => ({
             key: `${productKey}/t:${task.taskId}`,

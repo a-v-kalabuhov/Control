@@ -74,7 +74,7 @@ const task = (taskId, extra = {}) => ({
 })
 const deviations = (tasks = [task('t1')]) => [{
   materialId: 'm1', name: 'ПП Бален', article: 'PP-1', isActive: true, overrunGrams: 60200, overrunPercent: 8.6,
-  products: [{ productId: 'p1', productName: 'Крышка 12.0', ...numbers, tasks }]
+  products: [{ productId: 'p1', productFullArticle: 'Крышка 12.0', ...numbers, tasks }]
 }]
 
 const expand = async (w, index) => {
@@ -148,7 +148,7 @@ describe('MaterialReportWarnings', () => {
 
   it('строка с заданием и текстом; клик — open-task', async () => {
     const w = await mountWith(MaterialReportWarnings, {
-      warnings: [{ kind: 'noRecipe', taskId: 't1', immName: 'ТПА-3', productName: 'Крышка 12.0' }]
+      warnings: [{ kind: 'noRecipe', taskId: 't1', immName: 'ТПА-3', productFullArticle: 'Крышка 12.0' }]
     })
 
     const item = w.find('[data-test="warning-item"]')

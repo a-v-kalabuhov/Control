@@ -260,10 +260,12 @@ public class MaterialConsumptionReportTests : IClassFixture<IntegrationTestFacto
         await SeedCycleAsync(seeded.Task, At(days, 6, 30));
 
         var report = await ReportAsync(await ManagerAsync(), days.Date);
+        var productFullArticle = await ProductFullArticleAsync();
 
         report.GetProperty("warnings").EnumerateArray().Should().ContainSingle(w =>
             w.GetProperty("kind").GetString() == "noRecipe"
-            && w.GetProperty("taskId").GetGuid() == seeded.Task.Id);
+            && w.GetProperty("taskId").GetGuid() == seeded.Task.Id
+            && w.GetProperty("productFullArticle").GetString() == productFullArticle);
         var group = report.GetProperty("groups").EnumerateArray()
             .Single(g => g.GetProperty("type").GetString() == "unspecified");
         Number(group.GetProperty("total"), "factGrams").Should().BeGreaterThanOrEqualTo(400);
@@ -395,6 +397,13 @@ public class MaterialConsumptionReportTests : IClassFixture<IntegrationTestFacto
     /// <summary>Момент через <paramref name="hours"/> часов от начала даты D по UTC (больше 23 — уже D+1).</summary>
     private static DateTime At(Days days, int hours, int minutes = 0) =>
         days.Date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(hours).AddMinutes(minutes);
+
+    private async Task<string> ProductFullArticleAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+        return await db.Products.Where(p => p.Id == _factory.TestProductId).Select(p => p.FullArticle).SingleAsync();
+    }
 
     private async Task<Days> SeedDaysAsync(int nightHours = 12)
     {

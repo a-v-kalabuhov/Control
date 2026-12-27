@@ -77,7 +77,7 @@ public class DeviationNumbersDto
 public class ProductDeviationDto : DeviationNumbersDto
 {
     public Guid ProductId { get; set; }
-    public string ProductName { get; set; } = string.Empty;
+    public string ProductFullArticle { get; set; } = string.Empty;
     public List<TaskDeviationDto> Tasks { get; set; } = new();
 }
 
@@ -96,7 +96,7 @@ public class MaterialReportWarningDto
     public string Kind { get; set; } = string.Empty;
     public Guid TaskId { get; set; }
     public string ImmName { get; set; } = string.Empty;
-    public string ProductName { get; set; } = string.Empty;
+    public string ProductFullArticle { get; set; } = string.Empty;
 
     // Следующие четыре поля заполнены только у closedOutputMismatch.
     public DateOnly? ShiftDate { get; set; }

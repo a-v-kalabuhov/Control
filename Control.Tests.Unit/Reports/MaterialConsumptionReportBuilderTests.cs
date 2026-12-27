@@ -160,7 +160,7 @@ public class MaterialConsumptionReportBuilderTests
 
         report.Deviations.Select(d => d.Name).Should().Equal("ПП Бален", "АБС");
         var products = report.Deviations[0].Products;
-        products.Select(p => p.ProductName).Should().Equal("В", "Б", "А");
+        products.Select(p => p.ProductFullArticle).Should().Equal("В", "Б", "А");
         products[1].Tasks.Select(t => t.ImmName).Should().Equal("ТПА-2", "ТПА-1");
     }
 
@@ -237,7 +237,7 @@ public class MaterialConsumptionReportBuilderTests
             (above.TaskId, "plasticSumAbove100")
         });
         report.Warnings.Should().OnlyContain(w => w.ShiftDate == null && w.ShiftNumber == null
-            && w.ReportQuantity == null && w.CyclesQuantity == null && w.ProductName == "Крышка 12.0");
+            && w.ReportQuantity == null && w.CyclesQuantity == null && w.ProductFullArticle == "Крышка 12.0");
     }
 
     [Fact]
@@ -252,7 +252,7 @@ public class MaterialConsumptionReportBuilderTests
             Kind = "closedOutputMismatch",
             TaskId = task.TaskId,
             ImmName = "ТПА-3",
-            ProductName = "Крышка 12.0",
+            ProductFullArticle = "Крышка 12.0",
             ShiftDate = new DateOnly(2026, 12, 1),
             ShiftNumber = 2,
             ReportQuantity = 0,

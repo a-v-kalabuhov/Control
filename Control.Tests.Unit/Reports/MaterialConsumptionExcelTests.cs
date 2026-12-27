@@ -223,7 +223,7 @@ public class MaterialConsumptionExcelTests
 
     private static MaterialReportWarningDto Warning(string kind) => new()
     {
-        Kind = kind, TaskId = Guid.NewGuid(), ImmName = "ТПА-3", ProductName = "Крышка 12.0"
+        Kind = kind, TaskId = Guid.NewGuid(), ImmName = "ТПА-3", ProductFullArticle = "Крышка 12.0"
     };
 
     /// <summary>Контрольный пример спеки, только пластик.</summary>
@@ -270,7 +270,7 @@ public class MaterialConsumptionExcelTests
                     {
                         new ProductDeviationDto
                         {
-                            ProductId = Guid.NewGuid(), ProductName = "Крышка 12.0", Tasks = { task }
+                            ProductId = Guid.NewGuid(), ProductFullArticle = "Крышка 12.0", Tasks = { task }
                         }
                     }
                 }
