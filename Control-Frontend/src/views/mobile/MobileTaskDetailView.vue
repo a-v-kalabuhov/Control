@@ -215,7 +215,7 @@
 
     <template #footer>
       <el-button 
-        v-if="!mobileStore.activeDowntime"
+        v-if="mobileStore.activeDowntime?.immId !== task?.immId"
         type="warning" 
         size="large"
         class="w-full h-12"

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -18,10 +17,6 @@ namespace Control.Infrastructure.Services;
 /// <inheritdoc cref="IAutoDowntimeService"/>
 public class AutoDowntimeService : IAutoDowntimeService
 {
-    // Конвейер MQTT и фоновый воркер проверяют один ТПА независимо; без блокировки оба могли бы
-    // не увидеть открытого простоя и создать два. API — единственный экземпляр, межпроцессная не нужна.
-    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> Gates = new();
-
     private readonly ControlDbContext _db;
     private readonly IImmStatusCache _statusCache;
     private readonly DowntimeSettings _settings;
@@ -38,18 +33,11 @@ public class AutoDowntimeService : IAutoDowntimeService
 
     public async Task EvaluateAsync(Guid immId, CancellationToken ct = default)
     {
-        var gate = Gates.GetOrAdd(immId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(ct);
-        try
-        {
-            // Статус читается уже под блокировкой: снимок, взятый раньше, мог устареть.
-            if (_statusCache.GetEntry(immId) is { } entry)
-                await EvaluateCoreAsync(entry, ct);
-        }
-        finally
-        {
-            gate.Release();
-        }
+        using var gate = await DowntimeGate.AcquireAsync(immId, ct);
+
+        // Статус читается уже под блокировкой: снимок, взятый раньше, мог устареть.
+        if (_statusCache.GetEntry(immId) is { } entry)
+            await EvaluateCoreAsync(entry, ct);
     }
 
     private async Task EvaluateCoreAsync(ImmStatusEntry entry, CancellationToken ct)
