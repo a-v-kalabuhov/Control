@@ -232,7 +232,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
                 await ValidateMutationAccessAsync(item, caller, now, initialClosureState, ct);
                 var start = assignedAt ?? Utc(item.StartAtUtc);
                 var end = unassignedAt ?? Utc(item.EndAtUtc);
-                ValidateIntervalBounds(start, end, item, allowPreStartCancel: unassignedAt.HasValue, now);
+                ValidateIntervalBounds(start, end, item);
 
                 // Общий порядок: schedule advisory -> ShiftPlanItem -> IMM/User.
                 // Свежие no-tracking FOR UPDATE чтения не используют сущности, загруженные
@@ -357,7 +357,7 @@ public sealed class ShiftStaffingService : IShiftStaffingService
                 var assignment = item.OperatorAssignments.SingleOrDefault(a => a.Id == assignmentId)
                     ?? throw new ShiftConcurrencyException(ConcurrencyMessage);
                 var end = unassignedAt ?? Utc(item.EndAtUtc);
-                ValidateIntervalBounds(assignedAt, end, item, allowPreStartCancel: false, now);
+                ValidateIntervalBounds(assignedAt, end, item);
                 EnsureOperatorDoesNotOverlap(
                     item, assignment.ImmId, assignment.OperatorId, assignedAt, end, assignment.Id);
                 assignment.Slot = SelectSlot(item, assignment.ImmId, assignedAt, end, assignment.Id);
@@ -376,17 +376,14 @@ public sealed class ShiftStaffingService : IShiftStaffingService
         });
     }
 
-    private static void ValidateIntervalBounds(
-        DateTime start, DateTime end, ShiftPlanItem item, bool allowPreStartCancel, DateTime now)
+    private static void ValidateIntervalBounds(DateTime start, DateTime end, ShiftPlanItem item)
     {
         var shiftStart = Utc(item.StartAtUtc);
         var shiftEnd = Utc(item.EndAtUtc);
         if (start < shiftStart || start > shiftEnd || end < shiftStart || end > shiftEnd)
             throw new DomainException("Границы работы литейщика должны находиться внутри смены");
-        if (end < start)
-            throw new DomainException("Окончание работы литейщика не может предшествовать началу");
-        if (end == start && (!allowPreStartCancel || now >= start))
-            throw new DomainException("Пустой интервал допустим только при отмене предварительного назначения");
+        if (end <= start)
+            throw new DomainException("Окончание работы литейщика должно быть позже начала");
     }
 
     private static void EnsureOperatorDoesNotOverlap(
@@ -402,14 +399,22 @@ public sealed class ShiftStaffingService : IShiftStaffingService
     private static int SelectSlot(
         ShiftPlanItem item, Guid immId, DateTime start, DateTime end, Guid exceptId)
     {
-        var usedSlots = item.OperatorAssignments
+        var overlapping = item.OperatorAssignments
             .Where(a => a.ImmId == immId && Overlaps(a, start, end, exceptId))
-            .Select(a => a.Slot)
-            .ToHashSet();
+            .ToList();
+        var usedSlots = overlapping.Select(a => a.Slot).ToHashSet();
         var slot = new[] { 1, 2 }.FirstOrDefault(s => !usedSlots.Contains(s));
         if (slot == 0)
+        {
+            var names = string.Join(", ", overlapping
+                .DistinctBy(a => a.OperatorId)
+                .Select(a => a.Operator.FullName)
+                .Order());
+            // ФИО с инициалами уже заканчивается точкой — вторую не ставим.
             throw new ShiftConcurrencyException(
-                "Ни один слот не свободен на всём запрошенном интервале. Измените границы");
+                $"На выбранное время нет свободного места: на ТПА работают {names.TrimEnd('.')}. " +
+                "Измените время или завершите работу одного из них");
+        }
         return slot;
     }
 

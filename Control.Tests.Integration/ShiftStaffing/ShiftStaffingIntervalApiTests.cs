@@ -90,7 +90,7 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
     }
 
     [Fact]
-    public async Task AssignmentBounds_MustBeInsideShift_Ordered_AndEmptyOnlyForPreStartCancel()
+    public async Task AssignmentBounds_MustBeInsideShift_AndNeverEmpty()
     {
         var now = DateTime.UtcNow;
         var lead = await SeedUserAsync(UserRole.ShiftLead);
@@ -115,11 +115,17 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
 
         var futureLead = await SeedUserAsync(UserRole.ShiftLead);
         var futureItem = await SeedItemAsync(futureLead.Id, now.AddHours(6), now.AddHours(8));
-        var cancelled = await RequiredAssignmentAsync(await AssignAsync(
-            await ClientAsync(futureLead), futureItem.Id, await SeedImmAsync(), @operator.Id,
-            futureItem.StartAtUtc.AddMinutes(10), futureItem.StartAtUtc.AddMinutes(10)));
-        cancelled.IsWorkIntervalEmpty.Should().BeTrue();
-        (await AssignmentsAsync(futureItem.Id)).Should().ContainSingle();
+        var futureClient = await ClientAsync(futureLead);
+        var futureImm = await SeedImmAsync();
+        await ErrorAsync(await AssignAsync(futureClient, futureItem.Id, futureImm, @operator.Id,
+            futureItem.StartAtUtc.AddMinutes(10), futureItem.StartAtUtc.AddMinutes(10)),
+            HttpStatusCode.BadRequest, "Окончание работы литейщика должно быть позже начала");
+        (await AssignmentsAsync(futureItem.Id)).Should().BeEmpty();
+
+        var assigned = await RequiredAssignmentAsync(
+            await AssignAsync(futureClient, futureItem.Id, futureImm, @operator.Id));
+        await ErrorAsync(await UpdateIntervalAsync(
+            futureClient, assigned.Id, futureItem.StartAtUtc, futureItem.StartAtUtc), HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -288,6 +294,49 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
         var sequentialSameOperator = await RequiredAssignmentAsync(await AssignAsync(
             client, item.Id, immId, first.Id, start.AddHours(2), start.AddHours(4)));
         sequentialSameOperator.Slot.Should().Be(1, "полуоткрытые соседние интервалы не пересекаются");
+    }
+
+    [Fact]
+    public async Task NoFreeSlot_Returns409WithDistinctNamesOfOverlappingOperators()
+    {
+        var now = DateTime.UtcNow;
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var first = await SeedUserAsync(UserRole.Operator);
+        var second = await SeedUserAsync(UserRole.Operator);
+        var outside = await SeedUserAsync(UserRole.Operator);
+        var third = await SeedUserAsync(UserRole.Operator);
+        var immId = await SeedImmAsync();
+        var item = await SeedItemAsync(lead.Id, now.AddHours(-2), now.AddHours(6));
+        var client = await ClientAsync(lead);
+        var start = item.StartAtUtc;
+
+        await RequiredAssignmentAsync(await AssignAsync(
+            client, item.Id, immId, first.Id, start, start.AddHours(1)));
+        await RequiredAssignmentAsync(await AssignAsync(
+            client, item.Id, immId, first.Id, start.AddHours(2), start.AddHours(3)));
+        await RequiredAssignmentAsync(await AssignAsync(
+            client, item.Id, immId, second.Id, start, start.AddHours(4)));
+        var outsideRow = await RequiredAssignmentAsync(await AssignAsync(
+            client, item.Id, immId, outside.Id, start.AddHours(5), start.AddHours(6)));
+
+        var names = await FullNamesAsync(first.Id, second.Id, outside.Id, third.Id);
+
+        async Task AssertRefusalAsync(HttpResponseMessage response)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+            var message = body.GetProperty("message").GetString()!;
+            var busy = string.Join(", ", new[] { names[first.Id], names[second.Id] }.Order());
+            message.Should().Be(
+                $"На выбранное время нет свободного места: на ТПА работают {busy}. " +
+                "Измените время или завершите работу одного из них");
+            message.Should().NotContain(names[outside.Id]).And.NotContain(names[third.Id]);
+        }
+
+        await AssertRefusalAsync(await AssignAsync(
+            client, item.Id, immId, third.Id, start.AddMinutes(30), start.AddHours(2).AddMinutes(30)));
+        await AssertRefusalAsync(await UpdateIntervalAsync(
+            client, outsideRow.Id, start, start.AddHours(4)));
     }
 
     [Fact]
@@ -524,6 +573,13 @@ public class ShiftStaffingIntervalApiTests : IClassFixture<IntegrationTestFactor
         var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         (await users.CreateAsync(user, password)).Succeeded.Should().BeTrue();
         return new TestUser(user.Id, login, password);
+    }
+
+    private async Task<Dictionary<string, string>> FullNamesAsync(params string[] ids)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+        return await db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
     }
 
     private async Task<Guid> SeedImmAsync()
