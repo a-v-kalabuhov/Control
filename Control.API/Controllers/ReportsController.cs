@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Control.Core.DTOs.Report;
 using Control.Core.Enums;
 using Control.Infrastructure.Reports;
@@ -15,9 +16,12 @@ public class ReportsController : ControllerBase
 {
     private readonly IReportService _reportService;
     private readonly IPdfReportService _pdfService;
+    private readonly IMaterialConsumptionReportService _materialReportService;
 
-    public ReportsController(IReportService reportService, IPdfReportService pdfService)
+    public ReportsController(IReportService reportService, IPdfReportService pdfService,
+        IMaterialConsumptionReportService materialReportService)
     {
+        _materialReportService = materialReportService;
         _reportService = reportService;
         _pdfService = pdfService;
     }
@@ -57,6 +61,31 @@ public class ReportsController : ControllerBase
         try
         {
             var report = await _reportService.GetEquipmentReportAsync(dateFrom, dateTo, immIds, archive, HttpContext.RequestAborted);
+            return Ok(report);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = "Некорректные параметры отчёта", message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { error = "Ошибка генерации отчёта", message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Отчёт "Расход материалов" (BL-57)
+    /// </summary>
+    [HttpGet("materials")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public async Task<ActionResult<MaterialConsumptionReportDto>> GetMaterialsReport(
+        [FromQuery, BindRequired] DateTime dateFrom,
+        [FromQuery, BindRequired] DateTime dateTo)
+    {
+        try
+        {
+            var report = await _materialReportService.GetAsync(
+                DateOnly.FromDateTime(dateFrom), DateOnly.FromDateTime(dateTo), HttpContext.RequestAborted);
             return Ok(report);
         }
         catch (ArgumentException ex)
