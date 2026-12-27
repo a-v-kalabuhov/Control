@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Control.Core.DTOs.Planning;
 using Control.Core.Entities;
+using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
 using Control.Tests.Integration.Infrastructure;
@@ -134,7 +135,7 @@ public class PlanConflictsApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
-    public async Task Late_issued_task_against_running_task_is_deviation_conflict()
+    public async Task Late_issued_task_waits_for_running_task_without_conflict()
     {
         var imm = await _factory.CreateFreshImmAsync();
         // Идёт выпуск: циклов нет → прогноз по эталону [now, now + 50 мин)
@@ -145,7 +146,7 @@ public class PlanConflictsApiTests : IClassFixture<IntegrationTestFactory>
             t.SetupStartedAt = DateTime.UtcNow.AddHours(-2);
             t.StartedAt = DateTime.UtcNow.AddHours(-1);
         });
-        // Выдано вчера, не начато → прогноз [now + 10, now + 90 мин) — пересечение 40 мин
+        // Выдано вчера, не начато → стоит в очереди за идущим заданием (BL-69)
         var late = await SeedTaskAsync(imm, await SeedMoldAsync(), new TimeOnly(1, 0), t =>
         {
             t.PlannedDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
@@ -155,7 +156,58 @@ public class PlanConflictsApiTests : IClassFixture<IntegrationTestFactory>
 
         var r = await GetConflictsAsync();
 
-        Between(r, running, late).Should().ContainSingle().Which.Kind.Should().Be(ConflictKind.Deviation);
+        Between(r, running, late).Should().BeEmpty();
+    }
+
+    private Task<Guid> SeedOverdueIssuedAsync(Guid immId, Guid moldId, TimeOnly time) =>
+        SeedTaskAsync(immId, moldId, time, t =>
+        {
+            t.PlannedDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2);
+            t.Status = TaskStatus.Issued;
+            t.PersonnelId = _factory.TestAdjusterId;
+        });
+
+    [Fact]
+    public async Task Overdue_issued_tasks_sharing_imm_or_mold_do_not_conflict_with_each_other()
+    {
+        var imm = await _factory.CreateFreshImmAsync();
+        var mold = await SeedMoldAsync();
+        var ids = new[]
+        {
+            await SeedOverdueIssuedAsync(imm, mold, new TimeOnly(1, 0)),
+            await SeedOverdueIssuedAsync(imm, await SeedMoldAsync(), new TimeOnly(3, 0)),
+            await SeedOverdueIssuedAsync(imm, await SeedMoldAsync(), new TimeOnly(5, 0)),
+            await SeedOverdueIssuedAsync(await _factory.CreateFreshImmAsync(), mold, new TimeOnly(7, 0))
+        };
+
+        var r = await GetConflictsAsync();
+
+        r.Items.Where(i => ids.Contains(i.Task.Id) || ids.Contains(i.Other.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Queue_running_into_upcoming_plan_gives_one_deviation_conflict_with_first_queued_task()
+    {
+        DateTime plannedLocal;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var schedule = await scope.ServiceProvider.GetRequiredService<IFactoryClock>().GetScheduleAsync(default);
+            plannedLocal = schedule.ToLocal(DateTime.UtcNow.AddMinutes(30));
+        }
+        var imm = await _factory.CreateFreshImmAsync();
+        var second = await SeedOverdueIssuedAsync(imm, await SeedMoldAsync(), new TimeOnly(5, 0));   // [+90, +170)
+        var first = await SeedOverdueIssuedAsync(imm, await SeedMoldAsync(), new TimeOnly(1, 0));    // [+10, +90)
+        // Длинный план с +30 мин: накрывает обе позиции очереди
+        var planned = await SeedTaskAsync(imm, await SeedMoldAsync(), TimeOnly.FromDateTime(plannedLocal), t =>
+        {
+            t.PlannedDate = DateOnly.FromDateTime(plannedLocal);
+            t.PlanQuantity = 1000;
+        });
+
+        var r = await GetConflictsAsync();
+
+        Between(r, planned, first).Should().ContainSingle().Which.Kind.Should().Be(ConflictKind.Deviation);
+        Between(r, planned, second).Should().BeEmpty();
         r.DeviationCount.Should().BeGreaterThan(0);
     }
 

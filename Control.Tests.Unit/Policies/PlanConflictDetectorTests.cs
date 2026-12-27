@@ -127,6 +127,70 @@ public class PlanConflictDetectorTests
         PlanConflictDetector.Detect(new[] { a, finished }, Threshold).Should().BeEmpty();
     }
 
+    // BL-69: очередь просроченных заданий против планов
+    private static ConflictTaskInput Queued(Guid imm, Guid mold, int from, int to) =>
+        new(Guid.NewGuid(), imm, mold, new[] { S(OccupancyKind.Forecast, from, to) }, Queued: true);
+
+    [Fact]
+    public void Long_plan_displaced_by_queue_conflicts_only_with_first_queued_task()
+    {
+        var queue = Enumerable.Range(0, 5).Select(i => Queued(ImmA, Guid.NewGuid(), 10 + i * 90, 100 + i * 90)).ToList();
+        var planned = Task(ImmA, MoldX, S(OccupancyKind.Plan, 0, 1000));
+
+        var c = PlanConflictDetector.Detect(queue.Append(planned).Reverse().ToList(), Threshold)
+            .Should().ContainSingle().Subject;
+
+        new[] { c.TaskId, c.OtherTaskId }.Should().BeEquivalentTo(new[] { planned.TaskId, queue[0].TaskId });
+        c.Kind.Should().Be(ConflictKind.Deviation);
+    }
+
+    [Fact]
+    public void Queued_task_overlapping_within_threshold_gives_way_to_next_one()
+    {
+        var first = Queued(ImmA, MoldX, 10, 100);
+        var second = Queued(ImmA, MoldY, 100, 190);
+        var planned = Task(ImmA, Guid.NewGuid(), S(OccupancyKind.Plan, 90, 300));
+
+        var c = PlanConflictDetector.Detect(new[] { first, second, planned }, Threshold).Should().ContainSingle().Subject;
+
+        new[] { c.TaskId, c.OtherTaskId }.Should().Contain(second.TaskId);
+    }
+
+    [Fact]
+    public void Every_displaced_plan_has_its_own_conflict()
+    {
+        var queued = Queued(ImmA, MoldX, 10, 500);
+        var p1 = Task(ImmA, Guid.NewGuid(), S(OccupancyKind.Plan, 50, 150));
+        var p2 = Task(ImmA, Guid.NewGuid(), S(OccupancyKind.Plan, 150, 250));
+
+        PlanConflictDetector.Detect(new[] { queued, p1, p2 }, Threshold).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Running_task_conflict_is_kept_next_to_queue_conflict()
+    {
+        var running = Task(ImmA, MoldX, S(OccupancyKind.Fact, -60, 0), S(OccupancyKind.Forecast, 0, 60));
+        var q1 = Queued(ImmA, MoldY, 60, 150);
+        var q2 = Queued(ImmA, MoldY, 150, 240);
+        var planned = Task(ImmA, Guid.NewGuid(), S(OccupancyKind.Plan, 0, 400));
+
+        PlanConflictDetector.Detect(new[] { running, q1, q2, planned }, Threshold)
+            .Select(c => c.TaskId == planned.TaskId ? c.OtherTaskId : c.TaskId)
+            .Should().BeEquivalentTo(new[] { running.TaskId, q1.TaskId });
+    }
+
+    [Fact]
+    public void Queue_conflicts_are_limited_per_resource()
+    {
+        // Один и тот же план вытеснен на своём ТПА и по своей ПФ, занятой очередью другого ТПА
+        var onImm = Queued(ImmA, MoldY, 10, 100);
+        var onMold = Queued(ImmB, MoldX, 50, 200);
+        var planned = Task(ImmA, MoldX, S(OccupancyKind.Plan, 0, 400));
+
+        PlanConflictDetector.Detect(new[] { onImm, onMold, planned }, Threshold)
+            .Select(c => c.Resource).Should().BeEquivalentTo(new[] { ConflictResource.Imm, ConflictResource.Mold });
+    }
+
     [Fact]
     public void Plan_conflicts_come_before_deviation_conflicts()
     {

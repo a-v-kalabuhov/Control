@@ -9,17 +9,22 @@ public enum ConflictResource { Imm, Mold }
 /// </summary>
 public enum ConflictKind { Plan, Deviation }
 
-/// <summary>Задание для детектора: ресурсы и отрезки занятости (<see cref="TaskOccupancy"/>).</summary>
-public sealed record ConflictTaskInput(Guid TaskId, Guid ImmId, Guid MoldId, IReadOnlyList<OccupancySegment> Segments);
+/// <summary>
+/// Задание для детектора: ресурсы и отрезки занятости (<see cref="TaskOccupancy"/>). <c>Queued</c> — просроченное
+/// задание, прогноз которого — место в <see cref="OverdueQueue"/>.
+/// </summary>
+public sealed record ConflictTaskInput(Guid TaskId, Guid ImmId, Guid MoldId, IReadOnlyList<OccupancySegment> Segments,
+                                       bool Queued = false);
 
 /// <summary>Пара заданий в конфликте по одному ресурсу; <c>OverlapSeconds</c> — суммарная длина пересечения.</summary>
 public sealed record PlanConflict(Guid TaskId, Guid OtherTaskId, ConflictResource Resource, ConflictKind Kind,
                                   DateTime OverlapStart, DateTime OverlapEnd, long OverlapSeconds);
 
 /// <summary>
-/// Конфликты плана (PZP-07b, ADR-0022): пары заданий на одном ТПА или с одной ПФ, у которых суммарное пересечение
+/// Конфликты плана (PZP-07b, ADR-0040): пары заданий на одном ТПА или с одной ПФ, у которых суммарное пересечение
 /// отрезков строго больше порога. Чистая функция, не хранится, ничего не блокирует. Сравнение — внутри групп
-/// по ТПА и по ПФ (группы малы: задания одного станка/формы).
+/// по ТПА и по ПФ (группы малы: задания одного станка/формы). План, вытесненный очередью просроченных, даёт один
+/// конфликт с ней на ресурс — с первым мешающим заданием, иначе число пар росло бы с длиной очереди (BL-69, ADR-0040).
 /// </summary>
 public static class PlanConflictDetector
 {
@@ -33,9 +38,9 @@ public static class PlanConflictDetector
 
         var result = new List<PlanConflict>();
         foreach (var group in ordered.GroupBy(t => t.ImmId))
-            Compare(group.ToList(), ConflictResource.Imm, threshold, result);
+            result.AddRange(FirstQueuedPerPlan(Compare(group.ToList(), ConflictResource.Imm, threshold)));
         foreach (var group in ordered.GroupBy(t => t.MoldId))
-            Compare(group.ToList(), ConflictResource.Mold, threshold, result);
+            result.AddRange(FirstQueuedPerPlan(Compare(group.ToList(), ConflictResource.Mold, threshold)));
 
         return result
             .OrderBy(c => c.Kind)
@@ -45,9 +50,18 @@ public static class PlanConflictDetector
             .ToList();
     }
 
-    private static void Compare(List<ConflictTaskInput> group, ConflictResource resource, TimeSpan threshold,
-                                List<PlanConflict> result)
+    // DisplacedPlan — план, вытесненный очередью; null — пара не «очередь × план», отбор её не касается.
+    private sealed record Pair(PlanConflict Conflict, Guid? DisplacedPlan);
+
+    private static IEnumerable<PlanConflict> FirstQueuedPerPlan(List<Pair> pairs) =>
+        pairs.Where(p => p.DisplacedPlan is null).Select(p => p.Conflict)
+            .Concat(pairs.Where(p => p.DisplacedPlan is not null)
+                .GroupBy(p => p.DisplacedPlan)
+                .Select(g => g.MinBy(p => p.Conflict.OverlapStart)!.Conflict));
+
+    private static List<Pair> Compare(List<ConflictTaskInput> group, ConflictResource resource, TimeSpan threshold)
     {
+        var result = new List<Pair>();
         for (var i = 0; i < group.Count; i++)
         for (var j = i + 1; j < group.Count; j++)
         {
@@ -72,9 +86,12 @@ public static class PlanConflictDetector
                 continue;
 
             var kind = PlanOnly(a) && PlanOnly(b) ? ConflictKind.Plan : ConflictKind.Deviation;
-            result.Add(new PlanConflict(a.TaskId, b.TaskId, resource, kind, first.Value, last.Value,
-                                        (long)Math.Ceiling(total.TotalSeconds)));
+            Guid? displacedPlan = a.Queued && PlanOnly(b) ? b.TaskId : b.Queued && PlanOnly(a) ? a.TaskId : null;
+            result.Add(new Pair(new PlanConflict(a.TaskId, b.TaskId, resource, kind, first.Value, last.Value,
+                                                 (long)Math.Ceiling(total.TotalSeconds)), displacedPlan));
         }
+
+        return result;
     }
 
     private static bool PlanOnly(ConflictTaskInput task) => task.Segments.All(s => s.Kind == OccupancyKind.Plan);

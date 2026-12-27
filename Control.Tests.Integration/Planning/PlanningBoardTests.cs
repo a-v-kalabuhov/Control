@@ -107,6 +107,30 @@ public class PlanningBoardTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Overdue_issued_forecast_follows_queue_including_tasks_outside_window()
+    {
+        var immId = await _factory.CreateFreshImmAsync();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        void Overdue(ShiftTask t, int daysAgo)
+        {
+            t.PlannedDate = today.AddDays(-daysAgo);
+            t.Status = TaskStatus.Issued;
+            t.PersonnelId = _factory.TestAdjusterId;
+        }
+        var outside = await SeedTaskAsync(immId, await SeedMoldAsync(), t => Overdue(t, 20));
+        var inside = await SeedTaskAsync(immId, await SeedMoldAsync(), t => Overdue(t, 2));
+
+        var board = await GetBoardAsync(DateTime.UtcNow.AddDays(-4), DateTime.UtcNow.AddDays(3));
+
+        var row = board.Rows.Single(r => r.Imm.Id == immId);
+        row.Tasks.Should().NotContain(t => t.Task.Id == outside);
+        // Перед ним в очереди задание вне окна: +10 мин задержки и 80 мин наладки с выпуском
+        var fact = row.Tasks.Single(t => t.Task.Id == inside).Fact;
+        fact.ForecastStart.Should().BeCloseTo(board.Now.AddMinutes(90), TimeSpan.FromSeconds(1));
+        fact.ForecastEnd.Should().BeCloseTo(board.Now.AddMinutes(170), TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
     public async Task Task_planned_beyond_window_is_not_on_board()
     {
         var immId = await _factory.CreateFreshImmAsync();

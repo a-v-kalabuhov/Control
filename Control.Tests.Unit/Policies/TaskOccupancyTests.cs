@@ -37,10 +37,11 @@ public class TaskOccupancyTests
     }
 
     [Fact]
-    public void Issued_after_planned_start_forecasts_from_now_plus_delay_without_buffer_case_B()
+    public void Issued_after_planned_start_occupies_its_place_in_queue_case_B()
     {
-        // now 10:20 → старт наладки 10:30, наладка 30 + выпуск 60 → 12:00
-        Build(TaskStatus.Issued, At(20)).Should().Equal(Seg(OccupancyKind.Forecast, 30, 120));
+        var queued = Seg(OccupancyKind.Forecast, 200, 290);
+        TaskOccupancy.Build(Start, Plan, new OccupancyFacts(TaskStatus.Issued, null), null, At(20), queued)
+            .Should().Equal(queued);
     }
 
     [Fact]
@@ -103,13 +104,9 @@ public class TaskOccupancyTests
     }
 
     [Fact]
-    public void Huge_release_plan_does_not_throw_and_is_clamped_to_max_date_case_B()
+    public void Issued_after_planned_start_without_place_in_queue_occupies_nothing()
     {
-        // ReleaseSeconds > диапазона TimeSpan — не должно падать OverflowException, отрезок упирается в DateTime.MaxValue
-        var plan = new TaskPlan(1800, long.MaxValue / 2, 0, null);
-        var result = TaskOccupancy.Build(Start, plan, new OccupancyFacts(TaskStatus.Issued, null), null, At(20));
-        result.Should().ContainSingle().Which.Should().Be(new OccupancySegment(OccupancyKind.Forecast, At(30), DateTime.MaxValue));
-        result[0].End.Kind.Should().Be(DateTimeKind.Utc);
+        Build(TaskStatus.Issued, At(20)).Should().BeEmpty();
     }
 
     [Fact]
