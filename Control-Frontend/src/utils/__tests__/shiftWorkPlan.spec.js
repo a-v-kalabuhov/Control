@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { isReadyToIssue, resolveShiftWindow, selectShiftWorkPlan } from '../shiftWorkPlan'
 
 const shift = { number: 1, startMinutes: 8 * 60, durationMinutes: 12 * 60 }
-const window = resolveShiftWindow('2026-11-06', shift)
+// Время заданий ниже задано в UTC, поэтому и пояс смены явный: результат не зависит от пояса ПК
+const window = resolveShiftWindow('2026-11-06', { ...shift, timeZoneId: 'UTC' })
 
 function task(overrides) {
   return {
@@ -15,19 +16,23 @@ function task(overrides) {
 }
 
 describe('resolveShiftWindow', () => {
-  it('строит границы обычной смены по выбранной дате', () => {
-    expect(window.start).toEqual(new Date(2026, 10, 6, 8, 0))
-    expect(window.end).toEqual(new Date(2026, 10, 6, 20, 0))
+  it('без пояса завода строит границы смены по поясу браузера', () => {
+    const local = resolveShiftWindow('2026-11-06', shift)
+
+    expect(local.start).toEqual(new Date(2026, 10, 6, 8, 0))
+    expect(local.end).toEqual(new Date(2026, 10, 6, 20, 0))
   })
 
-  it('использует часовой пояс завода, а не браузера', () => {
-    const utc = resolveShiftWindow('2026-11-06', { ...shift, timeZoneId: 'UTC' })
-    const moscow = resolveShiftWindow('2026-11-06', { ...shift, timeZoneId: 'Europe/Moscow' })
+  it.each([
+    ['UTC', '2026-11-06T08:00:00.000Z', '2026-11-06T20:00:00.000Z'],
+    ['Europe/Kaliningrad', '2026-11-06T06:00:00.000Z', '2026-11-06T18:00:00.000Z'],
+    ['Europe/Moscow', '2026-11-06T05:00:00.000Z', '2026-11-06T17:00:00.000Z'],
+    ['Asia/Kamchatka', '2026-11-05T20:00:00.000Z', '2026-11-06T08:00:00.000Z']
+  ])('использует часовой пояс завода, а не браузера: %s', (timeZoneId, start, end) => {
+    const result = resolveShiftWindow('2026-11-06', { ...shift, timeZoneId })
 
-    expect(utc.start.toISOString()).toBe('2026-11-06T08:00:00.000Z')
-    expect(utc.end.toISOString()).toBe('2026-11-06T20:00:00.000Z')
-    expect(moscow.start.toISOString()).toBe('2026-11-06T05:00:00.000Z')
-    expect(moscow.end.toISOString()).toBe('2026-11-06T17:00:00.000Z')
+    expect(result.start.toISOString()).toBe(start)
+    expect(result.end.toISOString()).toBe(end)
   })
 
   it('переносит конец ночной смены на следующие сутки', () => {
