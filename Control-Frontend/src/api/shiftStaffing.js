@@ -15,6 +15,10 @@ export const shiftStaffingApi = {
       `/shift-staffing/assignments/${assignmentId}/unassign`,
       unassignedAt ? { unassignedAt } : {}
     ),
+  finishOperatorWork: (assignmentId, { finishedAt }) =>
+    apiClient.post(`/shift-staffing/assignments/${assignmentId}/finish`, { finishedAt }),
+  deleteOperatorAssignment: assignmentId =>
+    apiClient.delete(`/shift-staffing/assignments/${assignmentId}`),
   updateOperatorInterval: (assignmentId, { assignedAt, unassignedAt = null }) =>
     apiClient.put(`/shift-staffing/assignments/${assignmentId}/interval`, {
       assignedAt, unassignedAt
