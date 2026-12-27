@@ -81,8 +81,6 @@ public class DailyReportMultiDayTaskTests : IClassFixture<IntegrationTestFactory
             var mold1 = NewMold($"ПФ-A-{Guid.NewGuid():N}", 2);
             var mold2 = NewMold($"ПФ-B-{Guid.NewGuid():N}", 1);
             db.Molds.AddRange(mold1, mold2);
-            var product = await db.Products.FindAsync(_factory.TestProductId);
-            product!.RunnerWeightGrams = 4;
             await db.SaveChangesAsync();
             mold1Name = mold1.Name; mold2Name = mold2.Name;
 
@@ -90,14 +88,14 @@ public class DailyReportMultiDayTaskTests : IClassFixture<IntegrationTestFactory
             var t1 = new ShiftTask
             {
                 ImmId = immId, MoldId = mold1.Id, ProductId = _factory.TestProductId, PlanQuantity = 100, Cavities = 2, PlannedFullCycleSeconds = 60,
-                PartWeightGrams = 10, Status = TaskStatus.Completed, PlannedDate = DateOnly.FromDateTime(d),
+                PartWeightGrams = 10, RunnerWeightGrams = 4, Status = TaskStatus.Completed, PlannedDate = DateOnly.FromDateTime(d),
                 SetupStartedAt = d.AddHours(7), StartedAt = d.AddHours(8), CompletedAt = d.AddHours(10)
             };
             // Задание 2: выпуск 12:00–13:00, норма 30 с × 1 гнездо → 120
             var t2 = new ShiftTask
             {
                 ImmId = immId, MoldId = mold2.Id, ProductId = _factory.TestProductId, PlanQuantity = 1000, Cavities = 1, PlannedFullCycleSeconds = 30,
-                PartWeightGrams = 5, Status = TaskStatus.Completed, PlannedDate = DateOnly.FromDateTime(d),
+                PartWeightGrams = 5, RunnerWeightGrams = 4, Status = TaskStatus.Completed, PlannedDate = DateOnly.FromDateTime(d),
                 SetupStartedAt = d.AddHours(11), StartedAt = d.AddHours(12), CompletedAt = d.AddHours(13)
             };
             db.ShiftTasks.AddRange(t1, t2);

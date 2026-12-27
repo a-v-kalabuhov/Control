@@ -52,6 +52,9 @@
             <el-descriptions-item label="Вес детали">
               {{ task?.partWeightGrams !== null && task?.partWeightGrams !== undefined ? `${task.partWeightGrams} г` : '—' }}
             </el-descriptions-item>
+            <el-descriptions-item label="Вес литника">
+              {{ task?.runnerWeightGrams !== null && task?.runnerWeightGrams !== undefined ? `${task.runnerWeightGrams} г` : '—' }}
+            </el-descriptions-item>
             <el-descriptions-item label="Гнёзда">
               {{ task?.cavities ?? '—' }}
             </el-descriptions-item>

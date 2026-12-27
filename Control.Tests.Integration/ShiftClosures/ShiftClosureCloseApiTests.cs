@@ -330,6 +330,48 @@ public class ShiftClosureCloseApiTests : IClassFixture<IntegrationTestFactory>
         Entry(body, task.Id).GetProperty("isManualFallbackRequired").GetBoolean().Should().BeTrue();
     }
 
+    /// <summary>BL-55: рапорт проверен при закрытии — пересчёт выпуска его циклы не трогает.</summary>
+    [Fact]
+    public async Task RecalculateTaskOutput_KeepsCyclesOfClosedShift()
+    {
+        var now = PastAnchor();
+        var start = Utc(now.AddHours(-4));
+        var end = Utc(now.AddHours(-2));
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var operatorUser = await SeedUserAsync(UserRole.Operator);
+        var immId = await SeedImmAsync();
+        var item = (await SeedDayAsync(Item(lead.Id, start, end))).Items.Single();
+        var (_, productId) = await _factory.CreateProductTypeAsync();
+        var task = await SeedTaskAsync(immId, start, end, cavities: 4, partWeight: 10,
+            productId: productId, actualQuantity: 12);
+        await SeedAssignmentAsync(item.Id, immId, operatorUser.Id, 1, start, null);
+        var closedCycle = await SeedCycleAsync(task, start.AddMinutes(30), cavities: 4, durationSeconds: 60);
+        await SeedStatusAsync(immId, ImmStatus.Auto, start, end);
+        var client = await ClientAsync(lead);
+        await RequiredJsonAsync(await PutDraftAsync(client, item.Id, Manual(task.Id, 5, null, 20, null, 4, 0)));
+        await RequiredJsonAsync(await CloseAsync(client, item.Id));
+        // Ровно на границе — уже следующая смена.
+        var openShiftCycle = await SeedCycleAsync(task, end, cavities: 4, durationSeconds: 60);
+        var manager = await ManagerClientAsync();
+
+        var question = await manager.PutAsJsonAsync($"/api/tasks/{task.Id}", new { cavities = 1 });
+        question.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var info = (await question.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("outputRecalculation");
+        info.GetProperty("recalculatedQuantity").GetInt32().Should().Be(5);
+        info.GetProperty("hasClosedShiftCycles").GetBoolean().Should().BeTrue();
+        var response = await manager.PutAsJsonAsync($"/api/tasks/{task.Id}",
+            new { cavities = 1, recalculateOutput = true });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var verify = _factory.Services.CreateScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<ControlDbContext>();
+        (await verifyDb.ImmCycles.SingleAsync(c => c.Id == closedCycle)).Cavities.Should().Be(4);
+        (await verifyDb.ImmCycles.SingleAsync(c => c.Id == openShiftCycle)).Cavities.Should().Be(1);
+        (await verifyDb.ShiftTasks.SingleAsync(t => t.Id == task.Id)).ActualQuantity.Should().Be(5);
+        (await verifyDb.ShiftClosureEntries.SingleAsync(e => e.ShiftTaskId == task.Id))
+            .AutomaticOutputQuantity.Should().Be(4);
+    }
+
     [Fact]
     public async Task Close_OrdinaryModeAllowsIncompleteManualFieldsAndManualAutomaticMismatch()
     {
@@ -887,11 +929,14 @@ public class ShiftClosureCloseApiTests : IClassFixture<IntegrationTestFactory>
         var schedule = await scope.ServiceProvider.GetRequiredService<IFactoryClock>().GetScheduleAsync();
         var planned = Utc(plannedStartAt ?? start);
         var local = schedule.ToLocal(planned);
+        var taskProductId = productId ?? _factory.TestProductId;
         var task = new ShiftTask
         {
+            RunnerWeightGrams = await db.Products.Where(p => p.Id == taskProductId)
+                .Select(p => p.RunnerWeightGrams).SingleAsync(),
             ImmId = immId,
             MoldId = _factory.TestMoldId,
-            ProductId = productId ?? _factory.TestProductId,
+            ProductId = taskProductId,
             PlanQuantity = planQuantity,
             Cavities = cavities,
             PartWeightGrams = partWeight,
@@ -1068,6 +1113,7 @@ public class ShiftClosureCloseApiTests : IClassFixture<IntegrationTestFactory>
         current.Product!.Name = "CURRENT PRODUCT AFTER CLOSE";
         current.Product.RunnerWeightGrams = 99;
         current.PartWeightGrams = 99;
+        current.RunnerWeightGrams = 99;
         current.PackagingUnit = 99;
         current.Cavities = 3;
         var currentOperator = await db.Users.SingleAsync(u => u.Id == operatorId);

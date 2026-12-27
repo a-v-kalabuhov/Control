@@ -40,7 +40,7 @@ public class TaskOutputHandler : ICycleHandler
             return;
 
         task.ActualQuantity += cycle.Cavities;
-        task.ActualMaterialWeightGrams += cycle.Cavities * task.PartWeightGrams + task.Product!.RunnerWeightGrams;
+        task.ActualMaterialWeightGrams += cycle.Cavities * task.PartWeightGrams + task.RunnerWeightGrams;
 
         await _db.SaveChangesAsync(ct);
     }

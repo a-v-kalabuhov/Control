@@ -4,6 +4,8 @@ namespace Control.Core.DTOs.ProductType;
 public class SetProductRecipeRequestDto
 {
     public List<RecipeIngredientInputDto>? Ingredients { get; set; }
+    /// <summary>Вес литника изделия, г; null — не менять (BL-55).</summary>
+    public decimal? RunnerWeightGrams { get; set; }
 }
 
 public class RecipeIngredientInputDto

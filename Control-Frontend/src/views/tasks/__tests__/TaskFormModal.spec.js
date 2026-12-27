@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import TaskFormModal from '../TaskFormModal.vue'
 
@@ -92,7 +92,7 @@ describe('TaskFormModal — разметка', () => {
       'Плановая дата', 'Начало наладки',
       'ТПА', 'Наладчик',
       'Рабочий режим', 'Гнёзда',
-      'Вес детали, г', 'Тарная единица, шт.',
+      'Вес детали, г', 'Вес литника, г', 'Тарная единица, шт.',
       'Полный цикл, с', 'Цикл литья, с',
       'Норматив наладки, мин', 'Буфер выпуска',
       'Примечание'
@@ -734,6 +734,85 @@ describe('TaskFormModal — вес детали (PZP-24)', () => {
     expect(wrapper.find('[data-test="part-weight"]').classes()).not.toContain('is-disabled')
     expect(wrapper.find('[data-test="plan-quantity"]').classes()).toContain('is-disabled')
     expect(wrapper.find('[data-test="buffer-fixed-minutes"]').classes()).toContain('is-disabled')
+  })
+})
+
+describe('TaskFormModal — литник и пересчёт выпуска (BL-55)', () => {
+  const task = {
+    id: 'task-runner', status: 'InProgress', immId: 'imm-1', moldId: 'mold-1', productId: 'p-X0', orderId: null,
+    planQuantity: 10, plannedDate: '2099-01-01', plannedFullCycleSeconds: 60,
+    cavities: 1, partWeightGrams: 18, runnerWeightGrams: 7
+  }
+  const question = (hasClosedShiftCycles = false) => ({
+    response: {
+      status: 409,
+      data: { outputRecalculation: { currentQuantity: 600, recalculatedQuantity: 550, hasClosedShiftCycles } }
+    }
+  })
+
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => vi.restoreAllMocks())
+
+  it('подставляет литник изделия при создании и копию задания при правке', async () => {
+    const created = mountModal()
+    await created.vm.loadMolds()
+    created.vm.form.moldId = 'mold-1'
+    await flushPromises()
+    expect(created.vm.form.runnerWeightGrams).toBe(3.25)
+
+    const edited = mountModal({ task })
+    await flushPromises()
+    expect(edited.vm.form.runnerWeightGrams).toBe(7)
+  })
+
+  it('напоминает проверить литник, пока гнёзда изменены, а вес прежний', async () => {
+    const wrapper = mountModal({ task })
+    await flushPromises()
+    expect(wrapper.vm.runnerWeightHint).toBe('')
+
+    wrapper.vm.form.cavities = 2
+    await flushPromises()
+    expect(wrapper.vm.runnerWeightHint).toContain('проверьте вес литника')
+
+    wrapper.vm.form.runnerWeightGrams = 5
+    await flushPromises()
+    expect(wrapper.vm.runnerWeightHint).toBe('')
+  })
+
+  it.each([
+    ['confirm', true],
+    ['cancel', false]
+  ])('ответ «%s» отправляет recalculateOutput = %s', async (action, expected) => {
+    tasksApi.update.mockRejectedValueOnce(question(true))
+    const confirm = vi.spyOn(ElMessageBox, 'confirm')
+    if (action === 'confirm') confirm.mockResolvedValue('confirm')
+    else confirm.mockRejectedValue('cancel')
+    const wrapper = mountModal({ task })
+    await flushPromises()
+
+    await wrapper.vm.handleSubmit()
+    await flushPromises()
+
+    expect(confirm.mock.calls[0][0]).toContain('600')
+    expect(confirm.mock.calls[0][0]).toContain('550')
+    expect(confirm.mock.calls[0][0]).toContain('закрытых смен не изменится')
+    expect(tasksApi.update).toHaveBeenCalledTimes(2)
+    expect(tasksApi.update.mock.calls[0][1]).not.toHaveProperty('recalculateOutput')
+    expect(tasksApi.update.mock.calls[1][1].recalculateOutput).toBe(expected)
+    expect(wrapper.emitted('success')).toBeTruthy()
+  })
+
+  it('закрытие вопроса ничего не сохраняет и оставляет форму открытой', async () => {
+    tasksApi.update.mockRejectedValueOnce(question())
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('close')
+    const wrapper = mountModal({ task })
+    await flushPromises()
+
+    await wrapper.vm.handleSubmit()
+    await flushPromises()
+
+    expect(tasksApi.update).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('success')).toBeFalsy()
   })
 })
 

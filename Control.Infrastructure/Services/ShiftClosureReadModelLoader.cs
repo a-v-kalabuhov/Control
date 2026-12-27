@@ -302,7 +302,7 @@ public sealed class ShiftClosureReadModelLoader
                 ShiftPlanQuantity = shiftPlan,
                 PlannedMaterialWeightGrams = ShiftClosurePlanCalculator.MaterialWeightGrams(
                     shiftPlan, task.Cavities, task.PartWeightGrams,
-                    task.Product?.RunnerWeightGrams ?? 0),
+                    task.RunnerWeightGrams),
                 AutomaticOutputQuantity = metrics.OutputQuantity,
                 ManualGoodQuantity = manual?.ManualGoodQuantity,
                 ManualDefectQuantity = manual?.ManualDefectQuantity,

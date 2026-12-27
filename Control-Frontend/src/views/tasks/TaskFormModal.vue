@@ -191,6 +191,19 @@
             controls-position="right"
           />
         </el-form-item>
+        <el-form-item label="Вес литника, г" prop="runnerWeightGrams">
+          <el-input-number
+            v-model="form.runnerWeightGrams"
+            data-test="runner-weight"
+            :min="0" :precision="2" :step="0.1" :value-on-clear="0"
+            @update:model-value="runnerWeightCustomized = true"
+            class="w-full"
+            controls-position="right"
+          />
+          <div v-if="runnerWeightHint" class="text-xs text-amber-600" data-test="runner-weight-hint">
+            {{ runnerWeightHint }}
+          </div>
+        </el-form-item>
         <el-form-item label="Тарная единица, шт." prop="packagingUnit">
           <el-input-number
             v-model="form.packagingUnit"
@@ -364,6 +377,7 @@ const form = reactive({
   planQuantity: 1000,
   cavities: null,
   partWeightGrams: 0,
+  runnerWeightGrams: 0,
   packagingUnit: null,
   plannedDate: getDefaultPlannedDate(),
   plannedSetupStartTime: null,
@@ -384,6 +398,7 @@ const orderPlanHint = computed(() => {
 
 // Признаки ручного ввода отдельно от значения: 0 — валидный вес, null — валидный цикл или тарная единица.
 const partWeightCustomized = ref(false)
+const runnerWeightCustomized = ref(false)
 const cavitiesCustomized = ref(false)
 const injectionCycleCustomized = ref(false)
 const packagingUnitCustomized = ref(false)
@@ -410,6 +425,10 @@ const rules = {
   }],
   partWeightGrams: [
     { required: true, message: 'Укажите вес детали', trigger: 'blur' },
+    { type: 'number', min: 0, message: 'Вес не может быть отрицательным', trigger: 'blur' }
+  ],
+  runnerWeightGrams: [
+    { required: true, message: 'Укажите вес литника', trigger: 'blur' },
     { type: 'number', min: 0, message: 'Вес не может быть отрицательным', trigger: 'blur' }
   ],
   plannedFullCycleSeconds: [
@@ -564,6 +583,16 @@ watch(defaultCavities, (value, previous) => {
   if (!cavitiesCustomized.value) form.cavities = value ?? null
 })
 
+// BL-55: заглушенные гнёзда перекрывают часть канала — литник мог стать легче. Пропорционально
+// не пересчитываем: центральная часть литника остаётся.
+const runnerWeightHint = computed(() => {
+  const own = editingTask.value && form.productId === editingTask.value.productId
+  const baseCavities = own ? editingTask.value.cavities : defaultCavities.value
+  const baseRunner = (own ? editingTask.value.runnerWeightGrams : selectedProduct.value?.runnerWeightGrams) ?? 0
+  if (!form.cavities || !baseCavities || form.cavities === baseCavities) return ''
+  return baseRunner > 0 && form.runnerWeightGrams === baseRunner ? 'Гнёзда изменены — проверьте вес литника' : ''
+})
+
 // BL-36: рецепт выбранного изделия — только для чтения в форме.
 const selectedProductRecipe = computed(() => selectedProduct.value?.recipe ?? [])
 const recipeText = computed(() => formatRecipe(selectedProductRecipe.value) || '—')
@@ -640,6 +669,7 @@ const resetForm = () => {
     planQuantity: 1000,
     cavities: null,
     partWeightGrams: 0,
+    runnerWeightGrams: 0,
     packagingUnit: null,
     plannedDate: getDefaultPlannedDate(),
     plannedSetupStartTime: null,
@@ -656,6 +686,7 @@ const resetForm = () => {
   orderRemainingQuantity.value = null
   orderedQuantity.value = null
   partWeightCustomized.value = false
+  runnerWeightCustomized.value = false
   cavitiesCustomized.value = false
   injectionCycleCustomized.value = false
   packagingUnitCustomized.value = false
@@ -787,8 +818,10 @@ watch(() => form.productId, async (newId, oldId) => {
     form.cavities = props.task.cavities ?? null
     cavitiesCustomized.value = false
     form.partWeightGrams = props.task.partWeightGrams ?? 0
+    form.runnerWeightGrams = props.task.runnerWeightGrams ?? 0
     form.plannedInjectionCycleSeconds = props.task.plannedInjectionCycleSeconds ?? null
     partWeightCustomized.value = false
+    runnerWeightCustomized.value = false
     injectionCycleCustomized.value = false
     form.orderId = previousOrderId
     orderOptions.value = previousOrderOptions
@@ -807,8 +840,10 @@ watch(selectedProduct, (product, previousProduct) => {
       form.cavities = selectedMoldInfo.value?.cavities ?? null
       cavitiesCustomized.value = false
       form.partWeightGrams = 0
+      form.runnerWeightGrams = 0
       form.plannedInjectionCycleSeconds = null
       partWeightCustomized.value = false
+      runnerWeightCustomized.value = false
       injectionCycleCustomized.value = false
     }
     return
@@ -818,8 +853,10 @@ watch(selectedProduct, (product, previousProduct) => {
       form.cavities = editingTask.value.cavities ?? null
       cavitiesCustomized.value = false
       form.partWeightGrams = editingTask.value.partWeightGrams ?? 0
+      form.runnerWeightGrams = editingTask.value.runnerWeightGrams ?? 0
       form.plannedInjectionCycleSeconds = editingTask.value.plannedInjectionCycleSeconds ?? null
       partWeightCustomized.value = false
+      runnerWeightCustomized.value = false
       injectionCycleCustomized.value = false
     }
     return
@@ -828,19 +865,23 @@ watch(selectedProduct, (product, previousProduct) => {
     form.cavities = product.cavities ?? selectedMoldInfo.value?.cavities ?? null
     cavitiesCustomized.value = false
     form.partWeightGrams = product.partWeightGrams ?? 0
+    form.runnerWeightGrams = product.runnerWeightGrams ?? 0
     form.plannedInjectionCycleSeconds = product.plannedInjectionCycleSeconds ?? null
     partWeightCustomized.value = false
+    runnerWeightCustomized.value = false
     injectionCycleCustomized.value = false
     return
   }
   // Первый/отложенный автовыбор не затирает значения, уже введённые менеджером.
   // Сравнение ловит и прямое присвоение form.* (без DOM-события), флаги — явный ввод 0/null.
   if (form.partWeightGrams !== (previousProduct?.partWeightGrams ?? 0)) partWeightCustomized.value = true
+  if (form.runnerWeightGrams !== (previousProduct?.runnerWeightGrams ?? 0)) runnerWeightCustomized.value = true
   if (form.plannedInjectionCycleSeconds !== (previousProduct?.plannedInjectionCycleSeconds ?? null)) {
     injectionCycleCustomized.value = true
   }
   if (!cavitiesCustomized.value) form.cavities = defaultCavities.value ?? null
   if (!partWeightCustomized.value) form.partWeightGrams = product.partWeightGrams ?? 0
+  if (!runnerWeightCustomized.value) form.runnerWeightGrams = product.runnerWeightGrams ?? 0
   if (!injectionCycleCustomized.value) {
     form.plannedInjectionCycleSeconds = product.plannedInjectionCycleSeconds ?? null
   }
@@ -853,10 +894,12 @@ watch(() => form.moldId, (moldId, previousMoldId) => {
   const product = selectedProduct.value
   form.cavities = product?.cavities ?? selectedMoldInfo.value?.cavities ?? null
   form.partWeightGrams = product?.partWeightGrams ?? 0
+  form.runnerWeightGrams = product?.runnerWeightGrams ?? 0
   form.packagingUnit = productTypes.value.find(type => type.id === selectedProductTypeId.value)?.packagingUnit ?? null
   form.plannedInjectionCycleSeconds = product?.plannedInjectionCycleSeconds ?? null
   cavitiesCustomized.value = false
   partWeightCustomized.value = false
+  runnerWeightCustomized.value = false
   packagingUnitCustomized.value = false
   injectionCycleCustomized.value = false
 })
@@ -964,6 +1007,7 @@ const populateForm = (task) => {
     planQuantity: task.planQuantity,
     cavities: task.cavities ?? null,
     partWeightGrams: task.partWeightGrams ?? 0,
+    runnerWeightGrams: task.runnerWeightGrams ?? 0,
     packagingUnit: task.packagingUnit ?? null,
     plannedDate: task.plannedDate,
     plannedSetupStartTime: task.plannedSetupStartTime ?? null,
@@ -978,6 +1022,7 @@ const populateForm = (task) => {
   })
   initialOrderId.value = task.orderId || null
   partWeightCustomized.value = false
+  runnerWeightCustomized.value = false
   cavitiesCustomized.value = false
   injectionCycleCustomized.value = false
   packagingUnitCustomized.value = false
@@ -1046,6 +1091,36 @@ const notifySaved = async (taskId, successText) => {
   else ElMessage.success(successText)
 }
 
+// BL-55: гнёзда изменили после начала выпуска — пользователь решает, пересчитать ли накопленное.
+// false — пользователь закрыл вопрос, задание не сохранено.
+const updateTaskAskingRecalculation = async (taskId, payload) => {
+  try {
+    await tasksApi.update(taskId, payload)
+    return true
+  } catch (error) {
+    const info = error?.response?.status === 409 ? error.response.data?.outputRecalculation : null
+    if (!info) throw error
+    const closedShifts = info.hasClosedShiftCycles ? ' Выпуск закрытых смен не изменится.' : ''
+    let recalculateOutput = true
+    try {
+      await ElMessageBox.confirm(
+        `Количество гнёзд изменено, а у задания уже есть выпуск. Пересчитать его? Сейчас ${info.currentQuantity} шт., `
+          + `после пересчёта — ${info.recalculatedQuantity} шт.${closedShifts}`,
+        'Пересчёт выпуска',
+        {
+          type: 'warning', distinguishCancelAndClose: true,
+          confirmButtonText: 'Пересчитать', cancelButtonText: 'Оставить как есть'
+        }
+      )
+    } catch (action) {
+      if (action !== 'cancel') return false
+      recalculateOutput = false
+    }
+    await tasksApi.update(taskId, { ...payload, recalculateOutput })
+    return true
+  }
+}
+
 const handleSubmit = async () => {
   if (!formRef.value) return
 
@@ -1066,7 +1141,7 @@ const handleSubmit = async () => {
         if ((personnelId || null) !== (editingTask.value.personnelId || null)) {
           await tasksApi.setPersonnel(editingTask.value.id, personnelId || null)
         }
-        await tasksApi.update(editingTask.value.id, updatePayload)
+        if (!await updateTaskAskingRecalculation(editingTask.value.id, updatePayload)) return
         if (form.orderId && form.orderId !== initialOrderId.value) {
           await ordersApi.setTaskOrder(editingTask.value.id, form.orderId)
         }

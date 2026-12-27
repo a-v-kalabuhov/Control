@@ -269,6 +269,7 @@ public class ShiftClosurePdfApiTests : IClassFixture<IntegrationTestFactory>
         task.Imm.Name = $"ТЕКУЩИЙ ТПА {suffix}";
         task.Product!.Name = $"ТЕКУЩЕЕ ИЗДЕЛИЕ {suffix}";
         task.Product.RunnerWeightGrams = 99;
+        task.RunnerWeightGrams = 99;
         task.PartWeightGrams = 99;
         task.PackagingUnit = 99;
         task.Cavities = 9;

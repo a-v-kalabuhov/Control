@@ -23,6 +23,7 @@ public static class ShiftServiceCollectionExtensions
         services.AddScoped<IShiftClosureService, ShiftClosureService>();
         services.AddScoped<IEffectiveStatusHistoryService, EffectiveStatusHistoryService>();
         services.AddScoped<ITaskResultsService, TaskResultsService>();
+        services.AddScoped<ITaskOutputRecalculationService, TaskOutputRecalculationService>();
         return services;
     }
 }

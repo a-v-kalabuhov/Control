@@ -37,9 +37,7 @@ public class AssignTaskTests : IClassFixture<IntegrationTestFactory>
             Cavities = 4, ProductTypeId = _factory.TestProductTypeId
         };
         db.Molds.Add(mold);
-        var product = await db.Products.FindAsync(_factory.TestProductId);
-        product!.RunnerWeightGrams = 1;
-        var task = new EntityTask { ImmId = immId, MoldId = mold.Id, ProductId = _factory.TestProductId, PlanQuantity = 50, Cavities = 2, Status = TaskStatus.Setup, IssuedAt = start, PlannedDate = DateOnly.FromDateTime(start), SetupStartedAt = start.AddMinutes(2), PartWeightGrams = 11 };
+        var task = new EntityTask { ImmId = immId, MoldId = mold.Id, ProductId = _factory.TestProductId, PlanQuantity = 50, Cavities = 2, Status = TaskStatus.Setup, IssuedAt = start, PlannedDate = DateOnly.FromDateTime(start), SetupStartedAt = start.AddMinutes(2), PartWeightGrams = 11, RunnerWeightGrams = 1 };
         db.ShiftTasks.Add(task);
         await db.SaveChangesAsync();
         return (run.Id, task.Id, immId, mold.Id);
@@ -63,7 +61,7 @@ public class AssignTaskTests : IClassFixture<IntegrationTestFactory>
         cycles.Should().OnlyContain(c => c.Cavities == 2); // рабочая гнёздовость задания, а не максимум ПФ (=4)
         var task = await db.ShiftTasks.FindAsync(taskId);
         task!.ActualQuantity.Should().Be(4); // 2 цикла × 2 гнезда
-        task.ActualMaterialWeightGrams.Should().Be(46); // 2 × (2 гнезда × 11 г + литник изделия 1 г)
+        task.ActualMaterialWeightGrams.Should().Be(46); // 2 × (2 гнезда × 11 г + литник задания 1 г)
         var run = await db.UnplannedRuns.FindAsync(runId);
         run!.AssignedTaskId.Should().Be(taskId);
         run.AssignedByUserId.Should().NotBeNull();
@@ -113,7 +111,7 @@ public class AssignTaskTests : IClassFixture<IntegrationTestFactory>
             var previousTask = await db.ShiftTasks.FindAsync(taskA);
             previousTask!.Status = TaskStatus.Completed;
             previousTask.CompletedAt = DateTime.UtcNow;
-            var t = new EntityTask { ImmId = immId, MoldId = moldId, ProductId = _factory.TestProductId, PlanQuantity = 50, Cavities = 3, Status = TaskStatus.Setup, IssuedAt = run!.StartTime, PlannedDate = DateOnly.FromDateTime(run!.StartTime), SetupStartedAt = run.ClosedAt, PartWeightGrams = 13 };
+            var t = new EntityTask { ImmId = immId, MoldId = moldId, ProductId = _factory.TestProductId, PlanQuantity = 50, Cavities = 3, Status = TaskStatus.Setup, IssuedAt = run!.StartTime, PlannedDate = DateOnly.FromDateTime(run!.StartTime), SetupStartedAt = run.ClosedAt, PartWeightGrams = 13, RunnerWeightGrams = 1 };
             db.ShiftTasks.Add(t);
             await db.SaveChangesAsync();
             taskB = t.Id;

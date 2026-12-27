@@ -133,7 +133,7 @@ describe('ProductRecipeDialog', () => {
     expect(productTypesApi.setRecipe).toHaveBeenCalledWith('type-1', 'prod-1', [
       { materialId: 'pp-1', percent: 60 },
       { materialId: 'pp-2', percent: 40 }
-    ])
+    ], 0)
     expect(wrapper.emitted('saved')).toEqual([[{ typeId: 'type-1', productId: 'prod-1' }]])
     expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([false])
   })
@@ -171,7 +171,7 @@ describe('ProductRecipeDialog', () => {
 
     document.body.querySelector('.recipe-save').click()
     await flushPromises()
-    expect(productTypesApi.setRecipe).toHaveBeenCalledWith('type-1', 'prod-1', [{ materialId: 'old-1', percent: 100 }])
+    expect(productTypesApi.setRecipe).toHaveBeenCalledWith('type-1', 'prod-1', [{ materialId: 'old-1', percent: 100 }], 0)
   })
 
   it('добавленная, но не выбранная строка не блокирует сохранение пустого рецепта', async () => {
@@ -183,7 +183,18 @@ describe('ProductRecipeDialog', () => {
     expect(wrapper.vm.canSave).toBe(true)
     document.body.querySelector('.recipe-save').click()
     await flushPromises()
-    expect(productTypesApi.setRecipe).toHaveBeenCalledWith('type-1', 'prod-1', [])
+    expect(productTypesApi.setRecipe).toHaveBeenCalledWith('type-1', 'prod-1', [], 0)
+  })
+
+  it('показывает вес литника изделия и сохраняет его вместе с рецептом (BL-55)', async () => {
+    const wrapper = mountDialog(fullRecipe)
+    await wrapper.setProps({ product: { id: 'prod-1', fullArticle: 'A.0', name: 'Деталь', recipe: [], runnerWeightGrams: 3.25 } })
+    expect(wrapper.vm.runnerWeight).toBe(3.25)
+    wrapper.vm.runnerWeight = 4.5
+    await nextTick()
+    document.body.querySelector('.recipe-save').click()
+    await flushPromises()
+    expect(productTypesApi.setRecipe).toHaveBeenCalledWith('type-1', 'prod-1', [], 4.5)
   })
 
   it('выбранный материал с percent null нельзя сохранить', async () => {

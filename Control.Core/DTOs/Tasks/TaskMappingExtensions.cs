@@ -34,6 +34,7 @@ public static class TaskMappingExtensions
             PlanQuantity = t.PlanQuantity,
             Cavities = t.Cavities,
             PartWeightGrams = t.PartWeightGrams,
+            RunnerWeightGrams = t.RunnerWeightGrams,
             PackagingUnit = t.PackagingUnit,
             ActualQuantity = t.ActualQuantity,
             ActualMaterialWeightGrams = t.ActualMaterialWeightGrams,
