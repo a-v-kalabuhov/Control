@@ -23,6 +23,7 @@ const groups = [{ type: 'plastic', total: { grams: [1000, 2500], totalGrams: 350
 const demand = (overrides = {}) => ({
   dateFrom: '2026-12-28',
   dateTo: '2027-01-03',
+  now: '2026-12-28T13:37:20',
   columns: [
     { shiftDate: '2026-12-28', shiftNumber: 1, startAt: '2026-12-28T08:00:00', endAt: '2026-12-28T20:00:00', isCurrent: true },
     { shiftDate: '2026-12-28', shiftNumber: 2, startAt: '2026-12-28T20:00:00', endAt: '2026-12-29T08:00:00', isCurrent: false }
@@ -52,13 +53,13 @@ describe('MaterialDemandView', () => {
     planningApi.getMaterialDemand.mockResolvedValue({ data: demand() })
   })
 
-  it('при открытии период определяет сервер, столбцы — даты с пометкой остатка', async () => {
+  it('при открытии период определяет сервер, столбцы — даты, у идущей смены время начала счёта', async () => {
     const w = await mountView()
 
     expect(planningApi.getMaterialDemand).toHaveBeenCalledWith({})
     expect(w.vm.dateRange).toEqual(['2026-12-28', '2027-01-03'])
     expect(find(w, 'stale-hint').exists()).toBe(false)
-    expect(w.text()).toContain('28.12.2026 (остаток)')
+    expect(w.text()).toContain('28.12.2026 (с 13:37)')
     expect(w.text()).toContain('3,5')
     expect(w.text()).toContain('без складских остатков')
   })
@@ -70,7 +71,7 @@ describe('MaterialDemandView', () => {
     w.vm.rowMode = 'imm'
     await flushPromises()
 
-    expect(w.text()).toContain('Смена 1, 08:00–20:00 (остаток)')
+    expect(w.text()).toContain('Смена 1, 08:00–20:00 (с 13:37)')
     expect(w.text()).toContain('2,5')
     expect(w.text()).toContain('ТПА-1')
     expect(w.text()).toContain('Все ТПА')

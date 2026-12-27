@@ -20,14 +20,17 @@ public static class MaterialDemandExcel
         var shifts = demand.Columns
             .Select((c, i) => new Bucket(
                 $"{MaterialDemandText.Date(c.ShiftDate)}\n{MaterialDemandText.Shift(c)}\n{MaterialDemandText.Time(c)}"
-                + Remainder(c.IsCurrent), new[] { i }))
+                + Since(c), new[] { i }))
             .ToList();
         var dates = demand.Columns
             .Select((c, i) => (Column: c, Index: i))
             .GroupBy(x => x.Column.ShiftDate)
-            .Select(g => new Bucket(MaterialDemandText.Date(g.Key) + Remainder(g.Any(x => x.Column.IsCurrent)),
+            .Select(g => new Bucket(MaterialDemandText.Date(g.Key) + string.Concat(g.Select(x => Since(x.Column))),
                 g.Select(x => x.Index).ToList()))
             .ToList();
+
+        string Since(MaterialDemandColumnDto column) =>
+            column.IsCurrent ? "\n" + MaterialDemandText.Since(demand, column) : string.Empty;
 
         using var workbook = new XLWorkbook();
         WriteSheet(workbook.Worksheets.Add("По датам"), demand, dates, byImm: false);
@@ -38,8 +41,6 @@ public static class MaterialDemandExcel
         workbook.SaveAs(stream);
         return stream.ToArray();
     }
-
-    private static string Remainder(bool isCurrent) => isCurrent ? "\n(остаток)" : string.Empty;
 
     private static void WriteSheet(IXLWorksheet sheet, MaterialDemandDto demand, IReadOnlyList<Bucket> buckets,
         bool byImm)

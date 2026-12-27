@@ -115,7 +115,7 @@
 
     <p class="text-sm text-gray-500 mt-4">
       Потребность по плану заданий, без складских остатков и без запаса на брак и наладку. Идущая смена — только
-      остаток от текущего момента
+      с указанного времени и до её конца
     </p>
 
     <TaskDetailModal v-model="taskVisible" :task="selectedTask" readonly />
@@ -125,6 +125,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
 import { planningApi } from '@/api/planning'
 import { tasksApi } from '@/api/tasks'
 import { downloadBlob } from '@/utils/downloadBlob'
@@ -151,7 +152,9 @@ const rows = computed(() => demandRows(demand.value, rowMode.value === 'imm'))
 const isStale = computed(() => !!demand.value
   && (dateRange.value?.[0] !== demand.value.dateFrom || dateRange.value?.[1] !== demand.value.dateTo))
 
-const columnLabel = (column) => column.isCurrent ? `${column.label} (остаток)` : column.label
+// Идущая смена считается с момента формирования; время — в поясе браузера.
+const columnLabel = (column) =>
+  column.isCurrent ? `${column.label} (с ${dayjs(demand.value.now).format('HH:mm')})` : column.label
 const rowClass = ({ row }) => row.isHeader ? 'font-semibold demand-header' : row.isTotal ? 'font-semibold' : ''
 
 const load = async () => {
