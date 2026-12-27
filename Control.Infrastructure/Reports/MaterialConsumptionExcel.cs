@@ -20,9 +20,17 @@ public static class MaterialConsumptionExcel
 
     public static byte[] Write(MaterialConsumptionReportDto report)
     {
+        // Одноимённые материалы разных производителей различаются только артикулом. Набор общий
+        // для обоих листов: каждый материал из Deviations есть и в Groups.
+        var repeatedNames = report.Groups.SelectMany(g => g.Materials)
+            .GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         using var workbook = new XLWorkbook();
-        WriteConsumption(workbook.Worksheets.Add("Расход"), report);
-        WriteDeviations(workbook.Worksheets.Add("Отклонение от нормы"), report);
+        WriteConsumption(workbook.Worksheets.Add("Расход"), report, repeatedNames);
+        WriteDeviations(workbook.Worksheets.Add("Отклонение от нормы"), report, repeatedNames);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
@@ -31,19 +39,13 @@ public static class MaterialConsumptionExcel
 
     // ── Расход за период ──
 
-    private static void WriteConsumption(IXLWorksheet sheet, MaterialConsumptionReportDto report)
+    private static void WriteConsumption(IXLWorksheet sheet, MaterialConsumptionReportDto report,
+        IReadOnlySet<string> repeatedNames)
     {
         WritePeriod(sheet, report);
         const int headerRow = 3;
         WriteHeader(sheet, headerRow, "Материал", "Тип", "План, кг", "Факт, кг",
             "в т. ч. предварительно, кг", "Отклонение, кг", "Отклонение, %");
-
-        // Одноимённые материалы разных производителей различаются только артикулом.
-        var repeatedNames = report.Groups.SelectMany(g => g.Materials)
-            .GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() > 1)
-            .Select(g => g.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var row = headerRow + 1;
         foreach (var group in report.Groups)
@@ -106,19 +108,14 @@ public static class MaterialConsumptionExcel
 
     // ── Отклонение от нормы ──
 
-    private static void WriteDeviations(IXLWorksheet sheet, MaterialConsumptionReportDto report)
+    private static void WriteDeviations(IXLWorksheet sheet, MaterialConsumptionReportDto report,
+        IReadOnlySet<string> repeatedNames)
     {
         WritePeriod(sheet, report);
         sheet.Cell(2, 1).Value = $"По закрытым сменам. Не закрыто смен за период: {report.UnclosedShiftCount}";
         const int headerRow = 4;
         WriteHeader(sheet, headerRow, "Материал", "Изделие", "Задание", "План, шт", "Факт, шт",
             "Норма, г/дет.", "Факт, г/дет.", "Перерасход, кг", "%", "Примечание");
-
-        var repeatedNames = report.Deviations
-            .GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() > 1)
-            .Select(g => g.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var row = headerRow + 1;
         foreach (var material in report.Deviations)

@@ -54,5 +54,5 @@ const rows = computed(() => props.groups.flatMap(group => {
     : materials
 }))
 
-const rowClass = ({ row }) => row.isGroup ? 'font-semibold bg-gray-50' : ''
+const rowClass = ({ row }) => row.isGroup ? 'font-semibold' : ''
 </script>

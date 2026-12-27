@@ -90,6 +90,9 @@ public class MaterialConsumptionReportTests : IClassFixture<IntegrationTestFacto
         var row = Row(report, seeded.PlasticId)!.Value;
         Number(row, "factGrams").Should().Be(408 + 800);
         Number(row, "preliminaryGrams").Should().Be(800);
+        // План закрытой части обрезан по ClosedAt: выпуск 09:00–10:00.
+        DeviationTask(Deviation(report, seeded.PlasticId)).GetProperty("planQuantity").GetInt64()
+            .Should().Be(240);
         report.GetProperty("warnings").EnumerateArray().Should().BeEmpty();
     }
 

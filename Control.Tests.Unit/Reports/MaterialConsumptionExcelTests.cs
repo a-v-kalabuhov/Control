@@ -192,6 +192,21 @@ public class MaterialConsumptionExcelTests
         Texts(sheet, header + 1, 10).Should().AllBe("—");
     }
 
+    [Fact]
+    public void Deviation_SameNameOnlyInGroups_StillDistinguishedByArticle()
+    {
+        var report = Report();
+        report.Groups[0].Materials.Add(new MaterialConsumptionRowDto
+        {
+            MaterialId = Guid.NewGuid(), Name = "ПП Бален", Article = "PP-2", IsActive = true
+        });
+
+        using var book = Open(report);
+        var sheet = book.Worksheet("Отклонение от нормы");
+
+        sheet.Cell(RowOf(sheet, "Материал") + 1, 1).GetString().Should().Be("ПП Бален, PP-1");
+    }
+
     // ── Помощники ──
 
     private static XLWorkbook Open(MaterialConsumptionReportDto report) =>
