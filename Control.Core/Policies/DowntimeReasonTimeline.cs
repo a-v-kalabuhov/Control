@@ -16,7 +16,7 @@ public static class DowntimeReasonTimeline
 {
     /// <summary>
     /// Делит сегменты «Простой» там, где меняется причина. Записи журнала могут пересекаться:
-    /// побеждает запись с причиной, среди таких — начатая позже.
+    /// победитель выбирается по <see cref="DowntimePriority"/>.
     /// </summary>
     public static IReadOnlyList<ReasonedSegment> Split(
         IReadOnlyList<EffectiveSegment> segments, IReadOnlyList<DowntimeInterval> downtimes)
@@ -40,9 +40,10 @@ public static class DowntimeReasonTimeline
             for (var i = 0; i < bounds.Count - 1; i++)
             {
                 var (start, end) = (bounds[i], bounds[i + 1]);
-                var reason = downtimes
-                    .Where(d => d.Start <= start && end <= d.End && !string.IsNullOrWhiteSpace(d.Reason))
-                    .MaxBy(d => d.Start)?.Reason;
+                var winner = downtimes
+                    .Where(d => d.Start <= start && end <= d.End)
+                    .MaxBy(d => new DowntimePriority(!string.IsNullOrWhiteSpace(d.Reason), d.Start));
+                var reason = string.IsNullOrWhiteSpace(winner?.Reason) ? null : winner.Reason;
 
                 if (result.Count > first && result[^1].Reason == reason)
                     result[^1] = result[^1] with { End = end };
