@@ -41,7 +41,7 @@ public class PlanningController : ControllerBase
     [HttpGet("conflicts")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<ActionResult<PlanConflictsDto>> GetConflicts(CancellationToken ct) =>
-        Ok(await _conflicts.GetAllAsync(DateTime.UtcNow, ct));
+        Ok((await _conflicts.GetAllAsync(DateTime.UtcNow, ct)).Conflicts);
 
     /// <summary>
     /// План-график цеха (PZP-07a): активные ТПА (по названию) и архивные с заданиями в окне; задания,
@@ -61,7 +61,7 @@ public class PlanningController : ControllerBase
             return BadRequest($"Период не может быть длиннее {MaxBoardDays} суток");
 
         var now = DateTime.UtcNow;
-        var conflicts = await _conflicts.GetAllAsync(now, ct);
+        var (conflicts, overdueForecasts) = await _conflicts.GetAllAsync(now, ct);
         var schedule = await _factoryClock.GetScheduleAsync(ct);
 
         // План не хранится: в EF грубый отбор по плановой дате завода с запасом,
@@ -91,7 +91,7 @@ public class PlanningController : ControllerBase
             forecasts.TryGetValue(t.Id, out var forecast);
             var timing = PlanningBoardCalculator.Build(dto.PlannedStartAt, plan,
                 new BoardTaskFacts(t.Status, t.SetupStartedAt, t.StartedAt, t.CompletedAt, t.ClosedAt),
-                forecast, now);
+                forecast, now, overdueForecasts.GetValueOrDefault(t.Id));
 
             if (!activeIds.Contains(t.Id) && !PlanningBoardCalculator.PlanOverlaps(timing.Plan, fromUtc, toUtc))
                 continue;

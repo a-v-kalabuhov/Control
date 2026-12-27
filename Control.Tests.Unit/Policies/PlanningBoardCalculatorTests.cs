@@ -70,11 +70,12 @@ public class PlanningBoardCalculatorTests
     }
 
     [Fact]
-    public void Issued_overdue_forecast_starts_after_expected_delay()
+    public void Issued_overdue_forecast_is_its_place_in_queue()
     {
-        var r = PlanningBoardCalculator.Build(Start, Plan, Facts(TaskStatus.Issued), null, At(20));
+        var r = PlanningBoardCalculator.Build(Start, Plan, Facts(TaskStatus.Issued), null, At(20),
+            new OccupancySegment(OccupancyKind.Forecast, At(200), At(290)));
 
-        r.Fact.Should().Be(new BoardFact(null, null, null, At(120), At(30)));
+        r.Fact.Should().Be(new BoardFact(null, null, null, At(290), At(200)));
         r.OverdueNotStartedSeconds.Should().Be(20 * 60);
     }
 

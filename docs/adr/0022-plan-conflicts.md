@@ -1,6 +1,6 @@
 # ADR-0022: Конфликты плана — вычисляемые, без блокировок, прогноз выполнения по стадиям
 
-- **Статус:** Accepted
+- **Статус:** Superseded by [ADR-0040](0040-plan-conflicts-overdue-queue.md)
 - **Дата:** 2026-10-20
 - **Связано:** [ADR-0014](0014-planned-start-and-issue-requires-adjuster.md), [ADR-0015](0015-app-settings-storage.md), [ADR-0017](0017-release-forecast-mean-cycle-period.md); эпик PZP-07, этап 07b (поглотил 07f)
 

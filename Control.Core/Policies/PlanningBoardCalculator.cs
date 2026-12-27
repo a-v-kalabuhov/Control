@@ -8,7 +8,7 @@ public sealed record BoardPlan(DateTime SetupStart, DateTime SetupEnd, DateTime?
 /// <summary>
 /// Фактические границы бара, UTC. <c>ForecastEnd</c> — прогноз окончания выпуска: InProgress — <see cref="ReleaseForecast"/>,
 /// Issued после планового начала и Setup — по стадиям <see cref="TaskOccupancy"/> (PZP-07b). <c>ForecastStart</c> —
-/// начало прогноза, если не «сейчас» (только Issued: наладка ожидается через <see cref="TaskOccupancy.ExpectedDelay"/>).
+/// начало прогноза, если не «сейчас» (только Issued: место в очереди просроченных <see cref="OverdueQueue"/>).
 /// </summary>
 public sealed record BoardFact(DateTime? SetupStart, DateTime? SetupEnd, DateTime? ReleaseEnd, DateTime? ForecastEnd,
                                DateTime? ForecastStart = null);
@@ -32,7 +32,8 @@ public sealed record BoardTiming(BoardPlan Plan, BoardFact Fact, long? BufferRem
 public static class PlanningBoardCalculator
 {
     public static BoardTiming Build(DateTime plannedStartUtc, TaskPlan plan, BoardTaskFacts facts,
-                                    ReleaseForecastResult? forecast, DateTime nowUtc)
+                                    ReleaseForecastResult? forecast, DateTime nowUtc,
+                                    OccupancySegment? queued = null)
     {
         var setupEnd = plannedStartUtc.AddSeconds(plan.SetupSeconds);
         DateTime? bufferEnd = plan.PlannedEndAt;
@@ -54,7 +55,7 @@ public static class PlanningBoardCalculator
         else if (facts.Status is TaskStatus.Issued or TaskStatus.Setup)
         {
             var projected = TaskOccupancy.Build(plannedStartUtc, plan,
-                    new OccupancyFacts(facts.Status, facts.SetupStartedAt), null, nowUtc)
+                    new OccupancyFacts(facts.Status, facts.SetupStartedAt), null, nowUtc, queued)
                 .FirstOrDefault(s => s.Kind == OccupancyKind.Forecast);
             if (projected is not null)
             {
