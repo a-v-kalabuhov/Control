@@ -46,6 +46,34 @@ public class UnplannedRunJournalTests : IClassFixture<IntegrationTestFactory>
         run.EndTime.Should().BeCloseTo(start.AddSeconds(120), TimeSpan.FromMicroseconds(1));
     }
 
+    [Theory]
+    [InlineData(true, 2, 60)]  // среднее — только по успешному циклу
+    [InlineData(false, 1, 0)]  // успешных нет — среднего нет
+    public async Task List_average_ignores_interrupted_cycle(bool withSuccessful, int expectedCount, double expectedAverage)
+    {
+        var immId = await _factory.CreateFreshImmAsync();
+        var start = DateTime.UtcNow.AddMinutes(-20);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            db.UnplannedRuns.Add(new UnplannedRun { ImmId = immId, StartTime = start });
+            if (withSuccessful)
+                db.ImmCycles.Add(new ImmCycle { ImmId = immId, TaskId = null, StartTime = start, EndTime = start.AddSeconds(60), DurationSeconds = 60, IsSuccessful = true });
+            db.ImmCycles.Add(new ImmCycle { ImmId = immId, TaskId = null, StartTime = start.AddSeconds(60), EndTime = start.AddSeconds(960), DurationSeconds = 900, IsSuccessful = false });
+            await db.SaveChangesAsync();
+        }
+
+        var client = _factory.CreateClient();
+        var token = await AuthHelper.GetTokenAsync(client, "test_manager", "Manager123!");
+        AuthHelper.SetBearerToken(client, token!);
+        var list = await client.GetFromJsonAsync<List<UnplannedRunDto>>($"/api/unplanned-runs?immId={immId}");
+
+        var run = list!.Single();
+        run.CycleCount.Should().Be(expectedCount);
+        run.AvgCycleDuration.Should().Be(expectedAverage);
+        run.EndTime.Should().BeCloseTo(start.AddSeconds(960), TimeSpan.FromMicroseconds(1));
+    }
+
     [Fact]
     public async Task Candidates_returns_only_same_imm_adjacent_tasks()
     {

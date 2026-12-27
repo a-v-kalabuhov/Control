@@ -28,7 +28,8 @@ public class ImmListReleaseForecastTests : IClassFixture<IntegrationTestFactory>
 
     /// Задание: план 100, факт 40, 2 гнезда, эталон 60 с; три закрытых цикла по 20 с,
     /// паузы 10 с, null, 10 с (среднее 10 с) и один открытый цикл.
-    private async Task<Guid> SeedAsync(TaskStatus status)
+    /// <paramref name="successful"/> успешных закрытых циклов и, по запросу, прерванный (900 с, ADR-0041).
+    private async Task<Guid> SeedAsync(TaskStatus status, int successful = 3, bool withInterrupted = false)
     {
         var immId = await _factory.CreateFreshImmAsync();
         var t0 = DateTime.UtcNow.AddMinutes(-10);
@@ -46,7 +47,7 @@ public class ImmListReleaseForecastTests : IClassFixture<IntegrationTestFactory>
         db.ShiftTasks.Add(task);
         await db.SaveChangesAsync();
         int?[] pauses = [10_000, null, 10_000];
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < successful; i++)
         {
             var start = t0.AddSeconds(i * 30);
             db.ImmCycles.Add(new ImmCycle
@@ -60,6 +61,14 @@ public class ImmListReleaseForecastTests : IClassFixture<IntegrationTestFactory>
             ImmId = immId, TaskId = task.Id, MoldId = mold.Id, StartTime = t0.AddSeconds(90), EndTime = null,
             PauseDurationMs = 50_000, Cavities = 2, IsSuccessful = true // открытый — в среднее не входит
         });
+        if (withInterrupted)
+        {
+            db.ImmCycles.Add(new ImmCycle
+            {
+                ImmId = immId, TaskId = task.Id, MoldId = mold.Id, StartTime = t0.AddMinutes(-20), EndTime = t0.AddMinutes(-5),
+                DurationSeconds = 900, PauseDurationMs = 400_000, Cavities = 2, IsSuccessful = false
+            });
+        }
         await db.SaveChangesAsync();
         return immId;
     }
@@ -76,6 +85,29 @@ public class ImmListReleaseForecastTests : IClassFixture<IntegrationTestFactory>
         dto.ReleaseRatePerHour.Should().Be(240m);
         dto.ReleaseForecastAt.Should().NotBeNull();
         dto.ReleaseForecastAt!.Value.Should().BeCloseTo(before.AddSeconds(900), TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task Interrupted_cycle_does_not_affect_rate_forecast_and_average()
+    {
+        var immId = await SeedAsync(TaskStatus.InProgress, withInterrupted: true);
+
+        var dto = await GetImmFromListAsync(immId);
+
+        dto.ReleaseRatePerHour.Should().Be(240m); // как без прерванного: 20 + 10 = 30 с
+        dto.AvgCycleTime.Should().Be(20m);
+        dto.CycleCount.Should().Be(5); // счётчик считает все: 3 успешных + прерванный + открытый
+    }
+
+    [Fact]
+    public async Task Interrupted_cycle_does_not_count_towards_minimum_for_mean_period()
+    {
+        var immId = await SeedAsync(TaskStatus.InProgress, successful: 2, withInterrupted: true);
+
+        var dto = await GetImmFromListAsync(immId);
+
+        // успешных два (< 3) → эталон 60 с: 2 × 3600 / 60 = 120 шт/ч
+        dto.ReleaseRatePerHour.Should().Be(120m);
     }
 
     [Fact]

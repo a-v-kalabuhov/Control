@@ -27,10 +27,11 @@ public class ReleaseForecastService : IReleaseForecastService
             return new Dictionary<Guid, ReleaseForecastResult>();
 
         var inProgressIds = inputs.Select(i => i.Id).ToList();
-        // Открытые циклы (EndTime = null) в среднее не входят; null-паузы (наладка, простой, порог)
-        // AVG пропускает — ADR-0017.
+        // В среднее входят только успешные закрытые циклы: открытые и прерванные (закрыты в Alarm)
+        // не отражают темп — ADR-0041. null-паузы (наладка, простой, порог) AVG пропускает — ADR-0017.
         var stats = await _context.ImmCycles
-            .Where(c => c.TaskId.HasValue && inProgressIds.Contains(c.TaskId.Value) && c.EndTime != null)
+            .Where(c => c.TaskId.HasValue && inProgressIds.Contains(c.TaskId.Value)
+                && c.IsSuccessful && c.EndTime != null)
             .GroupBy(c => c.TaskId!.Value)
             .Select(g => new
             {
