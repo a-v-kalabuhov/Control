@@ -81,4 +81,32 @@ public class TaskPeriodPlanTests
         TaskPeriodPlan.Calculate(new Interval(DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc), DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc)),
             int.MaxValue, int.MaxValue, 1, H(0), H(24)).Should().BeInRange(0, int.MaxValue);
     }
+
+    [Fact]
+    public void CumulativeQuantity_GrowsByShotsAndStopsAtPlanAndReleaseEnd()
+    {
+        var r = new Interval(S, S.AddMinutes(10));
+        int N(int plan, double minutes) => TaskPeriodPlan.CumulativeQuantity(r, plan, 4, 60, S.AddMinutes(minutes));
+        N(10, -1).Should().Be(0);
+        N(10, 1).Should().Be(4);
+        N(10, 3).Should().Be(10);        // 12 шт по нормативу, план 10
+        N(1000, 60).Should().Be(40);     // выпуск закончился через 10 минут
+    }
+
+    [Fact]
+    public void CalculateAmount_SumOfPartsEqualsWhole_ForQuantityAndMass()
+    {
+        // N: 4 → 8 → 10; W = N×98 + ⌈N/4⌉×8
+        var r = new Interval(S, H(1));
+        TaskPlanAmount A(double from, double to) => TaskPeriodPlan.CalculateAmount(
+            r, 10, 4, 60, 98m, 8m, S.AddMinutes(from), S.AddMinutes(to));
+        var parts = new[] { A(0, 1), A(1, 2), A(2, 3), A(3, 60) };
+        parts.Select(p => p.Quantity).Should().Equal(4, 4, 2, 0);
+        A(0, 60).Should().Be(new TaskPlanAmount(10, 1004m));
+        parts.Sum(p => p.MassGrams).Should().Be(1004m);
+    }
+
+    [Fact]
+    public void CalculateAmount_NoRelease_Zero() =>
+        TaskPeriodPlan.CalculateAmount(null, 10, 4, 60, 98m, 8m, S, H(1)).Should().Be(new TaskPlanAmount(0, 0m));
 }
