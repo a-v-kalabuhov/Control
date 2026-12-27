@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -21,14 +22,17 @@ public class TasksController : ControllerBase
     private readonly IFactoryClock _factoryClock;
     private readonly IPlanningDefaultsService _planningDefaults;
     private readonly ITaskResultsService _taskResults;
+    private readonly ITaskOutputRecalculationService _outputRecalculation;
 
     public TasksController(ControlDbContext context, IFactoryClock factoryClock,
-                           IPlanningDefaultsService planningDefaults, ITaskResultsService taskResults)
+                           IPlanningDefaultsService planningDefaults, ITaskResultsService taskResults,
+                           ITaskOutputRecalculationService outputRecalculation)
     {
         _context = context;
         _factoryClock = factoryClock;
         _planningDefaults = planningDefaults;
         _taskResults = taskResults;
+        _outputRecalculation = outputRecalculation;
     }
 
     /// <summary>
@@ -303,6 +307,7 @@ public class TasksController : ControllerBase
 
         var schedule = await _factoryClock.GetScheduleAsync();
         task.SetPartWeight(request.PartWeightGrams ?? product.PartWeightGrams);
+        task.SetRunnerWeight(request.RunnerWeightGrams ?? product.RunnerWeightGrams);
         task.SetPackagingUnit(request.ClearPackagingUnit
             ? null
             : request.PackagingUnit ?? product.ProductType!.PackagingUnit);
@@ -355,6 +360,7 @@ public class TasksController : ControllerBase
         if (task == null)
             return NotFound();
         var previousPartWeight = task.PartWeightGrams;
+        var previousRunnerWeight = task.RunnerWeightGrams;
         var previousCavities = task.Cavities;
         var defaultCavities = task.Product?.Cavities ?? task.Mold.Cavities;
         var productChanged = false;
@@ -376,6 +382,7 @@ public class TasksController : ControllerBase
                 task.Product = product;
                 task.ApplyRecipe(product.RecipeIngredients);
                 task.SetPartWeight(product.PartWeightGrams);
+                task.SetRunnerWeight(product.RunnerWeightGrams);
                 defaultCavities = product.Cavities ?? task.Mold.Cavities;
                 task.Cavities = defaultCavities;
             }
@@ -391,6 +398,8 @@ public class TasksController : ControllerBase
 
         if (request.PartWeightGrams.HasValue)
             task.SetPartWeight(request.PartWeightGrams.Value);
+        if (request.RunnerWeightGrams.HasValue)
+            task.SetRunnerWeight(request.RunnerWeightGrams.Value);
         if (request.ClearPackagingUnit)
             task.SetPackagingUnit(null);
         else if (request.PackagingUnit.HasValue)
@@ -435,14 +444,39 @@ public class TasksController : ControllerBase
             task.SetReleaseBuffer(request.ReleaseBufferFixedMinutes ?? task.ReleaseBufferFixedMinutes,
                                   request.ReleaseBufferPercent ?? task.ReleaseBufferPercent);
         }
-        if (productChanged || task.PartWeightGrams != previousPartWeight)
+        // BL-55: гнёзда изменили, а у задания уже есть выпуск — решает пользователь: пересчитать или оставить.
+        if (task.Cavities != previousCavities && request.RecalculateOutput != false)
         {
-            // Веса не снапшотятся в каждый цикл: смена изделия или веса детали пересчитывает весь
+            var preview = await _outputRecalculation.PreviewAsync(task);
+            if (preview.HasChanges)
+            {
+                if (request.RecalculateOutput is null)
+                    return Conflict(new
+                    {
+                        message = "У задания уже есть выпуск, посчитанный по прежнему числу гнёзд",
+                        outputRecalculation = new
+                        {
+                            currentQuantity = task.ActualQuantity,
+                            recalculatedQuantity = preview.OutputQuantity,
+                            hasClosedShiftCycles = preview.HasProtectedCycles
+                        }
+                    });
+
+                await _outputRecalculation.SaveWithRecalculationAsync(
+                    task, previousCavities, User.FindFirstValue(ClaimTypes.NameIdentifier));
+                return NoContent();
+            }
+        }
+
+        if (productChanged || task.PartWeightGrams != previousPartWeight
+            || task.RunnerWeightGrams != previousRunnerWeight)
+        {
+            // Веса не снапшотятся в каждый цикл: смена изделия или веса пересчитывает весь
             // накопленный расход, иначе карточка разойдётся с отчётом и последующим откатом циклов.
             task.ActualMaterialWeightGrams = await _context.ImmCycles
                 .Where(c => c.TaskId == task.Id && c.IsSuccessful && c.EndTime != null)
                 .GroupBy(c => c.TaskId)
-                .Select(g => g.Sum(c => c.Cavities * task.PartWeightGrams + task.Product!.RunnerWeightGrams))
+                .Select(g => g.Sum(c => c.Cavities * task.PartWeightGrams + task.RunnerWeightGrams))
                 .FirstOrDefaultAsync();
         }
         await _context.SaveChangesAsync();

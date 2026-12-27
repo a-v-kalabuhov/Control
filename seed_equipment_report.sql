@@ -284,7 +284,7 @@ END $$;
 
 -- Снапшоты веса заданий и выпуск — из изделий и фактических циклов
 UPDATE "ShiftTasks" t
-SET "PartWeightGrams" = p."PartWeightGrams"
+SET "PartWeightGrams" = p."PartWeightGrams", "RunnerWeightGrams" = p."RunnerWeightGrams"
 FROM "Products" p
 WHERE p."Id" = t."ProductId";
 
@@ -292,11 +292,10 @@ UPDATE "ShiftTasks" t
 SET "ActualQuantity"            = q.qty,
     "DefectQuantity"            = (q.qty * random() * 0.02)::int,
     "PlanQuantity"              = GREATEST(ceil(q.qty * (0.95 + random() * 0.15) / 100) * 100, 100)::int,
-    "ActualMaterialWeightGrams" = round(q.qty * t."PartWeightGrams" + q.n * p."RunnerWeightGrams", 2)
+    "ActualMaterialWeightGrams" = round(q.qty * t."PartWeightGrams" + q.n * t."RunnerWeightGrams", 2)
 FROM (SELECT "TaskId", count(*) FILTER (WHERE "IsSuccessful") AS n, sum("Cavities") FILTER (WHERE "IsSuccessful") AS qty
-      FROM "ImmCycles" WHERE "TaskId" IS NOT NULL GROUP BY "TaskId") q,
-     "Products" p
-WHERE q."TaskId" = t."Id" AND p."Id" = t."ProductId";
+      FROM "ImmCycles" WHERE "TaskId" IS NOT NULL GROUP BY "TaskId") q
+WHERE q."TaskId" = t."Id";
 
 ANALYZE;
 

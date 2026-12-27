@@ -29,7 +29,7 @@ export const productTypesApi = {
     return apiClient.delete(`/producttypes/${typeId}/products/${productId}`)
   },
   // BL-36: заменить рецепт изделия целиком (порядок массива = порядок строк рецепта)
-  setRecipe(typeId, productId, ingredients) {
-    return apiClient.put(`/producttypes/${typeId}/products/${productId}/recipe`, { ingredients })
+  setRecipe(typeId, productId, ingredients, runnerWeightGrams) {
+    return apiClient.put(`/producttypes/${typeId}/products/${productId}/recipe`, { ingredients, runnerWeightGrams })
   }
 }

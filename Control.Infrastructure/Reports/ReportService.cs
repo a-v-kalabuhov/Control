@@ -111,10 +111,9 @@ public class ReportService : IReportService
             .OrderBy(t => t.SetupStartedAt)
             .ToListAsync(ct);
 
-        // Задания циклов и их изделия — для расхода сырья.
+        // Задания циклов — для расхода сырья.
         var cycleTaskIds = cycles.Where(c => c.TaskId != null).Select(c => c.TaskId!.Value).Distinct().ToList();
         var cycleTasks = await _context.ShiftTasks
-            .Include(t => t.Product)
             .Where(t => cycleTaskIds.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, ct);
 
@@ -164,12 +163,12 @@ public class ReportService : IReportService
             }
         }
 
-        // Расход сырья — только по циклам с заданием: вес детали — рабочая копия задания,
-        // литник — параметр изделия задания. Сирота-цикл не знает изделия и расхода не даёт.
+        // Расход сырья — только по циклам с заданием: веса детали и литника —
+        // рабочие копии задания (BL-55). Сирота-цикл не знает изделия и расхода не даёт.
         decimal rawGrams = 0;
         foreach (var c in cycles)
             if (c.TaskId is Guid taskId && cycleTasks.TryGetValue(taskId, out var cycleTask))
-                rawGrams += cycleTask.PartWeightGrams * c.Cavities + cycleTask.Product!.RunnerWeightGrams;
+                rawGrams += cycleTask.PartWeightGrams * c.Cavities + cycleTask.RunnerWeightGrams;
         var rawMaterialKg = rawGrams / 1000m;
 
         var moldNames = tasks.Select(t => t.Mold?.Name).Where(n => !string.IsNullOrEmpty(n)).Distinct().ToList();

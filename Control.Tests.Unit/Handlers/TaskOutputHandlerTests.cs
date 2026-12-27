@@ -26,13 +26,14 @@ public class TaskOutputHandlerTests
         var mold = new Mold { Name = "M", FormId = Guid.NewGuid().ToString(), Cavities = 2 };
         var product = new Core.Entities.Product
         {
-            ProductTypeId = Guid.NewGuid(), Article = "0", Name = "P", FullArticle = "T.0", RunnerWeightGrams = 5m
+            ProductTypeId = Guid.NewGuid(), Article = "0", Name = "P", FullArticle = "T.0", RunnerWeightGrams = 50m
         };
         var imm = new Imm { Id = immId, Name = "IMM", IsActive = true };
         var task = new EntityTask
         {
             ImmId = immId, MoldId = mold.Id, Mold = mold, ProductId = product.Id, Product = product,
-            Imm = imm, PlanQuantity = 1000, Status = EntityTaskStatus.InProgress, PartWeightGrams = 10m
+            Imm = imm, PlanQuantity = 1000, Status = EntityTaskStatus.InProgress, PartWeightGrams = 10m,
+            RunnerWeightGrams = 5m // считается копия задания, а не вес изделия
         };
         db.AddRange(mold, product, imm, task);
         await db.SaveChangesAsync();

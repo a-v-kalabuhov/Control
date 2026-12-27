@@ -185,7 +185,22 @@ public class TaskPartWeightApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
-    public async Task UpdateProductRunner_RecalculatesAccumulatedMaterialForTasks()
+    public async Task CreateTask_CopiesProductRunnerWeight_ExplicitValueWins()
+    {
+        var (immId, moldId, productId, _) = await SeedAsync(10m);
+        var client = await ClientAsync();
+        var request = CreateRequest(immId, moldId, productId);
+
+        var copied = await (await client.PostAsJsonAsync("/api/tasks", request)).Content.ReadFromJsonAsync<TaskDto>(JsonOptions);
+        request.RunnerWeightGrams = 1.5m;
+        var explicitValue = await (await client.PostAsJsonAsync("/api/tasks", request)).Content.ReadFromJsonAsync<TaskDto>(JsonOptions);
+
+        copied!.RunnerWeightGrams.Should().Be(3m);
+        explicitValue!.RunnerWeightGrams.Should().Be(1.5m);
+    }
+
+    [Fact]
+    public async Task UpdateProductRunner_DoesNotChangeExistingTask()
     {
         var (immId, moldId, productId, typeId) = await SeedAsync(10m);
         var client = await ClientAsync();
@@ -198,7 +213,127 @@ public class TaskPartWeightApiTests : IClassFixture<IntegrationTestFactory>
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         var updated = await client.GetFromJsonAsync<TaskDto>($"/api/tasks/{task.Id}", JsonOptions);
-        updated!.ActualMaterialWeightGrams.Should().Be(25m);
+        updated!.RunnerWeightGrams.Should().Be(3m);
+        updated.ActualMaterialWeightGrams.Should().Be(23m);
+    }
+
+    [Fact]
+    public async Task UpdateTaskRunner_RecalculatesMaterial_ForClosedTask()
+    {
+        var (immId, moldId, productId, _) = await SeedAsync(10m);
+        var client = await ClientAsync();
+        var created = await client.PostAsJsonAsync("/api/tasks", CreateRequest(immId, moldId, productId));
+        var task = await created.Content.ReadFromJsonAsync<TaskDto>(JsonOptions);
+        await SeedSuccessfulCycleAsync(immId, moldId, task!.Id, storedWeight: 23m);
+        (await client.PostAsJsonAsync($"/api/tasks/{task.Id}/close", new { closeReason = "тест" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{task.Id}",
+            new UpdateTaskRequestDto { RunnerWeightGrams = 5m });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var updated = await client.GetFromJsonAsync<TaskDto>($"/api/tasks/{task.Id}", JsonOptions);
+        updated!.ActualMaterialWeightGrams.Should().Be(25m); // 2 детали × 10 г + литник 5 г
+    }
+
+    [Fact]
+    public async Task UpdateTaskRunner_Negative_BadRequest()
+    {
+        var (immId, moldId, productId, _) = await SeedAsync(10m);
+        var client = await ClientAsync();
+        var created = await client.PostAsJsonAsync("/api/tasks", CreateRequest(immId, moldId, productId));
+        var task = await created.Content.ReadFromJsonAsync<TaskDto>(JsonOptions);
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{task!.Id}",
+            new UpdateTaskRequestDto { RunnerWeightGrams = -1m });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task SetProductRecipe_ChangesRunnerWeight_OnlyWhenPassed()
+    {
+        var (_, _, productId, typeId) = await SeedAsync(10m);
+        var client = await ClientAsync();
+        var url = $"/api/producttypes/{typeId}/products/{productId}/recipe";
+
+        var kept = await (await client.PutAsJsonAsync(url, new { ingredients = Array.Empty<object>() }))
+            .Content.ReadFromJsonAsync<ProductDto>(JsonOptions);
+        var changed = await (await client.PutAsJsonAsync(url, new { ingredients = Array.Empty<object>(), runnerWeightGrams = 7.5m }))
+            .Content.ReadFromJsonAsync<ProductDto>(JsonOptions);
+        var negative = await client.PutAsJsonAsync(url, new { ingredients = Array.Empty<object>(), runnerWeightGrams = -1m });
+
+        kept!.RunnerWeightGrams.Should().Be(3m);
+        changed!.RunnerWeightGrams.Should().Be(7.5m);
+        negative.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    private async Task<Guid> SeedTaskWithOutputAsync(HttpClient client, int defectQuantity = 0)
+    {
+        var (immId, moldId, productId, _) = await SeedAsync(10m);
+        var created = await client.PostAsJsonAsync("/api/tasks", CreateRequest(immId, moldId, productId));
+        var task = await created.Content.ReadFromJsonAsync<TaskDto>(JsonOptions);
+        await SeedSuccessfulCycleAsync(immId, moldId, task!.Id, storedWeight: 23m);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+        var stored = await db.ShiftTasks.FindAsync(task.Id);
+        stored!.ActualQuantity = 2;
+        stored.DefectQuantity = defectQuantity;
+        await db.SaveChangesAsync();
+        return task.Id;
+    }
+
+    [Fact]
+    public async Task ChangeCavities_WithOutput_AsksAndSavesNothing()
+    {
+        var client = await ClientAsync();
+        var taskId = await SeedTaskWithOutputAsync(client);
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{taskId}",
+            new UpdateTaskRequestDto { Cavities = 1, Note = "не сохраняется" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var info = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("outputRecalculation");
+        info.GetProperty("currentQuantity").GetInt32().Should().Be(2);
+        info.GetProperty("recalculatedQuantity").GetInt32().Should().Be(1);
+        info.GetProperty("hasClosedShiftCycles").GetBoolean().Should().BeFalse();
+        var task = await client.GetFromJsonAsync<TaskDto>($"/api/tasks/{taskId}", JsonOptions);
+        task!.Cavities.Should().Be(2);
+        task.Note.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(true, 1, 14)]  // 1 деталь × 10 г + литник 4 г
+    [InlineData(false, 2, 24)] // циклы остались по 2 детали, вес литника изменён
+    public async Task ChangeCavities_AppliesUserChoice(bool recalculate, int quantity, int material)
+    {
+        var client = await ClientAsync();
+        var taskId = await SeedTaskWithOutputAsync(client);
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{taskId}",
+            new UpdateTaskRequestDto { Cavities = 1, RunnerWeightGrams = 4m, RecalculateOutput = recalculate });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var task = await client.GetFromJsonAsync<TaskDto>($"/api/tasks/{taskId}", JsonOptions);
+        task!.Cavities.Should().Be(1);
+        task.RunnerWeightGrams.Should().Be(4m);
+        task.ActualQuantity.Should().Be(quantity);
+        task.ActualMaterialWeightGrams.Should().Be(material);
+    }
+
+    [Fact]
+    public async Task ChangeCavities_RecalculatedOutputBelowDefect_BadRequestAndNothingChanges()
+    {
+        var client = await ClientAsync();
+        var taskId = await SeedTaskWithOutputAsync(client, defectQuantity: 2);
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{taskId}",
+            new UpdateTaskRequestDto { Cavities = 1, RecalculateOutput = true });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var task = await client.GetFromJsonAsync<TaskDto>($"/api/tasks/{taskId}", JsonOptions);
+        task!.Cavities.Should().Be(2);
+        task.ActualQuantity.Should().Be(2);
     }
 
     [Fact]

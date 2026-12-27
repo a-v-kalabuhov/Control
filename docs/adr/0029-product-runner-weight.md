@@ -1,6 +1,6 @@
 # ADR-0029. Вес литника принадлежит изделию
 
-- Status: Accepted
+- Status: Accepted; п. 2–3 — Superseded by [ADR-0043](0043-task-runner-weight-and-output-recalculation.md)
 - Date: 2026-11-18
 - Related: [ADR-0024](0024-part-weight-product-task-snapshot.md), [ADR-0020](0020-product-types-and-products.md), [ADR-0001](0001-imm-cycle-cavities-snapshot.md)
 

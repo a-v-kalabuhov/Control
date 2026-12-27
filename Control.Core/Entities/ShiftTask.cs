@@ -20,6 +20,9 @@ public class ShiftTask : BaseEntity
     /// <summary>Вес одной детали, граммы. Копия веса изделия; правится менеджером в любом статусе (PZP-24).</summary>
     public decimal PartWeightGrams { get; set; }
 
+    /// <summary>Вес литника за смыкание, граммы. Копия веса изделия; правится менеджером в любом статусе (BL-55).</summary>
+    public decimal RunnerWeightGrams { get; set; }
+
     /// <summary>Тарная единица, штук. Копия умолчания типа изделия; правится менеджером в любом статусе (PZP-29).</summary>
     public int? PackagingUnit { get; set; }
     public Control.Core.Enums.TaskStatus Status { get; set; } = Control.Core.Enums.TaskStatus.Planned;
@@ -315,6 +318,14 @@ public class ShiftTask : BaseEntity
         if (weightGrams < 0)
             throw new DomainException("Вес детали должен быть неотрицательным");
         PartWeightGrams = weightGrams;
+    }
+
+    /// <summary>BL-55: изменить вес литника. Разрешено в любом статусе, включая архивные задания.</summary>
+    public void SetRunnerWeight(decimal weightGrams)
+    {
+        if (weightGrams < 0)
+            throw new DomainException("Вес литника должен быть неотрицательным");
+        RunnerWeightGrams = weightGrams;
     }
 
     /// <summary>PZP-29: изменить или очистить тарную единицу. Разрешено в любом статусе.</summary>

@@ -63,6 +63,16 @@
       <span class="text-sm" :class="sumClass">{{ sumText }}</span>
     </div>
 
+    <div class="mt-3 flex items-center gap-2">
+      <span class="text-sm">Вес литника, г</span>
+      <el-input-number
+        v-model="runnerWeight"
+        data-test="recipe-runner-weight"
+        :min="0" :precision="2" :step="0.1" :value-on-clear="0"
+        controls-position="right"
+      />
+    </div>
+
     <el-alert
       v-if="noPlastic"
       type="error"
@@ -105,6 +115,7 @@ const visible = computed({
 const MAX_ROWS = 8
 
 const rows = ref([])
+const runnerWeight = ref(0)
 const materials = ref([])
 const saving = ref(false)
 
@@ -115,6 +126,7 @@ const title = computed(() => (props.product
 // Открытие/смена изделия — строки из рецепта изделия.
 watch(() => [props.modelValue, props.product], () => {
   if (!props.modelValue) return
+  runnerWeight.value = props.product?.runnerWeightGrams ?? 0
   rows.value = (props.product?.recipe ?? []).map(r => ({
     materialId: r.materialId,
     materialType: r.materialType,
@@ -211,7 +223,7 @@ async function save() {
   try {
     const ingredients = selectedRows.value
       .map(r => ({ materialId: r.materialId, percent: Number(r.percent) }))
-    await productTypesApi.setRecipe(typeId, productId, ingredients)
+    await productTypesApi.setRecipe(typeId, productId, ingredients, runnerWeight.value)
     ElMessage.success('Рецепт сохранён')
     emit('saved', { typeId, productId })
     // Пока запрос шёл, диалог могли закрыть и открыть для другого изделия.

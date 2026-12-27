@@ -56,22 +56,6 @@ public class ProductTypesController : ControllerBase
         return inOrders.Concat(inTasks).ToHashSet();
     }
 
-    private async Task RecalculateMaterialForProductAsync(Guid productId, decimal runnerWeight)
-    {
-        var totals = await _context.ImmCycles
-            .Where(c => c.Task!.ProductId == productId && c.IsSuccessful && c.EndTime != null)
-            .GroupBy(c => new { c.TaskId, c.Task!.PartWeightGrams })
-            .Select(g => new
-            {
-                TaskId = g.Key.TaskId!.Value,
-                Weight = g.Sum(c => c.Cavities * g.Key.PartWeightGrams + runnerWeight)
-            })
-            .ToDictionaryAsync(x => x.TaskId, x => x.Weight);
-        var tasks = await _context.ShiftTasks.Where(t => t.ProductId == productId).ToListAsync();
-        foreach (var task in tasks)
-            task.ActualMaterialWeightGrams = totals.GetValueOrDefault(task.Id);
-    }
-
     private static string? ProductAttributeError(decimal? weight, decimal? runnerWeight, int? injectionCycle)
     {
         if (weight is < 0)
@@ -374,7 +358,6 @@ public class ProductTypesController : ControllerBase
         var attributeError = ProductAttributeError(request.PartWeightGrams, request.RunnerWeightGrams, request.PlannedInjectionCycleSeconds);
         if (attributeError != null)
             return BadRequest(attributeError);
-        var previousRunnerWeight = product.RunnerWeightGrams;
 
         if (request.Article != null)
         {
@@ -405,8 +388,6 @@ public class ProductTypesController : ControllerBase
             product.PartWeightGrams = request.PartWeightGrams.Value;
         if (request.RunnerWeightGrams.HasValue)
             product.RunnerWeightGrams = request.RunnerWeightGrams.Value;
-        if (product.RunnerWeightGrams != previousRunnerWeight)
-            await RecalculateMaterialForProductAsync(product.Id, product.RunnerWeightGrams);
         if (request.ClearCavities)
             product.Cavities = null;
         else if (request.Cavities.HasValue && request.Cavities.Value != product.Cavities)
@@ -445,6 +426,10 @@ public class ProductTypesController : ControllerBase
     public async Task<ActionResult<ProductDto>> SetProductRecipe(
         Guid id, Guid productId, [FromBody] SetProductRecipeRequestDto request)
     {
+        var attributeError = ProductAttributeError(null, request.RunnerWeightGrams, null);
+        if (attributeError != null)
+            return BadRequest(attributeError);
+
         // Текущие строки рецепта нужны: SetRecipe согласует их по материалу (иначе дубль по уникальному индексу).
         var product = await _context.Products.Include(p => p.RecipeIngredients)
             .FirstOrDefaultAsync(p => p.Id == productId && p.ProductTypeId == id);
@@ -468,6 +453,8 @@ public class ProductTypesController : ControllerBase
 
         var existing = product.RecipeIngredients.Select(i => i.MaterialId).ToHashSet();
         product.SetRecipe(rows, existing);
+        if (request.RunnerWeightGrams.HasValue)
+            product.RunnerWeightGrams = request.RunnerWeightGrams.Value;
         await _context.SaveChangesAsync();
 
         // Материалы уже отслеживаются контекстом — навигации новых строк проставлены fix-up-ом.

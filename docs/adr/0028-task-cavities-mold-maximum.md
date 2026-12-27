@@ -1,6 +1,6 @@
 # ADR-0028. Рабочая гнёздность задания ограничена максимумом ПФ
 
-- Status: Accepted
+- Status: Accepted; запрет пересчёта в п. 5 — Superseded by [ADR-0043](0043-task-runner-weight-and-output-recalculation.md)
 - Date: 2026-11-18
 - Supersedes: [ADR-0025](0025-cavities-mold-product-task.md)
 - Related: [ADR-0001](0001-imm-cycle-cavities-snapshot.md), [ADR-0023](0023-product-defaults-and-task-copy.md), [ADR-0024](0024-part-weight-product-task-snapshot.md)

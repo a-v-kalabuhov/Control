@@ -16,6 +16,8 @@ public class CreateTaskRequestDto
     public int? Cavities { get; set; }
     /// <summary>Вес детали, г; null — скопировать из изделия (PZP-24).</summary>
     public decimal? PartWeightGrams { get; set; }
+    /// <summary>Вес литника, г; null — скопировать из изделия (BL-55).</summary>
+    public decimal? RunnerWeightGrams { get; set; }
     /// <summary>Тарная единица, шт.; null — скопировать из типа изделия (PZP-29).</summary>
     public int? PackagingUnit { get; set; }
     /// <summary>Явно не копировать тарную единицу типа и оставить значение пустым.</summary>

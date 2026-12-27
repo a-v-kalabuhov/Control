@@ -326,18 +326,18 @@ DECLARE
                                  (SELECT t0 FROM _cfg) - interval '2 hours');
 BEGIN
   SELECT * INTO m FROM _mold WHERE n = p_mold;
-  SELECT pr."Id", pr."PartWeightGrams", pr."Cavities", pr."PlannedInjectionCycleSeconds" AS inj, pt."PackagingUnit"
+  SELECT pr."Id", pr."PartWeightGrams", pr."RunnerWeightGrams", pr."Cavities", pr."PlannedInjectionCycleSeconds" AS inj, pt."PackagingUnit"
     INTO p
     FROM "Products" pr JOIN "ProductTypes" pt ON pt."Id" = pr."ProductTypeId"
    WHERE pr."ProductTypeId" = m.type_id AND pr."IsActive"
    ORDER BY random() LIMIT 1;
   INSERT INTO "ShiftTasks" ("Id","ImmId","MoldId","ProductId","PersonnelId","PlanQuantity","Cavities","ActualQuantity",
-                            "ActualMaterialWeightGrams","PartWeightGrams","Status","WorkMode","PlannedFullCycleSeconds",
+                            "ActualMaterialWeightGrams","PartWeightGrams","RunnerWeightGrams","Status","WorkMode","PlannedFullCycleSeconds",
                             "PlannedInjectionCycleSeconds","DefectQuantity","PlannedDate","PlannedSetupStartTime",
                             "PlannedSetupMinutes","ReleaseBufferFixedMinutes","ReleaseBufferPercent","PackagingUnit",
                             "IssuedAt","SetupStartedAt","MoldVerifiedAt","StartedAt","CompletedAt","ClosedAt",
                             "CreatedAt","UpdatedAt")
-  VALUES (v_id, p_imm, m.id, p."Id", p_adj, p_plan, COALESCE(p."Cavities", m.cav), 0, 0, p."PartWeightGrams",
+  VALUES (v_id, p_imm, m.id, p."Id", p_adj, p_plan, COALESCE(p."Cavities", m.cav), 0, 0, p."PartWeightGrams", p."RunnerWeightGrams",
           p_status, p_mode, m.ct, COALESCE(p.inj, m.inj), 0,
           loc::date, loc::time, 90, 30, 10, p."PackagingUnit",
           p_issued, p_setup,
@@ -640,11 +640,10 @@ END $$;
 UPDATE "ShiftTasks" t
 SET "ActualQuantity"            = q.qty,
     "DefectQuantity"            = CASE WHEN t."Status" IN (3, 4) THEN (q.qty * random() * 0.02)::int ELSE 0 END,
-    "ActualMaterialWeightGrams" = round(q.qty * t."PartWeightGrams" + q.n * p."RunnerWeightGrams", 2)
+    "ActualMaterialWeightGrams" = round(q.qty * t."PartWeightGrams" + q.n * t."RunnerWeightGrams", 2)
 FROM (SELECT "TaskId", count(*) FILTER (WHERE "IsSuccessful") AS n, COALESCE(sum("Cavities") FILTER (WHERE "IsSuccessful"), 0) AS qty
-      FROM "ImmCycles" WHERE "TaskId" IS NOT NULL GROUP BY "TaskId") q,
-     "Products" p
-WHERE q."TaskId" = t."Id" AND p."Id" = t."ProductId";
+      FROM "ImmCycles" WHERE "TaskId" IS NOT NULL GROUP BY "TaskId") q
+WHERE q."TaskId" = t."Id";
 
 -- Ресурс ПФ — от фактических смыканий (как в отчёте «Активы цеха»: успешные циклы за всё время)
 UPDATE "Molds" m

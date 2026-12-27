@@ -18,6 +18,7 @@ public class TaskDto
     public int PlanQuantity { get; set; }
     public int Cavities { get; set; }
     public decimal PartWeightGrams { get; set; }
+    public decimal RunnerWeightGrams { get; set; }
     public int? PackagingUnit { get; set; }
     public int ActualQuantity { get; set; }
     public decimal ActualMaterialWeightGrams { get; set; }
