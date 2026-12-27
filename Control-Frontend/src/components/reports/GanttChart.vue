@@ -15,6 +15,8 @@ import { ref, onMounted, onUnmounted, watch } from 'vue'
 import * as echarts from 'echarts'
 import dayjs from 'dayjs'
 import { REPORT_STATUS, REPORT_STATUS_KEYS } from '@/constants/effectiveStatus'
+import { NO_REASON_LABEL } from '@/utils/statusRows'
+import { escapeHtml } from '@/utils/escapeHtml'
 
 const props = defineProps({
   data: {
@@ -152,7 +154,8 @@ const initChart = () => {
         dayjs(t.start).valueOf(),
         dayjs(t.end).valueOf(),
         t.type,
-        imm.immId
+        imm.immId,
+        t.reasonName ?? null
       ])
     })
   })
@@ -163,13 +166,15 @@ const initChart = () => {
   const option = {
     tooltip: {
       formatter: (params) => {
-        const [name, start, end, type] = params.value
+        const [name, start, end, type, , reasonName] = params.value
+        // Причину вводят в справочнике, а подсказка — HTML.
+        const reason = type === 'Downtime' ? `: ${escapeHtml(reasonName || NO_REASON_LABEL)}` : ''
         const totalSec = Math.round((end - start) / 1000)
         const h = Math.floor(totalSec / 3600)
         const m = Math.floor((totalSec % 3600) / 60)
         const s = totalSec % 60
         const duration = [h && `${h} ч.`, m && `${m} мин.`, (!h && !m) || s ? `${s} сек.` : ''].filter(Boolean).join(' ')
-        return `${name}<br/>${statusMeta(type).label}<br/>${dayjs(start).format('HH:mm:ss')} — ${dayjs(end).format('HH:mm:ss')} (${duration})<br/><span style="color:#9ca3af">Клик — показать в таблице</span>`
+        return `${name}<br/>${statusMeta(type).label}${reason}<br/>${dayjs(start).format('HH:mm:ss')} — ${dayjs(end).format('HH:mm:ss')} (${duration})<br/><span style="color:#9ca3af">Клик — показать в таблице</span>`
       }
     },
     grid: {

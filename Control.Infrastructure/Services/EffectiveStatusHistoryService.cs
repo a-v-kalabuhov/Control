@@ -35,7 +35,7 @@ public class EffectiveStatusHistoryService : IEffectiveStatusHistoryService
         var downtimeRows = await _context.Events
             .Where(e => ids.Contains(e.ImmId) && e.EventType == EventType.Downtime
                         && e.StartTime < toUtc && (e.EndTime == null || e.EndTime > fromUtc))
-            .Select(e => new { e.ImmId, e.StartTime, e.EndTime })
+            .Select(e => new { e.ImmId, e.StartTime, e.EndTime, e.ReasonName })
             .ToListAsync(ct);
 
         var result = new Dictionary<Guid, EffectiveStatusInputs>(ids.Count);
@@ -61,7 +61,7 @@ public class EffectiveStatusHistoryService : IEffectiveStatusHistoryService
 
             var downtimes = downtimeRows
                 .Where(d => d.ImmId == id)
-                .Select(d => new Interval(d.StartTime, ClampEnd(d.EndTime)))
+                .Select(d => new DowntimeInterval(d.StartTime, ClampEnd(d.EndTime), d.ReasonName))
                 .ToList();
 
             result[id] = new EffectiveStatusInputs(raw, tasks, downtimes);

@@ -1,10 +1,4 @@
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
+import { escapeHtml } from './escapeHtml'
 
 /**
  * Собирает самодостаточный HTML-документ для окна печати QR-кода.

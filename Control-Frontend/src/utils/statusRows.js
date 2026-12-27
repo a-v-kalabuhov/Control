@@ -3,22 +3,30 @@ import { REPORT_STATUS, REPORT_STATUS_KEYS } from '@/constants/effectiveStatus'
 
 // Строки таблицы статусов «Картины рабочего дня» из сегментов диаграммы (timeline ТПА).
 
+// Подпись простоя без причины — одна для таблицы статусов, диаграммы и сводной таблицы.
+export const NO_REASON_LABEL = 'Причина не указана'
+
 const toMs = (v) => (typeof v === 'number' ? v : dayjs(v).valueOf())
 
 // Обрезка по [periodStart, periodEnd) — поля графика ±30 мин в таблицу не попадают,
-// склейка соседних сегментов одного типа без разрыва. Время — в мс.
+// склейка соседних сегментов одного типа (и одной причины простоя) без разрыва. Время — в мс.
 export function buildStatusRows(timeline, periodStart, periodEnd) {
   const from = toMs(periodStart)
   const to = toMs(periodEnd)
   const clipped = (timeline ?? [])
-    .map(s => ({ type: s.type, start: Math.max(toMs(s.start), from), end: Math.min(toMs(s.end), to) }))
+    .map(s => ({
+      type: s.type,
+      start: Math.max(toMs(s.start), from),
+      end: Math.min(toMs(s.end), to),
+      ...(s.type === 'Downtime' && { reasonName: s.reasonName ?? null })
+    }))
     .filter(s => s.end > s.start)
     .sort((a, b) => a.start - b.start)
 
   const rows = []
   for (const s of clipped) {
     const prev = rows[rows.length - 1]
-    if (prev && prev.type === s.type && prev.end === s.start) prev.end = s.end
+    if (prev && prev.type === s.type && prev.reasonName === s.reasonName && prev.end === s.start) prev.end = s.end
     else rows.push({ ...s })
   }
   // Целые секунды от начала периода (как на бэкенде): длительность сходится с показанными временами и суммами.

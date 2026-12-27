@@ -54,6 +54,15 @@ describe('DailyReportView — эффективные состояния', () => 
     expect(w.find('[data-test="efficiency"]').text()).toBe('46%')
   })
 
+  it('простои по причинам: без причины — «Причина не указана»', async () => {
+    const w = await mountWithReport([item({
+      downtimeDetails: [{ reasonName: 'Нет сырья', durationSeconds: 6000 }, { reasonName: null, durationSeconds: 1200 }]
+    })])
+
+    expect(w.text()).toContain('Нет сырья: 100 мин')
+    expect(w.text()).toContain('Причина не указана: 20 мин')
+  })
+
   it('эффективность null → «—»', async () => {
     const w = await mountWithReport([item({ efficiency: null })])
 

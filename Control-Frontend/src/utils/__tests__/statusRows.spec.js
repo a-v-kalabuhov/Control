@@ -25,6 +25,14 @@ describe('buildStatusRows', () => {
     expect(rows.map(r => [r.type, r.durationSeconds])).toEqual([['Production', 7200], ['Setup', 300]])
   })
 
+  it('простои с разными причинами не склеивает, с одинаковой — склеивает; причина остаётся в строке', () => {
+    const down = (from, to, reasonName) => ({ ...seg('Downtime', from, to), reasonName })
+    const rows = buildStatusRows(
+      [down('08:00', '09:00', 'Нет сырья'), down('09:00', '10:00', 'Нет сырья'), down('10:00', '11:00', null)],
+      iso('08:00'), iso('16:00'))
+    expect(rows.map(r => [r.reasonName, r.durationSeconds])).toEqual([['Нет сырья', 7200], [null, 3600]])
+  })
+
   it('не склеивает одинаковые сегменты с разрывом', () => {
     const rows = buildStatusRows(
       [seg('Production', '08:00', '09:00'), seg('Production', '09:01', '10:00')],

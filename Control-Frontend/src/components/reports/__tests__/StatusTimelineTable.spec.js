@@ -49,6 +49,19 @@ describe('StatusTimelineTable', () => {
     expect(cells).not.toContain('07:30:00')
   })
 
+  it('причина — только у простоя; без причины — «Причина не указана»', async () => {
+    const w = await mountTable([{
+      immId: 'a', immName: 'ТПА-1', timeline: [
+        seg('Production', '08:00', '09:00'),
+        { ...seg('Downtime', '09:00', '10:00'), reasonName: 'Нет сырья' },
+        { ...seg('Downtime', '10:00', '16:00'), reasonName: null }
+      ]
+    }])
+
+    expect(w.find('.el-table__header').text()).toContain('Причина')
+    expect(w.findAll('[data-test="row-reason"]').map(c => c.text())).toEqual(['', 'Нет сырья', 'Причина не указана'])
+  })
+
   it('идущий период: конец последнего сегмента — «сейчас»', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(dayjs('2026-10-01 10:00').toDate())

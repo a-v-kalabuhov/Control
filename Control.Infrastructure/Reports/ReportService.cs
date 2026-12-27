@@ -117,19 +117,13 @@ public class ReportService : IReportService
             .Where(t => cycleTaskIds.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, ct);
 
-        // События за период (для детализации простоев)
-        var events = await _context.Events
-            .Where(e => e.ImmId == imm.Id
-                && e.StartTime >= periodStart && e.StartTime < periodEnd)
-            .Include(e => e.Reason)
-            .ToListAsync(ct);
-
         // Хронология эффективного состояния за окно графика; дыры в сырой истории — «Нет данных»,
         // как в «Производительности оборудования».
         var segments = EffectiveStatusTimeline.Build(
             inputs.Raw, inputs.Tasks, inputs.Downtimes, period.TimelineStart, timelineEnd, gapAsNoData: true);
-        var timeline = segments
-            .Select(s => new TimelineItemDto { Start = s.Start, End = s.End, Type = s.EffectiveStatus })
+        var reasoned = DowntimeReasonTimeline.Split(segments, inputs.Downtimes);
+        var timeline = reasoned
+            .Select(s => new TimelineItemDto { Start = s.Start, End = s.End, Type = s.EffectiveStatus, ReasonName = s.Reason })
             .ToList();
 
         // Часы — по периоду (смена/сутки) до «сейчас»; та же раскладка, что в «Производительности».
@@ -144,24 +138,10 @@ public class ReportService : IReportService
         // Выработка — по снапшоту гнёздности каждого цикла (ImmCycle.Cavities), не по текущим справочникам или заданию.
         var actualQuantity = cycles.Sum(c => c.Cavities);
 
-        // Детализация простоев по причинам
-        var downtimeDetails = new List<DowntimeDetailDto>();
-        foreach (var evt in events.Where(e => e.EventType == EventType.Downtime))
-        {
-            var existing = downtimeDetails.FirstOrDefault(d => d.ReasonName == evt.ReasonName);
-            if (existing != null)
-            {
-                existing.DurationSeconds += evt.DurationSeconds;
-            }
-            else
-            {
-                downtimeDetails.Add(new DowntimeDetailDto
-                {
-                    ReasonName = evt.ReasonName ?? "Неизвестно",
-                    DurationSeconds = evt.DurationSeconds
-                });
-            }
-        }
+        // Простои по причинам — из той же хронологии, поэтому сумма равна часам «Простой».
+        var downtimeDetails = DowntimeReasonTimeline.SumByReason(reasoned, periodStart, aggregateEnd)
+            .Select(d => new DowntimeDetailDto { ReasonName = d.Reason, DurationSeconds = d.Seconds })
+            .ToList();
 
         // Расход сырья — только по циклам с заданием: веса детали и литника —
         // рабочие копии задания (BL-55). Сирота-цикл не знает изделия и расхода не даёт.

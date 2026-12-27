@@ -46,6 +46,13 @@
         <el-table-column label="Длительность" width="130" align="right">
           <template #default="{ row }">{{ formatDuration(row.durationSeconds) }}</template>
         </el-table-column>
+        <el-table-column label="Причина" min-width="200">
+          <template #default="{ row }">
+            <span data-test="row-reason" :class="{ 'text-gray-400': !row.reasonName }">
+              {{ row.type === 'Downtime' ? row.reasonName || NO_REASON_LABEL : '' }}
+            </span>
+          </template>
+        </el-table-column>
       </el-table>
       <div v-else data-test="no-data" class="text-gray-400 text-sm py-2">Нет данных за период</div>
     </el-collapse-item>
@@ -55,7 +62,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { REPORT_STATUS } from '@/constants/effectiveStatus'
-import { buildStatusRows, summarizeStatusRows, isCutAtNow, formatDuration, formatPoint, findEpisodeIndex } from '@/utils/statusRows'
+import { buildStatusRows, summarizeStatusRows, isCutAtNow, formatDuration, formatPoint, findEpisodeIndex, NO_REASON_LABEL } from '@/utils/statusRows'
 
 // Таблица статусов «Картины рабочего дня»: по группе на ТПА, строки — за период отчёта
 // (смена/сутки, без полей ±30 мин диаграммы), сводка в заголовке совпадает с часами сводной таблицы.

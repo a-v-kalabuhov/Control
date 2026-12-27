@@ -6,7 +6,7 @@ namespace Control.Core.Interfaces;
 public record EffectiveStatusInputs(
     IReadOnlyList<RawSegment> Raw,
     IReadOnlyList<TaskInterval> Tasks,
-    IReadOnlyList<Interval> Downtimes);
+    IReadOnlyList<DowntimeInterval> Downtimes);
 
 /// <summary>
 /// Сбор историзированных рядов (сырой статус, интервалы заданий, простои) для реконструкции

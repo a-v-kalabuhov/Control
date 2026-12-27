@@ -105,6 +105,64 @@ public class DailyReportEffectiveStatusTests : IClassFixture<IntegrationTestFact
     }
 
     [Fact]
+    public async Task Downtime_ReasonInTimeline_AndTotalsClippedToPeriod_MatchDowntimeHours()
+    {
+        Guid immId;
+        DateTime d0;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            var tzId = db.Shifts.OrderBy(s => s.StartMinutes).Select(s => s.TimeZoneId).FirstOrDefault()
+                       ?? "Europe/Moscow";
+            d0 = TimeZoneInfo.ConvertTimeToUtc(Date, TimeZoneInfo.FindSystemTimeZoneById(tzId));
+            DateTime H(double h) => d0.AddHours(h);
+
+            var imm = new Core.Entities.Imm { Name = $"IMM-{Guid.NewGuid():N}", TemplateId = _factory.TestTemplateId, IsActive = true };
+            var mold = new Mold { Name = "M-reason", FormId = $"FORM-{Guid.NewGuid():N}", Cavities = 1, IsActive = true, ProductTypeId = _factory.TestProductTypeId };
+            db.Imms.Add(imm);
+            db.Molds.Add(mold);
+            await db.SaveChangesAsync();
+
+            db.ShiftTasks.Add(new ShiftTask
+            {
+                ImmId = imm.Id, MoldId = mold.Id, ProductId = _factory.TestProductId, PlanQuantity = 100, Cavities = 1, Status = TaskStatus.Completed,
+                SetupStartedAt = H(-6), StartedAt = H(-5), CompletedAt = H(30)
+            });
+            db.ImmStatusHistory.Add(new ImmStatusHistory { ImmId = imm.Id, Status = ImmStatus.Idle, ChangedAt = H(-6), EndedAt = H(30) });
+            Event Downtime(double from, double? to, string? reason) => new()
+            {
+                ImmId = imm.Id, EventType = EventType.Downtime, StartTime = H(from), EndTime = to is { } t ? H(t) : null, ReasonName = reason
+            };
+            db.Events.AddRange(
+                Downtime(-2, 1, "Нет сырья"),   // начат до суток отчёта
+                Downtime(3, 4, null),
+                Downtime(5, 7, null),
+                Downtime(6, 6.5, "Поломка"),    // пересекается с записью без причины
+                Downtime(20, null, "Нет сырья")); // не закрыт
+            await db.SaveChangesAsync();
+            immId = imm.Id;
+        }
+
+        var client = _factory.CreateClient();
+        var token = await AuthHelper.GetTokenAsync(client, "test_manager", "Manager123!");
+        AuthHelper.SetBearerToken(client, token!);
+
+        var daily = (await client.GetFromJsonAsync<DailyReportDto>(
+            $"/api/reports/daily?date={Date:yyyy-MM-dd}&immId={immId}"))!;
+        var item = daily.ImmData.Should().ContainSingle().Subject;
+
+        item.Timeline.Where(t => t.Type == EffectiveStatus.Downtime)
+            .Select(t => ((t.Start - d0).TotalHours, (t.End - d0).TotalHours, t.ReasonName))
+            .Should().Equal(
+                (0, 1, "Нет сырья"), (3, 4, null), (5, 6, null), (6, 6.5, "Поломка"), (6.5, 7, null), (20, 24, "Нет сырья"));
+        item.Timeline.Where(t => t.Type != EffectiveStatus.Downtime).Should().OnlyContain(t => t.ReasonName == null);
+
+        item.DowntimeDetails.Select(d => (d.ReasonName, d.DurationSeconds)).Should().Equal(
+            ("Нет сырья", 5 * 3600), (null, 9000), ("Поломка", 1800));
+        item.DowntimeDetails.Sum(d => d.DurationSeconds).Should().Be(item.Seconds[EffectiveStatus.Downtime]);
+    }
+
+    [Fact]
     public async Task ExcelExport_HasEffectiveStatusHourColumns()
     {
         var client = _factory.CreateClient();
