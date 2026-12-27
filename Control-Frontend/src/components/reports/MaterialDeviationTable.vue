@@ -14,10 +14,10 @@
       style="width: 100%"
       @row-click="openTask"
     >
-      <el-table-column label="Материал / изделие / задание" min-width="300">
+      <el-table-column label="Материал / изделие / задание" min-width="300" class-name="tree-column">
         <template #default="{ row }">
           <template v-if="row.level === 'empty'">—</template>
-          <span v-else class="inline-block align-top">
+          <span v-else class="min-w-0">
             <span class="block">{{ row.label }}</span>
             <span v-if="row.article" class="block text-xs text-gray-500">{{ row.article }}</span>
             <span v-if="row.hasManualOutput" class="block text-xs text-yellow-600" data-test="manual-output">
@@ -78,3 +78,17 @@ const openTask = (row) => {
   if (row.level === 'task') emit('open-task', row.taskId)
 }
 </script>
+
+<style scoped>
+/* Отступ, стрелка и подпись — в один ряд: длинная подпись переносится внутри своей колонки, а не под отступ */
+:deep(td.tree-column .cell) {
+  display: flex;
+  align-items: flex-start;
+}
+
+:deep(td.tree-column .el-table__indent),
+:deep(td.tree-column .el-table__placeholder),
+:deep(td.tree-column .el-table__expand-icon) {
+  flex-shrink: 0;
+}
+</style>
