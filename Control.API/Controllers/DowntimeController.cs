@@ -222,13 +222,19 @@ public class DowntimeController : ControllerBase
     /// <summary>
     /// История событий (аварии, простои, наладки)
     /// </summary>
+    /// <param name="immId">Только этот ТПА.</param>
+    /// <param name="eventType">Только события этого типа.</param>
+    /// <param name="from">Начало периода: событие ещё не завершено или завершилось позже этого момента.</param>
+    /// <param name="to">Конец периода (не включается): событие началось раньше этого момента.</param>
+    /// <param name="withoutReason"><c>true</c> — только записи без причины.</param>
     [HttpGet("events")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Adjuster},{Roles.Observer}")]
     public async Task<ActionResult<IEnumerable<EventDto>>> GetEvents(
         [FromQuery] Guid? immId = null,
         [FromQuery] string? eventType = null,
         [FromQuery] DateTime? from = null,
-        [FromQuery] DateTime? to = null)
+        [FromQuery] DateTime? to = null,
+        [FromQuery] bool withoutReason = false)
     {
         if (from.HasValue) from = DateTime.SpecifyKind(from.Value, DateTimeKind.Utc);
         if (to.HasValue)   to   = DateTime.SpecifyKind(to.Value,   DateTimeKind.Utc);
@@ -243,9 +249,11 @@ public class DowntimeController : ControllerBase
         if (!string.IsNullOrEmpty(eventType))
             query = query.Where(e => e.EventType.ToString() == eventType);
         if (from.HasValue)
-            query = query.Where(e => e.StartTime >= from.Value);
+            query = query.Where(e => e.EndTime == null || e.EndTime > from.Value);
         if (to.HasValue)
-            query = query.Where(e => e.StartTime <= to.Value);
+            query = query.Where(e => e.StartTime < to.Value);
+        if (withoutReason)
+            query = query.Where(e => e.ReasonId == null);
 
         var events = await query.OrderByDescending(e => e.StartTime).ToListAsync();
 
