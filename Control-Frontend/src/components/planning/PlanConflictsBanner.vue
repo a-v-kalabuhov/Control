@@ -32,21 +32,13 @@
 import { ref, computed } from 'vue'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import { CONFLICT_KIND_COLORS, taskRefLabel, conflictLine } from '@/utils/planConflicts'
+import { plural } from '@/utils/plural'
 
 // Баннер «N заданий требуют корректировки» на Гантте (PZP-07b); клик по строке — задание на доске и его карточка.
 defineEmits(['select'])
 
 const store = usePlanConflictsStore()
 const expanded = ref(false)
-
-// 1 задание / 2 задания / 5 заданий
-function plural(n, one, few, many) {
-  const m10 = n % 10
-  const m100 = n % 100
-  if (m10 === 1 && m100 !== 11) return one
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few
-  return many
-}
 
 const title = computed(() => {
   const n = store.taskCount
