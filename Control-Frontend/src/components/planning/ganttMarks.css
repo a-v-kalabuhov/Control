@@ -1,0 +1,25 @@
+/* Обозначения план-графика: общие для диаграммы (GanttTaskPair) и легенды (GanttLegend). Цвет статуса — в --c. */
+/* Конфликты плана (PZP-07b): красная рамка — конфликт плана, оранжевая — отклонения */
+.pair--conflict-plan { outline: 2px solid #f56c6c; outline-offset: 1px; border-radius: 2px; }
+.pair--conflict-deviation { outline: 2px solid #e6a23c; outline-offset: 1px; border-radius: 2px; }
+
+.seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+/* План — контур цвета статуса; наладка светлее, буфер штрихом */
+.seg--plan-setup { background: color-mix(in srgb, var(--c) 20%, white); border: 1px solid var(--c); }
+.seg--plan-release { background: color-mix(in srgb, var(--c) 45%, white); border: 1px solid var(--c); }
+.seg--plan-buffer {
+  border: 1px dashed var(--c);
+  background: repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--c) 25%, white) 4px 8px);
+}
+/* Факт — заливка; прогноз штрихом; остаток буфера — цвет буфера; перерасход — красный */
+.seg--fact-setup { background: color-mix(in srgb, var(--c) 55%, white); }
+.seg--fact-release { background: var(--c); }
+.seg--fact-forecast {
+  background: repeating-linear-gradient(45deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 30%, white) 4px 8px);
+}
+.seg--fact-remaining { background: color-mix(in srgb, var(--c) 25%, white); border: 1px dashed var(--c); }
+.seg--fact-overrun { background: #f56c6c; }

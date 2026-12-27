@@ -19,6 +19,8 @@
 
     <PlanConflictsBanner @select="openConflictTask" />
 
+    <GanttLegend class="mb-3" />
+
     <el-card v-loading="loading && !board" class="overflow-x-auto">
       <GanttBoard
         v-if="board"
@@ -50,6 +52,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import PlanConflictsBanner from '@/components/planning/PlanConflictsBanner.vue'
 import GanttBoard from '@/components/planning/GanttBoard.vue'
+import GanttLegend from '@/components/planning/GanttLegend.vue'
 import TaskDetailModal from '@/views/tasks/TaskDetailModal.vue'
 import TaskFormModal from '@/views/tasks/TaskFormModal.vue'
 import IssueTaskDialog from '@/views/tasks/IssueTaskDialog.vue'
