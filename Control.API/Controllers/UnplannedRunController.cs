@@ -298,9 +298,11 @@ public class UnplannedRunController : ControllerBase
             ? q.Where(c => c.TaskId == null || c.TaskId == assignedTaskId.Value)
             : q.Where(c => c.TaskId == null);
 
-        var list = await q.Select(c => new { c.EndTime, c.DurationSeconds }).ToListAsync();
+        var list = await q.Select(c => new { c.EndTime, c.DurationSeconds, c.IsSuccessful }).ToListAsync();
         if (list.Count == 0)
             return new Aggregates(0, null, 0);
-        return new Aggregates(list.Count, list.Max(c => c.EndTime), list.Average(c => c.DurationSeconds));
+        // Количество и конец эпизода — по всем закрытым циклам, среднее — только по успешным (ADR-0041)
+        var average = list.Where(c => c.IsSuccessful).Select(c => (double)c.DurationSeconds).DefaultIfEmpty(0).Average();
+        return new Aggregates(list.Count, list.Max(c => c.EndTime), average);
     }
 }
