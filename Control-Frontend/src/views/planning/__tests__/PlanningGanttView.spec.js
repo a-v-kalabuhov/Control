@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import PlanningGanttView from '../PlanningGanttView.vue'
 import GanttBoard from '@/components/planning/GanttBoard.vue'
+import GanttLegend from '@/components/planning/GanttLegend.vue'
 import TaskDetailModal from '@/views/tasks/TaskDetailModal.vue'
 import { useTasksStore } from '@/stores/tasks'
 
@@ -54,6 +55,15 @@ describe('PlanningGanttView', () => {
     expect(new Date(to)).toEqual(new Date(2026, 9, 19))
     expect(w.text()).toContain('ТПА-1')
     expect(w.text()).toContain('12.10.2026 — 18.10.2026')
+  })
+
+  it('показывает легенду диаграммы вне прокручиваемой карточки', async () => {
+    const w = mountView()
+    await flushPromises()
+
+    const legend = w.findComponent(GanttLegend)
+    expect(legend.exists()).toBe(true)
+    expect(legend.element.closest('.overflow-x-auto')).toBeNull()
   })
 
   it('«→» сдвигает на неделю вперёд', async () => {
