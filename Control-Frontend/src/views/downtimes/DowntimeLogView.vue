@@ -23,12 +23,15 @@
         <el-form-item label="ТПА">
           <el-select v-model="filters.immId" placeholder="Все машины" clearable class="w-48">
             <el-option
-              v-for="imm in imms"
+              v-for="imm in immOptions"
               :key="imm.id"
-              :label="imm.name"
+              :label="imm.isActive ? imm.name : `${imm.name} (архив)`"
               :value="imm.id"
             />
           </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-checkbox v-model="filters.withoutReason">Без причины</el-checkbox>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="loadEvents">Найти</el-button>
@@ -116,11 +119,15 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute, onBeforeRouteUpdate } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { downtimeApi } from '@/api/downtime'
 import { immApi } from '@/api/imm'
 import { usePermissions } from '@/composables/usePermissions'
+import { parseDateRange } from '@/utils/reportFilters'
+
+const route = useRoute()
 
 // Observer — только чтение (BL-43); запись защищена на бэкенде
 const { canAccess } = usePermissions()
@@ -128,13 +135,20 @@ const canEdit = computed(() => canAccess(['Admin', 'Manager']))
 
 const loading = ref(false)
 const events = ref([])
-const imms = ref([])
+const allImms = ref([])
 const reasons = ref([])
 
+const today = () => dayjs().format('YYYY-MM-DD')
+
 const filters = reactive({
-  dateRange: [dayjs().format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
-  immId: null
+  dateRange: [today(), today()],
+  immId: null,
+  withoutReason: false
 })
+
+// Архивный ТПА попадает в список, только если на него ведёт адрес
+const addressImmId = ref(null)
+const immOptions = computed(() => allImms.value.filter(i => i.isActive || i.id === addressImmId.value))
 
 const editDialog = reactive({
   visible: false,
@@ -143,19 +157,48 @@ const editDialog = reactive({
   saving: false
 })
 
-onMounted(async () => {
-  // Причины нужны только диалогу правки
-  await Promise.all([loadImms(), loadEvents(), ...(canEdit.value ? [loadReasons()] : [])])
-})
+// null — список не загрузился: проверить ТПА из адреса нечем, он берётся как есть
+let immsLoaded
+let addressRequest = 0
 
 const loadImms = async () => {
   try {
-    const response = await immApi.getList({ isActive: true })
-    imms.value = response.data
+    const response = await immApi.getList()
+    allImms.value = response.data
+    return response.data
   } catch {
     ElMessage.error('Ошибка загрузки ТПА')
+    return null
   }
 }
+
+// Фильтры берутся из адреса целиком: чего в нём нет, то сбрасывается на значение по умолчанию
+const applyQuery = async (query) => {
+  const request = ++addressRequest
+  loading.value = true
+  const imms = await immsLoaded
+  if (request !== addressRequest) return
+  const { immId } = query
+  const known = typeof immId === 'string' && (!imms || imms.some(i => i.id === immId))
+  addressImmId.value = known ? immId : null
+  filters.immId = addressImmId.value
+  filters.dateRange = parseDateRange(query) ?? [today(), today()]
+  filters.withoutReason = query.withoutReason === 'true'
+  await loadEvents()
+}
+
+onMounted(() => {
+  immsLoaded = loadImms()
+  applyQuery(route.query)
+  // Причины нужны только диалогу правки
+  if (canEdit.value) loadReasons()
+})
+
+// Не watch(route.query): он сработал бы и при уходе со страницы.
+// Без await: переход не должен ждать загрузки.
+onBeforeRouteUpdate((to) => {
+  applyQuery(to.query)
+})
 
 const loadReasons = async () => {
   try {
@@ -166,22 +209,34 @@ const loadReasons = async () => {
   }
 }
 
+// Ответы могут прийти не в порядке запросов: показывается только ответ на последний
+let eventsRequest = 0
+// «Без причины» того поиска, чей результат в таблице: флажок могли изменить и не нажать «Найти»
+let shownWithoutReason = false
+
 const loadEvents = async () => {
+  const request = ++eventsRequest
+  const { withoutReason } = filters
   loading.value = true
   try {
     const params = { eventType: 'Downtime' }
     if (filters.dateRange?.length === 2) {
-      params.from = filters.dateRange[0]
-      params.to = filters.dateRange[1] + 'T23:59:59'
+      // Сутки — в поясе браузера: конец периода — начало дня после последнего
+      const [from, to] = filters.dateRange
+      params.from = dayjs(from).startOf('day').toISOString()
+      params.to = dayjs(to).add(1, 'day').startOf('day').toISOString()
     }
     if (filters.immId) params.immId = filters.immId
+    if (withoutReason) params.withoutReason = true
 
     const response = await downtimeApi.getEvents(params)
+    if (request !== eventsRequest) return
     events.value = response.data
+    shownWithoutReason = withoutReason
   } catch {
-    ElMessage.error('Ошибка загрузки журнала простоев')
+    if (request === eventsRequest) ElMessage.error('Ошибка загрузки журнала простоев')
   } finally {
-    loading.value = false
+    if (request === eventsRequest) loading.value = false
   }
 }
 
@@ -200,7 +255,10 @@ const saveReason = async () => {
   try {
     const response = await downtimeApi.updateEvent(editDialog.event.id, { reasonId: editDialog.reasonId })
     const idx = events.value.findIndex(e => e.id === editDialog.event.id)
-    if (idx !== -1) events.value[idx] = response.data
+    if (idx !== -1) {
+      if (shownWithoutReason && response.data.reasonId) events.value.splice(idx, 1)
+      else events.value[idx] = response.data
+    }
     editDialog.visible = false
     ElMessage.success('Причина обновлена')
   } catch {

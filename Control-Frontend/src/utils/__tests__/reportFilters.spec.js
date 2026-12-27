@@ -48,6 +48,7 @@ describe('parseReportFilters', () => {
   it.each([
     [{ dateFrom: '2026-02-31', dateTo: '2026-03-05' }],
     [{ dateFrom: 'abc', dateTo: '2026-12-05' }],
+    [{ dateFrom: 'Invalid Date', dateTo: 'Invalid Date' }],
     [{ dateFrom: '2026-12-01' }],
     [{ dateTo: '2026-12-05' }],
     [{ dateFrom: '2026-12-10', dateTo: '2026-12-05' }],
