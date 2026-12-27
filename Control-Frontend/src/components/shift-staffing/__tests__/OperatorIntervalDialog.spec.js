@@ -277,6 +277,13 @@ describe('OperatorIntervalDialog', () => {
     expect(shiftStaffingApi[apiMethod]).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['create', 'finish', 'edit'])('%s: ширина диалога не превышает экран', async mode => {
+    wrapper = await mountDialog({ ...finishProps, mode })
+
+    expect(wrapper.findComponent({ name: 'ElDialog' }).props('width'))
+      .toBe('min(480px, calc(100vw - 32px))')
+  })
+
   it('canEdit=false блокирует mutation controls', async () => {
     wrapper = await mountDialog({
       canEdit: false, initialInterval: { assignedAt: '2026-11-18T06:00:00Z', unassignedAt: null }

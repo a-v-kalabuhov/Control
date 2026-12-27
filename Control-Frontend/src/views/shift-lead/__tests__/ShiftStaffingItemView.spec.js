@@ -682,6 +682,51 @@ describe('ShiftStaffingItemView', () => {
     expect(shiftStaffingApi.deleteOperatorAssignment).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['переход на другую смену', async () => {
+      useRoute().params.itemId = 'item-b'
+      await nextTick()
+    }],
+    ['уход с экрана', async () => {
+      wrapper.unmount()
+      wrapper = null
+    }]
+  ])('%s закрывает открытое подтверждение удаления', async (_, leave) => {
+    vi.spyOn(ElMessageBox, 'confirm').mockReturnValue(deferred().promise)
+    const close = vi.spyOn(ElMessageBox, 'close').mockImplementation(() => {})
+    shiftStaffingApi.item.mockImplementation(async itemId => ({
+      data: detail({ shift: summary({ itemId }) })
+    }))
+    wrapper = mountView()
+    await flushPromises()
+    await clickDelete(wrapper)
+    expect(close).not.toHaveBeenCalled()
+
+    await leave()
+    await flushPromises()
+
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('без открытого подтверждения чужие окна не закрываются', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const close = vi.spyOn(ElMessageBox, 'close').mockImplementation(() => {})
+    shiftStaffingApi.item.mockImplementation(async itemId => ({
+      data: detail({ shift: summary({ itemId }) })
+    }))
+    wrapper = mountView()
+    await flushPromises()
+    await clickDelete(wrapper)
+
+    useRoute().params.itemId = 'item-b'
+    await nextTick()
+    await flushPromises()
+    wrapper.unmount()
+    wrapper = null
+
+    expect(close).not.toHaveBeenCalled()
+  })
+
   it('фоновое обновление не сбрасывает введённое время в «Завершить»', async () => {
     vi.useRealTimers()
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })

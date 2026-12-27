@@ -226,6 +226,7 @@ const operatorsLoading = ref(false)
 let operatorsSeq = 0
 let pollingScope = null
 let guardedRefresh = null
+let deleteConfirmOpen = false
 let mounted = false
 
 const controlsDisabled = computed(() => store.loading || store.saving)
@@ -269,6 +270,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   mounted = false
+  closeDeleteConfirm()
   pollingScope?.stop()
   pollingScope = null
 })
@@ -276,6 +278,7 @@ onUnmounted(() => {
 watch(itemId, (id, previousId) => {
   if (id === previousId) return
   closeDialog()
+  closeDeleteConfirm()
   operatorsLoading.value = false
   store.activateItem(id)
   closureEditor.value = useShiftClosureEditor(id)
@@ -353,6 +356,7 @@ function openFinish(assignment) {
 async function removeAssignment(assignment) {
   if (!canEditOperators.value || controlsDisabled.value) return
   const confirmedItemId = itemId.value
+  deleteConfirmOpen = true
   try {
     await ElMessageBox.confirm(
       h('div', deleteConfirmLines(assignment).map(line => h('p', line))),
@@ -361,11 +365,20 @@ async function removeAssignment(assignment) {
     )
   } catch {
     return
+  } finally {
+    deleteConfirmOpen = false
   }
   if (itemId.value !== confirmedItemId) return
   const result = await store.deleteOperatorAssignment(assignment.id)
   if (result.pending || result.stale) return
   await reloadClosureReport()
+}
+
+// close() закрывает все окна ElMessageBox, поэтому только пока открыто наше.
+function closeDeleteConfirm() {
+  if (!deleteConfirmOpen) return
+  deleteConfirmOpen = false
+  ElMessageBox.close()
 }
 
 function closeDialog() {

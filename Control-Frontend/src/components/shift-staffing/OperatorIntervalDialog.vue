@@ -3,7 +3,7 @@
     v-if="modelValue"
     v-model="visible"
     :title="title"
-    width="480px"
+    width="min(480px, calc(100vw - 32px))"
     :teleported="false"
     :close-on-click-modal="false"
     destroy-on-close
