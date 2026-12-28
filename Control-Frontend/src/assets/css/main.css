@@ -60,6 +60,11 @@ table thead th {
   color: theme('colors.gray.900');
 }
 
+/* Вложенная таблица (изделия в раскрытой строке типа): закреплённый заголовок сполз бы на её строки. */
+.page-content .el-table .el-table .el-table__header-wrapper {
+  position: static;
+}
+
 /* Окна прокручиваются сами по себе, отступ страницы к ним не относится. */
 .page-content .el-overlay .el-table__header-wrapper {
   position: static;
