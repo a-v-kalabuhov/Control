@@ -121,8 +121,9 @@ public class ImmController : ControllerBase
                 {
                     TaskId = g.Key,
                     Count = g.Count(),
-                    // Открытые (EndTime = null, DurationSeconds = 0) и прерванные циклы в среднее не входят (ADR-0041)
-                    AvgDuration = g.Where(c => c.IsSuccessful && c.EndTime != null)
+                    // Открытые (EndTime = null, DurationSeconds = 0) и прерванные циклы в среднее не входят (ADR-0041),
+                    // наладочные — тоже (BL-21)
+                    AvgDuration = g.Where(c => c.IsSuccessful && c.EndTime != null && c.SetupGoodQuantity == null)
                         .Average(c => (double?)c.DurationSeconds) ?? 0
                 })
                 .ToListAsync();

@@ -259,7 +259,9 @@ public class UnplannedRunController : ControllerBase
         var prevTask = await _context.ShiftTasks.Include(t => t.Mold).FirstOrDefaultAsync(t => t.Id == previousTaskId);
         // ПРИМЕЧАНИЕ: открытый цикл (EndTime=null) на момент бэкфилла не попадёт в это
         // окно — известное ограничение контракта v2, не устраняется в этой задаче.
-        var windowQuery = _context.ImmCycles.Where(c => c.ImmId == run.ImmId && c.TaskId == previousTaskId && c.EndTime >= run.StartTime);
+        // Наладочные циклы задания эпизоду не принадлежали — не отвязываем (BL-21).
+        var windowQuery = _context.ImmCycles.Where(c => c.ImmId == run.ImmId && c.TaskId == previousTaskId
+            && c.SetupGoodQuantity == null && c.EndTime >= run.StartTime);
         if (run.ClosedAt.HasValue)
             windowQuery = windowQuery.Where(c => c.EndTime <= run.ClosedAt.Value);
         var cycles = await windowQuery.ToListAsync();
@@ -298,11 +300,12 @@ public class UnplannedRunController : ControllerBase
             ? q.Where(c => c.TaskId == null || c.TaskId == assignedTaskId.Value)
             : q.Where(c => c.TaskId == null);
 
-        var list = await q.Select(c => new { c.EndTime, c.DurationSeconds, c.IsSuccessful }).ToListAsync();
+        var list = await q.Select(c => new { c.EndTime, c.DurationSeconds, c.IsSuccessful, c.SetupGoodQuantity }).ToListAsync();
         if (list.Count == 0)
             return new Aggregates(0, null, 0);
         // Количество и конец эпизода — по всем закрытым циклам, среднее — только по успешным (ADR-0041)
-        var average = list.Where(c => c.IsSuccessful).Select(c => (double)c.DurationSeconds).DefaultIfEmpty(0).Average();
+        // производственным (BL-21)
+        var average = list.Where(c => c.IsSuccessful && c.SetupGoodQuantity == null).Select(c => (double)c.DurationSeconds).DefaultIfEmpty(0).Average();
         return new Aggregates(list.Count, list.Max(c => c.EndTime), average);
     }
 }

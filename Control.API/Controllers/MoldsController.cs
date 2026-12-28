@@ -53,7 +53,7 @@ public class MoldsController : ControllerBase
 
         var moldIds = molds.Select(m => m.Id).ToList();
         var cycleCounts = await _context.ImmCycles
-            .Where(c => c.MoldId != null && moldIds.Contains(c.MoldId.Value) && c.IsSuccessful)
+            .Where(c => c.MoldId != null && moldIds.Contains(c.MoldId.Value))
             .GroupBy(c => c.MoldId!.Value)
             .Select(g => new { MoldId = g.Key, Total = g.Count() })
             .ToListAsync();
@@ -89,7 +89,7 @@ public class MoldsController : ControllerBase
             return NotFound();
 
         var totalCycles = await _context.ImmCycles
-            .CountAsync(c => c.MoldId == id && c.IsSuccessful);
+            .CountAsync(c => c.MoldId == id);
         return Ok(ToDto(mold, totalCycles));
     }
 

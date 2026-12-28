@@ -41,6 +41,7 @@ public class TaskResultsService : ITaskResultsService
                 ActualQuantity = task.ActualQuantity,
                 DefectQuantity = task.DefectQuantity,
                 GoodQuantity = task.ActualQuantity - task.DefectQuantity,
+                SetupDefectQuantity = task.SetupDefectQuantity,
                 OverrunQuantity = Math.Max(0, task.ActualQuantity - task.PlanQuantity),
                 // У Closed CloseReason — причина закрытия, она уже на вкладке «Данные задания».
                 DeviationReason = task.Status == TaskStatus.Completed ? task.CloseReason : null
@@ -54,7 +55,7 @@ public class TaskResultsService : ITaskResultsService
         CancellationToken ct)
     {
         var agg = await _context.ImmCycles
-            .Where(c => c.TaskId == taskId && c.IsSuccessful && c.EndTime != null)
+            .Where(c => c.TaskId == taskId && c.IsSuccessful && c.EndTime != null && c.SetupGoodQuantity == null)
             .GroupBy(c => c.TaskId)
             .Select(g => new
             {
