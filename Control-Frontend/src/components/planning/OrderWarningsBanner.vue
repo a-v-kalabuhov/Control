@@ -18,7 +18,7 @@
             :key="w.key"
             :class="{ 'notice__row--active': w.order.id === activeOrderId }"
             tabindex="0"
-            title="Показать заказ на диаграмме"
+            :title="rowTitle"
             data-test="order-warning-row"
             @click="$emit('select', w.order.id)"
             @keydown.enter="$emit('select', w.order.id)"
@@ -47,7 +47,8 @@ import { plural } from '@/utils/plural'
 // Предупреждения по активным заказам (PZP-07e) — по всем, а не только по видимому периоду
 const props = defineProps({
   orders: { type: Array, required: true },
-  activeOrderId: { type: String, default: null }
+  activeOrderId: { type: String, default: null },
+  rowTitle: { type: String, default: 'Показать заказ на диаграмме' } // что делает щелчок по строке
 })
 defineEmits(['select'])
 

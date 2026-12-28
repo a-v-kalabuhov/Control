@@ -14,6 +14,9 @@ public interface IPlanningBoardService
     Task<OrdersBoardDto> GetOrdersBoardAsync(DateTime fromUtc, DateTime toUtc, DateTime now, Guid? orderId = null,
                                              CancellationToken ct = default);
 
+    /// <summary>Активные заказы с нехваткой заданий или выходом за срок, по сроку — те же, что в предупреждениях план-графика.</summary>
+    Task<IReadOnlyList<BoardOrderDto>> GetOrderWarningsAsync(DateTime now, CancellationToken ct = default);
+
     /// <summary>Прогнозы заказов по тем же правилам, что на план-графике. Заказов без прогноза в ответе нет.</summary>
     Task<IReadOnlyDictionary<Guid, OrderForecast>> GetOrderForecastsAsync(IReadOnlyCollection<Guid> orderIds, DateTime now,
                                                                           CancellationToken ct = default);

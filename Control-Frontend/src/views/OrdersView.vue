@@ -31,6 +31,13 @@
       </template>
     </PageToolbar>
 
+    <OrderWarningsBanner
+      :orders="orderWarnings"
+      :active-order-id="showDetail ? selectedOrderId : null"
+      row-title="Открыть карточку заказа"
+      @select="openOrder({ id: $event })"
+    />
+
     <OrderDetailModal
       v-model="showDetail"
       :order-id="selectedOrderId"
@@ -221,6 +228,8 @@ import { ordersApi } from '@/api/orders'
 import { useRouter } from 'vue-router'
 import { productTypesApi } from '@/api/productTypes'
 import { ORDER_STATUS_KEYS, getOrderStatusMeta } from '@/constants/orderStatus'
+import { planningApi } from '@/api/planning'
+import OrderWarningsBanner from '@/components/planning/OrderWarningsBanner.vue'
 import OrderDetailModal from '@/components/orders/OrderDetailModal.vue'
 import { apiErrorMessage } from '@/utils/apiError'
 import { dateLabel } from '@/utils/ordersBoard'
@@ -246,6 +255,7 @@ const formRef = ref(null)
 const orders = ref([])
 const { sort, handleSort, sortedItems } = useTableSort('orders_sort_v1')
 const sortedOrders = sortedItems(orders)
+const orderWarnings = ref([])
 const productTypes = ref([])
 const productTypesLoading = ref(false)
 const productTypeFilterQuery = ref('')
@@ -339,6 +349,7 @@ onBeforeUnmount(() => {
 async function loadOrders() {
   const requestId = ++loadOrdersRequestId
   loading.value = true
+  loadOrderWarnings(requestId)
   try {
     const { data } = await ordersApi.getList({
       status: filters.status,
@@ -353,6 +364,18 @@ async function loadOrders() {
     }
   } finally {
     if (requestId === loadOrdersRequestId) loading.value = false
+  }
+}
+
+// Предупреждения — по всем активным заказам, фильтры списка на них не влияют
+async function loadOrderWarnings(requestId) {
+  try {
+    const { data } = await planningApi.getOrderWarnings()
+    if (requestId === loadOrdersRequestId) orderWarnings.value = data
+  } catch (error) {
+    if (requestId === loadOrdersRequestId) {
+      ElMessage.error(apiErrorMessage(error, 'Ошибка загрузки предупреждений по заказам'))
+    }
   }
 }
 

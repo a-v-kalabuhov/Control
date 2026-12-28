@@ -109,6 +109,12 @@ public class PlanningController : ControllerBase
         return result(demand);
     }
 
+    /// <summary>Активные заказы, требующие внимания (PZP-07e): не хватает заданий или выход за срок.</summary>
+    [HttpGet("order-warnings")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public async Task<ActionResult<IReadOnlyList<BoardOrderDto>>> GetOrderWarnings(CancellationToken ct) =>
+        Ok(await _board.GetOrderWarningsAsync(DateTime.UtcNow, ct));
+
     private static string? PeriodError(DateTime fromUtc, DateTime toUtc) =>
         toUtc <= fromUtc ? "Конец периода должен быть позже начала"
         : (toUtc - fromUtc).TotalDays > MaxBoardDays ? $"Период не может быть длиннее {MaxBoardDays} суток"

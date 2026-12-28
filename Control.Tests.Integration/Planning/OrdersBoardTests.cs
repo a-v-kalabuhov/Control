@@ -215,6 +215,33 @@ public class OrdersBoardTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Order_warnings_are_the_problem_orders_of_the_board()
+    {
+        var shortage = await SeedOrderAsync(500, DateTime.UtcNow.Date.AddDays(40));
+        var cancelled = await SeedOrderAsync(500, DateTime.UtcNow.Date.AddDays(40), OrderStatus.Cancelled);
+        var healthy = await SeedOrderAsync(100, DateTime.UtcNow.Date.AddDays(40));
+        var late = await SeedOrderAsync(100, DateTime.UtcNow.Date.AddDays(-2));
+        foreach (var orderId in new[] { healthy, late })
+            await SeedTaskAsync(await _factory.CreateFreshImmAsync(), await SeedMoldAsync(), t =>
+            {
+                t.PlannedDate = Today.AddDays(1);
+                t.OrderId = orderId;
+            });
+
+        var client = await ClientAsync("test_observer", "Observer123!");
+        var warnings = (await client.GetFromJsonAsync<List<BoardOrderDto>>("/api/planning/order-warnings", JsonOptions))!;
+
+        warnings.Should().Contain(o => o.Id == shortage && o.ShortageQuantity == 500 && o.LateSeconds == null);
+        warnings.Should().Contain(o => o.Id == late && o.ShortageQuantity == 0 && o.LateSeconds > 0);
+        warnings.Should().NotContain(o => o.Id == cancelled || o.Id == healthy);
+        warnings.Select(o => o.Id).Should().Equal((await GetAsync()).Orders
+            .Where(o => o.ShortageQuantity > 0 || o.LateSeconds != null).Select(o => o.Id));
+
+        var adjuster = await ClientAsync("test_adjuster", "Adjuster123!");
+        (await adjuster.GetAsync("/api/planning/order-warnings")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Bad_period_is_rejected()
     {
         var client = await ClientAsync();
