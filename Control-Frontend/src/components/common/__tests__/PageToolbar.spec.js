@@ -13,6 +13,11 @@ describe('PageToolbar', () => {
     expect(w.find('button').text()).toBe('Создать')
   })
 
+  it('ставит пояснение над фильтром', () => {
+    const w = mount(PageToolbar, { slots: { default: 'Фильтр', description: 'Пояснение' } })
+    expect(w.text().indexOf('Пояснение')).toBeLessThan(w.text().indexOf('Фильтр'))
+  })
+
   it('сообщает высоту для закрепления заголовков таблиц и убирает её за собой', () => {
     const w = mount(PageToolbar)
     expect(height()).toBe('0px')

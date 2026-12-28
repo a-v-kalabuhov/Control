@@ -1,8 +1,8 @@
 <template>
   <div ref="root" class="page-toolbar" data-test="page-toolbar">
     <div class="page-toolbar__main">
-      <slot />
       <div v-if="$slots.description" class="page-toolbar__description"><slot name="description" /></div>
+      <slot />
     </div>
     <div v-if="$slots.actions" class="page-toolbar__actions"><slot name="actions" /></div>
   </div>
@@ -11,7 +11,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 
-// Верх страницы: фильтр, пояснение и кнопки. Закреплён под шапкой; название страницы — только в шапке.
+// Верх страницы: пояснение, под ним фильтр, справа кнопки. Закреплён под шапкой; название страницы — только в шапке.
 // Под панелью закрепляются заголовки таблиц, поэтому её высота нужна в CSS (--page-toolbar-height, main.css).
 const root = ref(null)
 const HEIGHT_VAR = '--page-toolbar-height'
@@ -51,7 +51,7 @@ onUnmounted(() => {
 .page-toolbar__main :deep(.el-form--inline) { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .page-toolbar__main :deep(.el-form--inline .el-form-item) { margin: 0; }
 .page-toolbar__description { font-size: 12px; line-height: 16px; color: #6b7280; }
-.page-toolbar__main > * + .page-toolbar__description { margin-top: 4px; }
+.page-toolbar__description:not(:last-child) { margin-bottom: 4px; }
 .page-toolbar__actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 60%; }
 .page-toolbar__actions :deep(.el-button + .el-button) { margin-left: 0; }
 
