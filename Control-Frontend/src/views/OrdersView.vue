@@ -46,7 +46,7 @@
       @show-on-gantt="showOnGantt"
     />
 
-    <el-table :data="sortedOrders" stripe style="width: 100%" v-loading="loading">
+    <el-table border :data="sortedOrders" stripe style="width: 100%" v-loading="loading">
       <el-table-column prop="number" label="Номер" width="140">
         <template #header><SortableColumnHeader label="Номер" field="number" :sort="sort" @sort="handleSort" /></template>
       </el-table-column>

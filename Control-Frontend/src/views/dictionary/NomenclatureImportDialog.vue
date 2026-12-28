@@ -63,7 +63,7 @@
           </span>
         </el-alert>
 
-        <el-table v-if="result.report?.length" :data="result.report" max-height="360" size="small" stripe>
+        <el-table border v-if="result.report?.length" :data="result.report" max-height="360" size="small" stripe>
           <el-table-column prop="rowNumber" label="Строка" width="80" align="right" />
           <el-table-column prop="fullArticle" label="Артикул" width="180" />
           <el-table-column label="Тип" width="110" align="center">

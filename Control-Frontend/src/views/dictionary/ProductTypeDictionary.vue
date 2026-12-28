@@ -61,7 +61,6 @@
           <el-button type="primary" @click="loadItems">Применить</el-button>
         </el-form-item>
       </el-form>
-      <template #description>Номенклатура: типы изделий и их изделия</template>
       <template #actions>
         <div class="flex gap-2">
           <el-button @click="importDialogVisible = true">Импорт Excel</el-button>
@@ -73,10 +72,10 @@
       </template>
     </PageToolbar>
 
-    <el-table :data="sortedTypes" stripe style="width: 100%" v-loading="loading" row-key="id">
+    <el-table border :data="sortedTypes" stripe style="width: 100%" v-loading="loading" row-key="id">
       <el-table-column type="expand">
         <template #default="{ row }">
-          <el-table :data="row.products" size="small" class="m-2">
+          <el-table border stripe :data="row.products" size="small" class="m-2">
             <el-table-column prop="fullArticle" label="Полный артикул" width="220" />
             <el-table-column prop="name" label="Наименование" />
             <el-table-column label="Есть образец" width="130" align="center">
@@ -202,7 +201,7 @@
           <h3 class="font-semibold text-gray-800">Изделия</h3>
           <el-button size="small" type="primary" @click="showProductModal">Добавить изделие</el-button>
         </div>
-        <el-table :data="editing.products" size="small">
+        <el-table border stripe :data="editing.products" size="small">
           <el-table-column prop="article" label="Артикул" width="47" />
           <el-table-column prop="fullArticle" label="Полный артикул" width="73" />
           <el-table-column label="Наименование">

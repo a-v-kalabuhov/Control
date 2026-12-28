@@ -15,7 +15,6 @@
           <el-button type="primary" @click="loadItems">Применить</el-button>
         </el-form-item>
       </el-form>
-      <template #description>{{ texts.subtitle }}</template>
       <template #actions>
         <el-button type="primary" @click="showCreateModal">
           <el-icon class="mr-1"><Plus /></el-icon>
@@ -24,7 +23,7 @@
       </template>
     </PageToolbar>
 
-    <el-table :data="sortedMaterials" stripe style="width: 100%" v-loading="loading" row-key="id">
+    <el-table border :data="sortedMaterials" stripe style="width: 100%" v-loading="loading" row-key="id">
       <el-table-column prop="article" label="Артикул" width="160">
         <template #header><SortableColumnHeader label="Артикул" field="article" :sort="sort" @sort="handleSort" /></template>
       </el-table-column>
@@ -113,11 +112,11 @@ const props = defineProps({
 
 const TEXTS = {
   Plastic: {
-    subtitle: 'Пластики — основа рецептов изделий', add: 'Добавить пластик',
+    add: 'Добавить пластик',
     createTitle: 'Новый пластик', editTitle: 'Редактирование пластика', one: 'Пластик'
   },
   Colorant: {
-    subtitle: 'Красители для рецептов изделий', add: 'Добавить краситель',
+    add: 'Добавить краситель',
     createTitle: 'Новый краситель', editTitle: 'Редактирование красителя', one: 'Краситель'
   }
 }

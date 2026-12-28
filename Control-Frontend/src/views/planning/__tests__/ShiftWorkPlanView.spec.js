@@ -143,6 +143,30 @@ describe('ShiftWorkPlanView', () => {
     vi.restoreAllMocks()
   })
 
+  it.each([
+    ['Начало', ['b', 'a', 'c']],
+    ['ТПА', ['b', 'c', 'a']],
+    ['Пресс-форма', ['c', 'a', 'b']],
+    ['Изделие', ['a', 'c', 'b']],
+    ['План, шт.', ['c', 'b', 'a']],
+    ['Статус', ['c', 'b', 'a']],
+    ['Наладчик', ['b', 'a', 'c']]
+  ])('клик по заголовку «%s» сортирует назначения', async (header, ids) => {
+    const at = hour => new Date(2026, 10, 6, hour).toISOString()
+    arrangeTasks([
+      { ...planned, id: 'a', immName: 'ТПА-10', moldName: 'ПФ-2', productFullArticle: 'А.1', planQuantity: 300, status: 'Issued', personnelName: 'Петров', plannedStartAt: at(10) },
+      { ...planned, id: 'b', immName: 'ТПА-2', moldName: 'ПФ-3', productFullArticle: 'В.1', planQuantity: 200, status: 'Issued', personnelName: null, personnelId: null, plannedStartAt: at(9) },
+      { ...planned, id: 'c', immName: 'ТПА-3', moldName: 'ПФ-1', productFullArticle: 'Б.1', planQuantity: 100, status: 'Planned', personnelName: 'Яковлев', plannedStartAt: at(11) }
+    ])
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.findAll('th').find(th => th.text() === header).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'ElTable' }).vm.store.states.data.value.map(t => t.id)).toEqual(ids)
+  })
+
   it('показывает план выбранной смены и перенесённый выпуск', async () => {
     arrangeTasks([planned, carried, otherShift])
     const wrapper = mountView()

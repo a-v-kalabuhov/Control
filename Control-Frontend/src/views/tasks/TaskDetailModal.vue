@@ -121,7 +121,7 @@
             </template>
             <div v-if="!task?.recipeIngredients?.length" class="text-gray-500">Рецепт не задан</div>
             <template v-else>
-              <el-table :data="task.recipeIngredients" size="small">
+              <el-table border stripe :data="task.recipeIngredients" size="small">
                 <el-table-column label="Тип" width="120">
                   <template #default="{ row }">{{ materialTypeLabel(row.materialType) }}</template>
                 </el-table-column>

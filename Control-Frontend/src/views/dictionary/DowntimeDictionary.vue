@@ -11,16 +11,16 @@
     </PageToolbar>
 
     <!-- Таблица -->
-    <el-table :data="reasons" stripe style="width: 100%" v-loading="loading">
-      <el-table-column prop="name" label="Наименование" />
-      <el-table-column prop="type" label="Тип" width="150">
+    <el-table border :data="reasons" stripe style="width: 100%" v-loading="loading">
+      <el-table-column prop="name" label="Наименование" sortable :sort-method="sortBy.name" />
+      <el-table-column prop="type" label="Тип" width="150" sortable :sort-method="sortBy.type">
         <template #default="{ row }">
           <el-tag :type="row.type === 'Planned' ? 'success' : 'danger'">
             {{ row.type === 'Planned' ? 'Плановый' : 'Аварийный' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="Статус" width="100" align="center">
+      <el-table-column label="Статус" width="120" align="center" sortable :sort-method="sortBy.status">
         <template #default="{ row }">
           <el-tag :type="row.isActive ? 'success' : 'info'">
             {{ row.isActive ? 'Активна' : 'Не активна' }}
@@ -73,6 +73,7 @@ import { ref, reactive, onMounted } from 'vue'
 import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { downtimeApi } from '@/api/downtime'
+import { sortText } from '@/utils/sortText'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -91,6 +92,13 @@ const form = reactive({
 const rules = {
   name: [{ required: true, message: 'Введите наименование', trigger: 'blur' }],
   type: [{ required: true, message: 'Выберите тип', trigger: 'change' }]
+}
+
+// По возрастанию: сначала аварийные (по алфавиту подписи), сначала действующие причины
+const sortBy = {
+  name: (a, b) => sortText(a.name, b.name),
+  type: (a, b) => Number(a.type === 'Planned') - Number(b.type === 'Planned'),
+  status: (a, b) => Number(b.isActive) - Number(a.isActive)
 }
 
 onMounted(async () => {

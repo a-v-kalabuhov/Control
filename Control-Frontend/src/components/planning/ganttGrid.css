@@ -4,6 +4,8 @@
 .gantt__head { position: sticky; top: var(--page-sticky-top); z-index: 3; background: #fff; }
 .gantt__row { border-top: 1px solid #ebeef5; }
 .gantt__name {
+  box-sizing: border-box;
+  border-right: 2px solid #4b5563;
   display: flex;
   flex: 0 0 200px;
   font-size: 13px;
@@ -30,7 +32,7 @@
   position: absolute;
   transform: translateX(2px);
   font-size: 11px;
-  color: #909399;
+  color: #111827;
   white-space: nowrap;
 }
 .gantt__track { position: relative; flex: 1; }

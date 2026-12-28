@@ -81,6 +81,26 @@ describe('DowntimeLogView', () => {
     Element.prototype.scrollIntoView = vi.fn()
   })
 
+  it.each([
+    ['ТПА', ['b', 'c', 'a']],
+    ['Начало', ['c', 'a', 'b']],
+    ['Конец', ['a', 'c', 'b']],
+    ['Длительность', ['a', 'c', 'b']],
+    ['Причина', ['b', 'c', 'a']]
+  ])('клик по заголовку «%s» сортирует таблицу', async (header, ids) => {
+    downtimeApi.getEvents.mockResolvedValue({ data: [
+      event({ id: 'a', immName: 'ТПА-10', startTime: '2026-12-21T02:00:00Z', endTime: '2026-12-21T02:30:00Z', durationSeconds: 1800, reasonName: 'Ремонт' }),
+      event({ id: 'b', immName: 'ТПА-2', startTime: '2026-12-21T03:00:00Z', endTime: null, durationSeconds: 0, reasonName: null }),
+      event({ id: 'c', immName: 'ТПА-3', startTime: '2026-12-21T01:00:00Z', endTime: '2026-12-21T05:00:00Z', durationSeconds: 14400, reasonName: 'Наладка' })
+    ] })
+    const w = await open()
+
+    await w.findAll('th').find(th => th.text() === header).trigger('click')
+    await flushPromises()
+
+    expect(w.findComponent({ name: 'ElTable' }).vm.store.states.data.value.map(r => r.id)).toEqual(ids)
+  })
+
   it('без query: сегодня, все ТПА, причина любая', async () => {
     await open()
     expect(immApi.getList).toHaveBeenCalledWith()

@@ -88,7 +88,7 @@
 
     <!-- Таблица заданий -->
     <el-card>
-      <el-table
+      <el-table border
         :data="sortedTasks"
         stripe
         style="width: 100%"

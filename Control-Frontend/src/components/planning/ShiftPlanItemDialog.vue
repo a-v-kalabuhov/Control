@@ -2,7 +2,7 @@
   <el-dialog
     v-model="visible"
     :title="`Смена ${item?.position ?? ''}`"
-    width="480px"
+    width="500px"
     :close-on-click-modal="false"
     append-to-body
   >
@@ -96,24 +96,22 @@
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">Закрыть</el-button>
+      <el-button data-test="cancel-lead" @click="visible = false">Отмена</el-button>
       <el-button
         v-if="canSelfAssign"
         data-test="self-assign-lead"
         type="primary"
         plain
         :disabled="isSaving"
-        :loading="requestSaving"
         @click="selfAssignLead"
       >
-        Назначить себя старшим
+        Выбрать себя
       </el-button>
       <el-button
         data-test="clear-lead"
         type="danger"
         plain
         :disabled="!canClear"
-        :loading="isSaving"
         @click="clearLead"
       >
         Очистить
@@ -125,7 +123,7 @@
         :loading="isSaving"
         @click="saveLead"
       >
-        Назначить
+        Сохранить
       </el-button>
     </template>
   </el-dialog>
@@ -167,11 +165,13 @@ const visible = computed({
 })
 const isSaving = computed(() => props.saving || requestSaving.value)
 const canEdit = computed(() => props.item?.canEditLead === true && !isSaving.value)
+// Окно правит черновик выбора: на сервер он уходит только по «Сохранить».
+const savedExplicitLeadId = computed(() =>
+  props.item?.shiftLeadSource === 'Explicit' ? props.item.shiftLeadId ?? null : null)
 const canSelfAssign = computed(() => props.item?.canEditLead === true &&
-  props.item?.shiftLeadSource !== 'Explicit' && authStore.isManager && !!authStore.user?.id)
-const canSave = computed(() => canEdit.value && !!selectedExplicitLeadId.value)
-const canClear = computed(() => canEdit.value && props.item?.shiftLeadSource === 'Explicit' &&
-  !!props.item?.shiftLeadId)
+  !selectedExplicitLeadId.value && authStore.isManager && !!authStore.user?.id)
+const canSave = computed(() => canEdit.value && selectedExplicitLeadId.value !== savedExplicitLeadId.value)
+const canClear = computed(() => canEdit.value && !!selectedExplicitLeadId.value)
 const emptyLeadOptionLabel = computed(() => {
   if (props.item?.shiftLeadSource === 'Default' && props.item.shiftLeadName) {
     return `По умолчанию: ${props.item.shiftLeadName}`
@@ -179,7 +179,8 @@ const emptyLeadOptionLabel = computed(() => {
   if (props.item?.shiftLeadSource === 'ManagerFallback' && props.item.shiftLeadName) {
     return `Первый активный менеджер: ${props.item.shiftLeadName}`
   }
-  return 'Не назначен'
+  // Явное назначение снято в окне: кто станет старшим, решит сервер после сохранения.
+  return props.item?.shiftLeadSource === 'Explicit' ? 'Без явного назначения' : 'Не назначен'
 })
 
 const options = computed(() => {
@@ -205,9 +206,7 @@ watch(() => [
   contextVersion++
   saveSequence++
   requestSaving.value = false
-  selectedExplicitLeadId.value = props.item?.shiftLeadSource === 'Explicit'
-    ? props.item.shiftLeadId ?? null
-    : null
+  selectedExplicitLeadId.value = savedExplicitLeadId.value
 }, { immediate: true })
 
 onBeforeUnmount(() => {
@@ -235,9 +234,9 @@ function formatShiftWindow(item) {
   return `${start}–${end}`
 }
 
-async function selfAssignLead() {
+function selfAssignLead() {
   if (!canSelfAssign.value || isSaving.value) return
-  await persist(authStore.user.id)
+  selectLead(authStore.user.id)
 }
 
 async function saveLead() {
@@ -245,9 +244,9 @@ async function saveLead() {
   await persist(selectedExplicitLeadId.value)
 }
 
-async function clearLead() {
+function clearLead() {
   if (!canClear.value) return
-  await persist(null)
+  selectLead(null)
 }
 
 async function materializeAndOpen(destination) {
@@ -301,11 +300,8 @@ async function persist(shiftLeadId) {
   try {
     const { data } = await shiftPlansApi.setLead(date, position, shiftLeadId)
     if (!isCurrent()) return
-    const savedItem = data?.items?.find(item => item.position === position)
-    selectedExplicitLeadId.value = savedItem?.shiftLeadSource === 'Explicit'
-      ? savedItem.shiftLeadId ?? null
-      : null
     emit('saved', data, { date, position, request })
+    visible.value = false
   } catch (error) {
     if (!isCurrent()) return
     ElMessage.error(apiErrorMessage(error, 'Не удалось назначить старшего смены'))

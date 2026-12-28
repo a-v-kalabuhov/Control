@@ -87,7 +87,7 @@
 
     <!-- Таблица -->
     <el-card v-loading="loading">
-      <el-table 
+      <el-table border 
         :data="reportData?.immData || []" 
         stripe 
         style="width: 100%"

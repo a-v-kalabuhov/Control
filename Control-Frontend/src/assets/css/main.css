@@ -41,7 +41,28 @@
   position: sticky;
   top: var(--page-sticky-top);
   z-index: 10;
-  background: #fff;
+  background: var(--table-header-bg);
+}
+
+/* Заголовки таблиц — везде чёрным на сером: у Element Plus они белые, серые только у двухуровневых.
+   :root — чтобы перебить переменные .el-table, чей CSS может подключиться позже. */
+:root {
+  --table-header-bg: var(--el-fill-color-light, #f5f7fa);
+}
+
+:root .el-table {
+  --el-table-header-bg-color: var(--table-header-bg);
+  --el-table-header-text-color: theme('colors.gray.900');
+}
+
+table thead th {
+  background-color: var(--table-header-bg);
+  color: theme('colors.gray.900');
+}
+
+/* Вложенная таблица (изделия в раскрытой строке типа): закреплённый заголовок сполз бы на её строки. */
+.page-content .el-table .el-table .el-table__header-wrapper {
+  position: static;
 }
 
 /* Окна прокручиваются сами по себе, отступ страницы к ним не относится. */
@@ -53,8 +74,10 @@
   scroll-margin-top: calc(var(--page-sticky-top) + 16px);
 }
 
+/* flex-grow: у обёртки Element Plus он равен 1, и во flex-строке поле растягивалось на всю панель. */
 .page-toolbar .el-date-editor--daterange.el-input__wrapper {
   width: 250px;
+  flex-grow: 0;
 }
 
 /* Кнопки Element Plus.

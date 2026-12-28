@@ -6,7 +6,7 @@
     :close-on-click-modal="false"
     append-to-body
   >
-    <el-table :data="rows" size="small" empty-text="Рецепт не задан">
+    <el-table border stripe :data="rows" size="small" empty-text="Рецепт не задан">
       <el-table-column label="Тип" width="120">
         <template #default="{ row }">
           {{ row.materialId ? materialTypeLabel(row.materialType) : '—' }}

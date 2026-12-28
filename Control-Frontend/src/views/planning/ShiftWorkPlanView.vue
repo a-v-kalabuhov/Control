@@ -45,23 +45,23 @@
     <el-tabs v-model="activeTab">
       <el-tab-pane label="Назначение наладчиков" name="assignments">
     <el-card v-loading="loading">
-      <el-table :data="tasks" row-key="id" stripe style="width: 100%">
-        <el-table-column label="Начало" width="90">
+      <el-table border :data="tasks" row-key="id" stripe style="width: 100%">
+        <el-table-column label="Начало" width="100" sortable :sort-method="sortBy.start">
           <template #default="{ row }">{{ formatTime(row.plannedStartAt) }}</template>
         </el-table-column>
-        <el-table-column prop="immName" label="ТПА" min-width="110" />
-        <el-table-column prop="moldName" label="Пресс-форма" min-width="140" />
-        <el-table-column label="Изделие" min-width="190">
+        <el-table-column prop="immName" label="ТПА" min-width="110" sortable :sort-method="sortBy.imm" />
+        <el-table-column prop="moldName" label="Пресс-форма" min-width="140" sortable :sort-method="sortBy.mold" />
+        <el-table-column label="Изделие" min-width="190" sortable :sort-method="sortBy.product">
           <template #default="{ row }">
             <div class="font-medium">{{ row.productFullArticle }}</div>
             <div class="text-sm text-gray-500">{{ row.productName }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="planQuantity" label="План, шт." width="100" align="right" />
-        <el-table-column label="Статус" width="120">
+        <el-table-column prop="planQuantity" label="План, шт." width="120" align="right" sortable />
+        <el-table-column label="Статус" width="120" sortable :sort-method="sortBy.status">
           <template #default="{ row }"><TaskStatusBadge :status="row.status" /></template>
         </el-table-column>
-        <el-table-column label="Наладчик" min-width="190">
+        <el-table-column label="Наладчик" min-width="190" sortable :sort-method="sortBy.personnel">
           <template #default="{ row }">
             <el-select
               v-if="canAssign(row)"
@@ -165,6 +165,8 @@ import { shiftPlansApi } from '@/api/shiftPlans'
 import * as shiftClosuresApi from '@/api/shiftClosures'
 import { useDashboardStore } from '@/stores/dashboard'
 import { apiErrorMessage } from '@/utils/apiError'
+import { TASK_STATUS_LABELS } from '@/constants/taskStatus'
+import { sortText } from '@/utils/sortText'
 import { archivedTaskRefs } from '@/utils/taskIssueCheck'
 import { isReadyToIssue, resolveInitialShiftSelection, resolveShiftWindow, selectShiftWorkPlan } from '@/utils/shiftWorkPlan'
 
@@ -210,6 +212,17 @@ function minutesLabel(minutes) {
 
 function shiftLabel(shift) {
   return `Смена ${shift.number} · ${minutesLabel(shift.startMinutes)}–${minutesLabel(shift.startMinutes + shift.durationMinutes)}`
+}
+
+// Статусы идут по ходу задания, а не по алфавиту
+const STATUS_ORDER = Object.keys(TASK_STATUS_LABELS)
+const sortBy = {
+  start: (a, b) => (Date.parse(a.plannedStartAt) || 0) - (Date.parse(b.plannedStartAt) || 0),
+  imm: (a, b) => sortText(a.immName, b.immName),
+  mold: (a, b) => sortText(a.moldName, b.moldName),
+  product: (a, b) => sortText(a.productFullArticle, b.productFullArticle),
+  status: (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status),
+  personnel: (a, b) => sortText(a.personnelName, b.personnelName)
 }
 
 function formatTime(value) {

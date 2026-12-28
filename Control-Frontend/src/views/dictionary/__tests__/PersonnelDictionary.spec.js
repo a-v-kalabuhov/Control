@@ -33,6 +33,28 @@ function fillRequiredIdentity(wrapper) {
 describe('PersonnelDictionary (PZP-30)', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  it.each([
+    ['Таб. номер', ['b', 'c', 'a']],
+    ['ФИО', ['c', 'a', 'b']],
+    ['Квалификация', ['b', 'c', 'a']],
+    ['Роль', ['c', 'b', 'a']],
+    ['Вход в систему', ['b', 'a', 'c']],
+    ['Статус', ['a', 'c', 'b']],
+    ['Создан', ['c', 'a', 'b']]
+  ])('клик по заголовку «%s» сортирует сотрудников', async (header, ids) => {
+    const wrapper = mountDictionary([
+      { id: 'a', employeeId: 'EMP-10', fullName: 'Петров', qualification: '5 разряд', role: 'ShiftLead', login: null, isActive: true, createdAt: '2026-02-01T00:00:00Z' },
+      { id: 'b', employeeId: 'EMP-2', fullName: 'Яковлев', qualification: null, role: 'Adjuster', login: 'yak', isActive: false, createdAt: '2026-03-01T00:00:00Z' },
+      { id: 'c', employeeId: 'EMP-3', fullName: 'Иванов', qualification: '4 разряд', role: 'Operator', login: null, isActive: true, createdAt: '2026-01-01T00:00:00Z' }
+    ])
+    await flushPromises()
+
+    await wrapper.findAll('th').find(th => th.text() === header).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'ElTable' }).vm.store.states.data.value.map(p => p.id)).toEqual(ids)
+  })
+
   it('при создании требует явного выбора роли и предлагает роль литейщика', async () => {
     const wrapper = mountDictionary()
     await flushPromises()

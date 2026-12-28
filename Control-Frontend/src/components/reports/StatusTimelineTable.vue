@@ -16,7 +16,7 @@
         </div>
       </template>
 
-      <el-table
+      <el-table border
         v-if="g.rows.length"
         :ref="setTableRef(g.immId)"
         :data="g.rows"

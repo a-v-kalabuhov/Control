@@ -160,13 +160,15 @@ const nowPct = computed(() => {
 .bundle--active { background: #f5f3ff; }
 .bundle__head { display: flex; background: #f5f7fa; }
 .bundle--active .bundle__head { background: #ede9fe; }
-.bundle__title { box-sizing: border-box; flex: 0 0 200px; padding: 4px 8px; font-size: 11px; line-height: 15px; color: #606266; overflow-wrap: anywhere; }
+.bundle__title { box-sizing: border-box; border-right: 2px solid #4b5563; flex: 0 0 200px; padding: 4px 8px; font-size: 11px; line-height: 15px; color: #606266; overflow-wrap: anywhere; }
 .bundle__number { font-size: 13px; font-weight: 600; color: #303133; }
 .bundle__link { padding: 0; border: 0; background: none; font: inherit; color: var(--el-color-primary); text-align: left; cursor: pointer; }
 .bundle__link:hover { text-decoration: underline; }
 .bundle__warn { color: #c2410c; font-weight: 600; }
 .bundle__labels { position: relative; flex: 1; }
-.bundle__empty { padding: 6px 8px 6px 208px; border-top: 1px solid #ebeef5; font-size: 12px; color: #606266; }
+/* У пустого пучка нет колонки названий — границу колонки рисует псевдоэлемент */
+.bundle__empty::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 200px; box-sizing: border-box; border-right: 2px solid #4b5563; }
+.bundle__empty { position: relative; padding: 6px 8px 6px 208px; border-top: 1px solid #ebeef5; font-size: 12px; color: #606266; }
 /* Линии — на всю высоту пучка поверх дорожек; щелчки проходят к барам */
 .bundle__lines { position: absolute; top: 0; bottom: 0; left: 200px; right: 0; overflow: hidden; pointer-events: none; }
 .line { position: absolute; top: 0; bottom: 0; }

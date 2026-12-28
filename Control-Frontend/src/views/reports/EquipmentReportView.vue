@@ -125,7 +125,7 @@
             <span class="text-sm text-gray-500">Нажмите на строку, чтобы открыть диаграмму ТПА</span>
           </div>
         </template>
-        <el-table
+        <el-table border
           :data="immData"
           stripe
           style="width: 100%"

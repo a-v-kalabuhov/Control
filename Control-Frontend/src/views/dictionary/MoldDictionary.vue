@@ -23,7 +23,6 @@
           <el-button type="primary" @click="loadMolds">Применить</el-button>
         </el-form-item>
       </el-form>
-      <template #description>Управление оснасткой и учёт ресурса</template>
       <template #actions>
         <el-button type="primary" @click="showCreateModal">
           <el-icon class="mr-1"><Plus /></el-icon>
@@ -33,7 +32,7 @@
     </PageToolbar>
 
     <!-- Таблица пресс-форм -->
-    <el-table :data="sortedMolds" stripe style="width: 100%" v-loading="loading">
+    <el-table border :data="sortedMolds" stripe style="width: 100%" v-loading="loading">
       <el-table-column prop="formId" label="Артикул" width="120">
         <template #header><SortableColumnHeader label="Артикул" field="formId" :sort="sort" @sort="handleSort" /></template>
       </el-table-column>

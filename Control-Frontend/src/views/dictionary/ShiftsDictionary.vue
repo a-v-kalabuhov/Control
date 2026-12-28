@@ -18,7 +18,7 @@
     </div>
 
     <!-- Таблица смен (режим просмотра) -->
-    <el-table :data="shifts" stripe v-loading="loading" style="width: 100%">
+    <el-table border :data="shifts" stripe v-loading="loading" style="width: 100%">
       <el-table-column prop="number" label="№" width="60" align="center" />
       <el-table-column label="Начало" width="100" align="center">
         <template #default="{ row }">

@@ -68,7 +68,7 @@
           </el-tooltip>
         </div>
       </div>
-      <el-table :data="order?.tasks ?? []" stripe style="width: 100%">
+      <el-table border :data="order?.tasks ?? []" stripe style="width: 100%">
         <el-table-column prop="immName" label="ТПА" />
         <el-table-column prop="productFullArticle" label="Изделие" />
         <el-table-column prop="moldName" label="ПФ" />

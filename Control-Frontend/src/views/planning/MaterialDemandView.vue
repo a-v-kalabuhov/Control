@@ -70,7 +70,7 @@
         <el-empty v-else-if="!rows.length" description="На этот период потребности в сырье нет" />
         <el-card v-else>
           <!-- key: при смене вида столбцов el-table иначе смешивает старые и новые -->
-          <el-table :key="columnMode" border :data="rows" row-key="key" :row-class-name="rowClass" style="width: 100%">
+          <el-table :key="columnMode" border stripe :data="rows" row-key="key" :row-class-name="rowClass" style="width: 100%">
             <el-table-column label="Материал" min-width="220" fixed>
               <template #default="{ row }">
                 <div>{{ row.label }}</div>
@@ -205,7 +205,8 @@ const openTask = async (taskId) => {
 </script>
 
 <style scoped>
-:deep(.demand-header) {
-  --el-table-tr-bg-color: var(--el-fill-color-light);
+/* !important: полоса stripe красит ячейки более точным селектором */
+:deep(.demand-header > td.el-table__cell) {
+  background-color: var(--el-fill-color-light) !important;
 }
 </style>
