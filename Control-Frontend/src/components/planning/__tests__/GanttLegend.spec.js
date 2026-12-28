@@ -2,15 +2,14 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import GanttLegend from '../GanttLegend.vue'
-import { GANTT_STATUS_COLORS } from '@/utils/planningBoard'
-import { TASK_STATUS_LABELS } from '@/constants/taskStatus'
+import { TASK_STATUS_LABELS, TASK_STATUS_HEX } from '@/constants/taskStatus'
 
 const items = (w) => w.findAll('[data-test="legend-item"]')
 
 describe('GanttLegend', () => {
   it('показывает каждый статус его цветом на диаграмме', () => {
     const w = mount(GanttLegend)
-    for (const [status, color] of Object.entries(GANTT_STATUS_COLORS)) {
+    for (const [status, color] of Object.entries(TASK_STATUS_HEX)) {
       const item = items(w).find(i => i.text() === TASK_STATUS_LABELS[status])
       expect(item, status).toBeTruthy()
       expect(item.find('.legend__swatch').element.style.getPropertyValue('--c')).toBe(color)

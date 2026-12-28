@@ -243,6 +243,75 @@ describe('PlanningGanttView', () => {
     })
   })
 
+  describe('показ конфликта', () => {
+    const ref = (id, immId) => ({ id, immId, immName: immId, moldName: 'ПФ', plannedStartAt: '2026-10-01T00:00:00Z' })
+    const conflict = {
+      kind: 'Plan', resource: 'Mold', task: ref('t1', 'i1'), other: ref('t2', 'i2'), overlapSeconds: 3600,
+      overlapStart: new Date(2026, 9, 28, 10).toISOString(), overlapEnd: new Date(2026, 9, 28, 11).toISOString()
+    }
+    const task = (id) => ({
+      task: { id, status: 'Planned', planQuantity: 1 },
+      plan: { setupStart: conflict.overlapStart, setupEnd: conflict.overlapEnd }, fact: {}
+    })
+    const conflictsResponse = (items) => ({ data: { taskCount: items.length * 2, planCount: items.length, deviationCount: 0, items } })
+    let scrolled
+    beforeEach(() => {
+      scrolled = []
+      Element.prototype.scrollIntoView = function () { scrolled.push(this.dataset.taskId) }
+      planningApi.getConflicts.mockImplementation(() => Promise.resolve(conflictsResponse([conflict])))
+      planningApi.getBoard.mockImplementation(() => Promise.resolve({ data: {
+        now: '2026-10-15T10:00:00Z',
+        rows: [['i1', 't1'], ['i2', 't2'], ['i3', 't3']].map(([id, t]) => ({ imm: { id, name: id, isActive: true }, tasks: [task(t)] }))
+      } }))
+    })
+    afterEach(() => planningApi.getConflicts.mockImplementation(() => Promise.resolve(conflictsResponse([]))))
+
+    async function openList() {
+      const w = mountView()
+      await flushPromises()
+      await w.find('[data-test="plan-conflicts-toggle"]').trigger('click')
+      return w
+    }
+
+    it('клик по строке: период пересечения, прокрутка и подсветка, карточка не открывается', async () => {
+      const w = await openList()
+      await w.find('[data-test="plan-conflict-row"]').trigger('click')
+      await flushPromises()
+
+      expect(new Date(planningApi.getBoard.mock.calls.at(-1)[0].from)).toEqual(new Date(2026, 9, 26))
+      expect(scrolled).toEqual(['t1'])
+      expect(w.findAll('.pair--highlighted').map(p => p.attributes('data-task-id'))).toEqual(['t1', 't2'])
+      expect(w.findComponent(TaskDetailModal).props('modelValue')).toBe(false)
+
+      await w.find('[data-test="clear-highlight"]').trigger('click')
+      expect(w.findAll('.pair--highlighted')).toHaveLength(0)
+    })
+
+    it('фокус оставляет ТПА конфликта; «Показать все» возвращает остальные', async () => {
+      const w = await openList()
+      await w.find('[data-test="plan-conflict-focus"] input').setValue(true)
+      await flushPromises()
+      expect(w.findAll('.gantt__row')).toHaveLength(2)
+      expect(w.find('[data-test="conflict-note"]').text()).toContain('Показаны ТПА конфликта')
+
+      await w.find('[data-test="show-all"]').trigger('click')
+      expect(w.findAll('.gantt__row')).toHaveLength(3)
+    })
+
+    it('конфликт исчез после обновления — фокус снимается', async () => {
+      const w = await openList()
+      await w.find('[data-test="plan-conflict-focus"] input').setValue(true)
+      await flushPromises()
+
+      planningApi.getConflicts.mockImplementation(() => Promise.resolve(conflictsResponse([])))
+      vi.advanceTimersByTime(60_000)
+      await flushPromises()
+
+      expect(w.findAll('.gantt__row')).toHaveLength(3)
+      expect(w.find('[data-test="conflict-note"]').exists()).toBe(false)
+    })
+  })
+
   it('загрузка доски обновляет и конфликты', async () => {
     mountView()
     await flushPromises()

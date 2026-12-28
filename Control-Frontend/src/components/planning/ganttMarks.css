@@ -1,25 +1,26 @@
-/* Обозначения план-графика: общие для диаграммы (GanttTaskPair) и легенды (GanttLegend). Цвет статуса — в --c. */
-/* Конфликты плана (PZP-07b): красная рамка — конфликт плана, оранжевая — отклонения */
-.pair--conflict-plan { outline: 2px solid #f56c6c; outline-offset: 1px; border-radius: 2px; }
-.pair--conflict-deviation { outline: 2px solid #e6a23c; outline-offset: 1px; border-radius: 2px; }
+/* Обозначения план-графика: общие для диаграммы (GanttBoard, GanttTaskPair) и легенды (GanttLegend). Цвет статуса — в --c. */
+/* Конфликты плана (PZP-07b): красная рамка — конфликт плана, оранжевая — отклонения; цвета — CONFLICT_KIND_COLORS */
+.pair--conflict-plan { outline: 2px solid #dc2626; outline-offset: 1px; border-radius: 2px; }
+.pair--conflict-deviation { outline: 2px solid #ea580c; outline-offset: 1px; border-radius: 2px; }
+/* Участники выбранного конфликта: рамка своего цвета остаётся, вокруг — свечение */
+.pair--highlighted { box-shadow: 0 0 0 7px rgb(124 58 237 / 45%); border-radius: 2px; z-index: 1; }
 
 .seg {
   position: absolute;
   top: 0;
   bottom: 0;
 }
-/* План — контур цвета статуса; наладка светлее, буфер штрихом */
-.seg--plan-setup { background: color-mix(in srgb, var(--c) 20%, white); border: 1px solid var(--c); }
-.seg--plan-release { background: color-mix(in srgb, var(--c) 45%, white); border: 1px solid var(--c); }
-.seg--plan-buffer {
+/* Наладка и выпуск в плане и в факте — одного цвета; строки различают фон и подписи «План» / «Факт» */
+.seg--plan-setup, .seg--fact-setup { background: color-mix(in srgb, var(--c) 25%, white); border: 1px solid var(--c); }
+.seg--plan-release, .seg--fact-release { background: color-mix(in srgb, var(--c) 60%, white); border: 1px solid var(--c); }
+.seg--plan-buffer, .seg--fact-remaining {
   border: 1px dashed var(--c);
   background: repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--c) 25%, white) 4px 8px);
 }
-/* Факт — заливка; прогноз штрихом; остаток буфера — цвет буфера; перерасход — красный */
-.seg--fact-setup { background: color-mix(in srgb, var(--c) 55%, white); }
-.seg--fact-release { background: var(--c); }
 .seg--fact-forecast {
-  background: repeating-linear-gradient(45deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 30%, white) 4px 8px);
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c) 60%, white) 0 4px, color-mix(in srgb, var(--c) 25%, white) 4px 8px);
 }
-.seg--fact-remaining { background: color-mix(in srgb, var(--c) 25%, white); border: 1px dashed var(--c); }
-.seg--fact-overrun { background: #f56c6c; }
+.seg--fact-overrun { background: #dc2626; }
+
+/* Текущее время — не красное, чтобы не путать с перерасходом и конфликтом */
+.now-mark { border-left: 2px solid #7c3aed; }
