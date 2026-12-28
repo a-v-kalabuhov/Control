@@ -108,10 +108,10 @@ describe('MaterialDictionary (PZP-22)', () => {
     expect(materialsApi.getList).toHaveBeenCalledWith(expect.objectContaining({ type: 'Plastic' }))
   })
 
-  it('красители: свой заголовок и тип в запросе', async () => {
+  it('красители: свои подписи и тип в запросе', async () => {
     const w = mountView('Colorant')
     await flushPromises()
-    expect(w.text()).toContain('Красители для')
+    expect(w.text()).toContain('Добавить краситель')
     expect(materialsApi.getList).toHaveBeenCalledWith(expect.objectContaining({ type: 'Colorant' }))
   })
 

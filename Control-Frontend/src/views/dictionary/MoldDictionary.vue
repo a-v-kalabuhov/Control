@@ -23,7 +23,6 @@
           <el-button type="primary" @click="loadMolds">Применить</el-button>
         </el-form-item>
       </el-form>
-      <template #description>Управление оснасткой и учёт ресурса</template>
       <template #actions>
         <el-button type="primary" @click="showCreateModal">
           <el-icon class="mr-1"><Plus /></el-icon>

@@ -61,7 +61,6 @@
           <el-button type="primary" @click="loadItems">Применить</el-button>
         </el-form-item>
       </el-form>
-      <template #description>Номенклатура: типы изделий и их изделия</template>
       <template #actions>
         <div class="flex gap-2">
           <el-button @click="importDialogVisible = true">Импорт Excel</el-button>
