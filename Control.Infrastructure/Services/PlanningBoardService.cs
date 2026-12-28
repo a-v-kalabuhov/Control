@@ -49,10 +49,19 @@ public class PlanningBoardService : IPlanningBoardService
         return new OrdersBoardDto
         {
             Board = board,
-            Orders = (await CoverOrdersAsync(orders, conflicts, now, ct))
-                .OrderBy(o => o.DueAt).ThenBy(o => o.Number).ThenBy(o => o.Id)
-                .ToList()
+            Orders = await CoverOrdersAsync(orders, conflicts, now, ct)
         };
+    }
+
+    public async Task<IReadOnlyList<BoardOrderDto>> GetOrderWarningsAsync(DateTime now, CancellationToken ct = default)
+    {
+        var orders = await _context.Orders
+            .AsNoTracking()
+            .Include(o => o.Product).ThenInclude(p => p!.ProductType)
+            .Where(o => o.Status == OrderStatus.Active)
+            .ToListAsync(ct);
+        var covered = await CoverOrdersAsync(orders, await _conflicts.GetAllAsync(now, ct), now, ct);
+        return covered.Where(o => o.ShortageQuantity > 0 || o.LateSeconds != null).ToList();
     }
 
     public async Task<IReadOnlyDictionary<Guid, OrderForecast>> GetOrderForecastsAsync(
@@ -84,7 +93,9 @@ public class PlanningBoardService : IPlanningBoardService
             tasks.Where(t => t.Status == TaskStatus.InProgress).Select(t => t.Id).ToList(), now, ct);
 
         var byOrder = tasks.ToLookup(t => t.OrderId!.Value, t => ToOrderTask(t, schedule, forecasts, conflicts, now));
-        return orders.Select(o => ToOrderDto(o, byOrder[o.Id], schedule, now)).ToList();
+        return orders.Select(o => ToOrderDto(o, byOrder[o.Id], schedule, now))
+            .OrderBy(o => o.DueAt).ThenBy(o => o.Number).ThenBy(o => o.Id)
+            .ToList();
     }
 
     private static OrderTaskInput ToOrderTask(ShiftTask t, FactorySchedule schedule,

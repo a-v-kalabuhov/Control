@@ -24,6 +24,9 @@ vi.mock('@/api/orders', () => ({
     reopen: vi.fn(() => Promise.resolve({ data: {} })),
   }
 }))
+vi.mock('@/api/planning', () => ({
+  planningApi: { getOrderWarnings: vi.fn(() => Promise.resolve({ data: [] })) }
+}))
 vi.mock('@/api/productTypes', () => ({
   productTypesApi: { getList: vi.fn(() => Promise.resolve({ data: [
     { id: 'pt-1', article: 'A123', name: 'Крышка', company: 'ООО Заказчик типа', products: [
@@ -40,6 +43,7 @@ vi.mock('@/api/productTypes', () => ({
 }))
 
 import { ordersApi } from '@/api/orders'
+import { planningApi } from '@/api/planning'
 import { productTypesApi } from '@/api/productTypes'
 
 import OrderDetailModal from '@/components/orders/OrderDetailModal.vue'
@@ -100,7 +104,36 @@ describe('OrdersView', () => {
       return wrapper.findAll('tbody tr')[0].text()
     }
 
-    it('колонка «Прогноз»: дата, выделена при опоздании; без прогноза — пусто', async () => {
+    it('баннер проблемных заказов: щелчок открывает карточку, список обновляется вместе с заказами', async () => {
+    const warning = { id: 'w1', number: 'З-9', orderDate: null, dueDate: '2026-12-31', customer: null, productArticle: 'A1',
+      quantity: 100, shortageQuantity: 40, lateSeconds: null, tasks: [{}] }
+    planningApi.getOrderWarnings.mockResolvedValueOnce({ data: [warning] })
+    const w = mountView([raceOrder('1')]) // самого заказа в отфильтрованном списке нет
+    await flushPromises()
+    expect(w.find('[data-test="order-warnings-banner"]').text()).toContain('1 заказ требует внимания')
+
+    await w.find('[data-test="order-warnings-toggle"]').trigger('click')
+    const row = w.find('[data-test="order-warning-row"]')
+    expect(row.attributes('title')).toBe('Открыть карточку заказа')
+    await row.trigger('click')
+    expect(w.findComponent(OrderDetailModal).props()).toMatchObject({ modelValue: true, orderId: 'w1' })
+
+    w.findComponent(OrderDetailModal).vm.$emit('updated')
+    await flushPromises()
+    expect(planningApi.getOrderWarnings).toHaveBeenCalledTimes(2)
+    expect(w.find('[data-test="order-warnings-banner"]').exists()).toBe(false)
+  })
+
+  it('ошибка предупреждений не мешает списку заказов', async () => {
+    const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
+    planningApi.getOrderWarnings.mockRejectedValueOnce(new Error('x'))
+    const w = mountView([raceOrder('1')])
+    await flushPromises()
+    expect(w.text()).toContain('ORD-1')
+    expect(error).toHaveBeenCalledTimes(1)
+  })
+
+  it('колонка «Прогноз»: дата, выделена при опоздании; без прогноза — пусто', async () => {
     const w = mountView([
       { ...raceOrder('1'), forecastDate: '2026-12-31', forecastIsLate: true },
       { ...raceOrder('2'), forecastDate: '2027-01-05', forecastIsLate: false },
