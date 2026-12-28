@@ -22,8 +22,11 @@
 }
 .seg--fact-overrun { background: #dc2626; }
 
-/* Текущее время */
-.now-mark { border-left: 2px solid #dc2626; }
+/* Текущее время: длинные чёрточки. Градиент, а не border dashed — у рамки длину чёрточки не задать */
+.now-mark {
+  width: 2px;
+  background: repeating-linear-gradient(to bottom, #dc2626 0 var(--dash, 14px), transparent var(--dash, 14px) calc(var(--dash, 14px) + var(--gap, 6px)));
+}
 
 /* Режим «По заказам» (PZP-07e) */
 .pair--muted { opacity: 0.35; filter: grayscale(1); }

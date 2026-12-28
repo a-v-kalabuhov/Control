@@ -10,6 +10,9 @@
           {{ getOrderStatusMeta(order?.status).label }}
         </span>
         <span class="text-gray-500 text-sm">Завершить до: {{ formatDate(order?.dueDate) }}</span>
+        <el-button v-if="ganttLink" class="ml-auto" size="small" data-test="show-on-gantt" @click="$emit('show-on-gantt', orderId)">
+          Показать на план-графике
+        </el-button>
       </div>
 
       <el-descriptions :column="4" border class="mb-4">
@@ -119,10 +122,20 @@ const props = defineProps({
   orderId: {
     type: String,
     default: null
+  },
+  // Кнопка «Показать на план-графике» — только в карточке, открытой со страницы «Заказы»
+  ganttLink: {
+    type: Boolean,
+    default: false
+  },
+  // Только просмотр при любой роли (карточка с план-графика)
+  readonly: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'updated'])
+const emit = defineEmits(['update:modelValue', 'updated', 'show-on-gantt'])
 
 const loading = ref(false)
 const order = ref(null)
@@ -134,7 +147,7 @@ const taskFormVisible = ref(false)
 
 const authStore = useAuthStore()
 // Observer — только чтение (PZP-07a)
-const canEdit = computed(() => authStore.isManager || authStore.isAdmin)
+const canEdit = computed(() => !props.readonly && (authStore.isManager || authStore.isAdmin))
 
 const visible = computed({
   get: () => props.modelValue,

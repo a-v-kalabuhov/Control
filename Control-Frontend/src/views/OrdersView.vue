@@ -31,7 +31,13 @@
       </template>
     </PageToolbar>
 
-    <OrderDetailModal v-model="showDetail" :order-id="selectedOrderId" @updated="loadOrders" />
+    <OrderDetailModal
+      v-model="showDetail"
+      :order-id="selectedOrderId"
+      gantt-link
+      @updated="loadOrders"
+      @show-on-gantt="showOnGantt"
+    />
 
     <el-table :data="sortedOrders" stripe style="width: 100%" v-loading="loading">
       <el-table-column prop="number" label="Номер" width="140">
@@ -200,6 +206,7 @@ import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { ordersApi } from '@/api/orders'
+import { useRouter } from 'vue-router'
 import { productTypesApi } from '@/api/productTypes'
 import { ORDER_STATUS_KEYS, getOrderStatusMeta } from '@/constants/orderStatus'
 import OrderDetailModal from '@/components/orders/OrderDetailModal.vue'
@@ -211,6 +218,7 @@ import { useTableSort } from '@/utils/tableSort'
 import CustomerFilterSelect from '@/components/common/CustomerFilterSelect.vue'
 
 const authStore = useAuthStore()
+const router = useRouter()
 // Observer — только чтение (PZP-07a); запись защищена на бэкенде
 const canEdit = computed(() => authStore.isManager || authStore.isAdmin)
 
@@ -417,6 +425,10 @@ async function save() {
 function openOrder(row) {
   selectedOrderId.value = row.id
   showDetail.value = true
+}
+
+function showOnGantt(orderId) {
+  router.push({ name: 'PlanningGantt', query: { order: orderId } })
 }
 
 async function completeOrder(row) {

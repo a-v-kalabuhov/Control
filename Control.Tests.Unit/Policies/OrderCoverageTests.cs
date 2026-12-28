@@ -79,6 +79,47 @@ public class OrderCoverageTests
     }
 
     [Fact]
+    public void Forecast_is_end_of_task_that_completes_the_quantity()
+    {
+        var r = OrderCoverage.Calculate(100, Due, new[]
+        {
+            Task(TaskStatus.Planned, 40, 0, 90),                 // сверх количества заказа
+            Task(TaskStatus.InProgress, 30, 5, 10),
+            Task(TaskStatus.Completed, 30, 30, -5),
+            Task(TaskStatus.Planned, 40, 0, 60)
+        }, Now);
+
+        r.ForecastAt.Should().Be(Now.AddHours(60));
+    }
+
+    [Fact]
+    public void No_forecast_when_tasks_are_short_or_unknown_or_everything_is_done()
+    {
+        DateTime? Forecast(params OrderTaskInput[] tasks) => OrderCoverage.Calculate(100, Due, tasks, Now).ForecastAt;
+
+        Forecast().Should().BeNull();
+        Forecast(Task(TaskStatus.Planned, 99, 0, 5)).Should().BeNull();
+        Forecast(Task(TaskStatus.Planned, 100, 0, 5) with { EndKnown = false }).Should().BeNull();
+        Forecast(Task(TaskStatus.Completed, 100, 100, -5), Task(TaskStatus.Planned, 50, 0, 5)).Should().BeNull();
+    }
+
+    [Fact]
+    public void Overdue_planned_task_needs_its_whole_duration_from_now()
+    {
+        var plan = new BoardPlan(Now.AddHours(-20), Now.AddHours(-19), Now.AddHours(-17), Now.AddHours(-16));
+        OrderCoverage.NotBefore(TaskStatus.Planned, plan, Now).Should().Be(Now.AddHours(4));
+        OrderCoverage.NotBefore(TaskStatus.InProgress, plan, Now).Should().BeNull();
+        OrderCoverage.NotBefore(TaskStatus.Planned, plan, Now.AddHours(-30)).Should().BeNull();
+
+        var task = Task(TaskStatus.Planned, 100, 0, -16) with { NotBefore = Now.AddHours(4) };
+        var r = OrderCoverage.Calculate(100, Now.AddHours(3), new[] { task }, Now);
+
+        r.ForecastAt.Should().Be(Now.AddHours(4));
+        r.LateSeconds.Should().Be(3600);
+        r.Tasks.Single().EndAt.Should().Be(task.EndAt);
+    }
+
+    [Fact]
     public void Task_end_is_fact_then_forecast_then_plan_with_buffer()
     {
         var plan = new BoardPlan(Now, Now.AddHours(1), Now.AddHours(3), Now.AddHours(4));

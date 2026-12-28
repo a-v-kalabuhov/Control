@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import PlanningGanttView from '../PlanningGanttView.vue'
 import GanttBoard from '@/components/planning/GanttBoard.vue'
+import OrderDetailModal from '@/components/orders/OrderDetailModal.vue'
 import GanttLegend from '@/components/planning/GanttLegend.vue'
 import TaskDetailModal from '@/views/tasks/TaskDetailModal.vue'
 import { useTasksStore } from '@/stores/tasks'
@@ -24,10 +25,11 @@ vi.mock('@/api/shifts', () => ({
 }))
 import { planningApi } from '@/api/planning'
 
-const mountView = () => mount(PlanningGanttView, {
+const mountView = (props = {}) => mount(PlanningGanttView, {
+  props,
   global: {
     plugins: [ElementPlus],
-    stubs: { TaskDetailModal: true, TaskFormModal: true, IssueTaskDialog: true }
+    stubs: { OrderDetailModal: true, TaskDetailModal: true, TaskFormModal: true, IssueTaskDialog: true }
   }
 })
 
@@ -114,6 +116,30 @@ describe('PlanningGanttView', () => {
     await flushPromises()
     expect(shown()).toEqual(['a', 'c'])
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+  })
+
+  it('ссылка на заказ открывает «По заказам» с периодом по умолчанию и прокручивает к заказу', async () => {
+    planningApi.getOrdersBoard.mockResolvedValue({ data: {
+      board: boardWith('ТПА-1').data,
+      orders: [{ id: 'o9', number: 'З-9', orderDate: null, dueDate: '2026-09-20', dueAt: '2026-09-19T21:00:00Z', status: 'Completed',
+        quantity: 100, coveredQuantity: 100, shortageQuantity: 0, lateSeconds: null, tasks: [] }]
+    } })
+    const scrolled = []
+    Element.prototype.scrollIntoView = function () { scrolled.push(this.getAttribute('data-order-id')) }
+    const w = mountView({ orderId: 'o9' })
+    await flushPromises()
+
+    expect(planningApi.getBoard).not.toHaveBeenCalled()
+    const params = planningApi.getOrdersBoard.mock.calls.at(-1)[0]
+    expect(params.orderId).toBe('o9')
+    expect(new Date(params.from)).toEqual(new Date(2026, 9, 14))
+    expect(scrolled).toEqual(['o9'])
+    expect(w.find('[data-order-id="o9"]').classes()).toContain('bundle--active')
+
+    await w.find('[data-test="open-order"]').trigger('click')
+    const card = w.findComponent(OrderDetailModal)
+    expect(card.props()).toMatchObject({ modelValue: true, orderId: 'o9', readonly: true, ganttLink: false })
+    expect(document.cookie).not.toContain('gantt_mode_v1') // ссылка не меняет запомненный режим
   })
 
   it('показывает легенду диаграммы вне прокручиваемой карточки', async () => {

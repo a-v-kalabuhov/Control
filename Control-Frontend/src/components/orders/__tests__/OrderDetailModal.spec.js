@@ -38,11 +38,11 @@ import { ordersApi } from '@/api/orders'
 import { tasksApi } from '@/api/tasks'
 import { moldsApi } from '@/api/molds'
 
-function mountModal(role = 'Manager') {
+function mountModal(role = 'Manager', props = {}) {
   setActivePinia(createPinia())
   useAuthStore().userRole = role
   return mount(OrderDetailModal, {
-    props: { modelValue: true, orderId: '1' },
+    props: { modelValue: true, orderId: '1', ...props },
     global: {
       plugins: [ElementPlus],
       stubs: { 'el-progress': true, TaskFormModal: true }
@@ -56,6 +56,24 @@ function findButton(wrapper, text) {
 
 describe('OrderDetailModal', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it('«Показать на план-графике» — только со страницы заказов, в том числе у Observer', async () => {
+    const plain = mountModal()
+    await flushPromises()
+    expect(findButton(plain, 'Показать на план-графике')).toBeUndefined()
+
+    const w = mountModal('Observer', { ganttLink: true })
+    await flushPromises()
+    await findButton(w, 'Показать на план-графике').trigger('click')
+    expect(w.emitted('show-on-gantt')).toEqual([['1']])
+  })
+
+  it('readonly: менеджер видит данные без кнопок изменения', async () => {
+    const w = mountModal('Manager', { readonly: true })
+    await flushPromises()
+    expect(w.text()).toContain('ТПА-1')
+    for (const text of ['Создать задание', 'Привязать существующее', 'Отвязать']) expect(findButton(w, text), text).toBeUndefined()
+  })
 
   it('показывает разбивку прогресса и список заданий', async () => {
     const wrapper = mountModal()

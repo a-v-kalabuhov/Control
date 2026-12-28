@@ -8,6 +8,8 @@ import { useAuthStore } from '@/stores/auth'
 import SuggestInput from '@/components/common/SuggestInput.vue'
 import CustomerFilterSelect from '@/components/common/CustomerFilterSelect.vue'
 
+const push = vi.hoisted(() => vi.fn())
+vi.mock('vue-router', async (importOriginal) => ({ ...await importOriginal(), useRouter: () => ({ push }) }))
 vi.mock('@/api/orders', () => ({
   ordersApi: {
     getList: vi.fn(() => Promise.resolve({ data: [
@@ -39,6 +41,8 @@ vi.mock('@/api/productTypes', () => ({
 
 import { ordersApi } from '@/api/orders'
 import { productTypesApi } from '@/api/productTypes'
+
+import OrderDetailModal from '@/components/orders/OrderDetailModal.vue'
 
 function deferred() {
   let resolve
@@ -96,7 +100,16 @@ describe('OrdersView', () => {
       return wrapper.findAll('tbody tr')[0].text()
     }
 
-    it('показывает изделие с наименованием и отдельную колонку заказчика', async () => {
+    it('из карточки заказа открывает план-график на этом заказе', async () => {
+    const w = mountView([raceOrder('7')])
+    await flushPromises()
+    const card = w.findComponent(OrderDetailModal)
+    expect(card.props('ganttLink')).toBe(true)
+    card.vm.$emit('show-on-gantt', '7')
+    expect(push).toHaveBeenCalledWith({ name: 'PlanningGantt', query: { order: '7' } })
+  })
+
+  it('показывает изделие с наименованием и отдельную колонку заказчика', async () => {
       const wrapper = mountView([rows[0]])
       await flushPromises()
       const row = wrapper.findAll('tbody tr')[0]

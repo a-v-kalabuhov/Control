@@ -31,15 +31,17 @@ public class PlanningBoardService : IPlanningBoardService
         await BuildBoardAsync(fromUtc, toUtc, now, await _conflicts.GetAllAsync(now, ct), ct);
 
     public async Task<OrdersBoardDto> GetOrdersBoardAsync(DateTime fromUtc, DateTime toUtc, DateTime now,
-                                                          CancellationToken ct = default)
+                                                          Guid? orderId = null, CancellationToken ct = default)
     {
         var conflicts = await _conflicts.GetAllAsync(now, ct);
         var board = await BuildBoardAsync(fromUtc, toUtc, now, conflicts, ct);
         var schedule = await _factoryClock.GetScheduleAsync(ct);
 
-        // Активные — всегда (предупреждения не зависят от периода), прочие — только с заданиями на доске
+        // Активные — всегда (предупреждения не зависят от периода), прочие — только с заданиями на доске или запрошенный
         var shownOrderIds = board.Rows.SelectMany(r => r.Tasks)
             .Where(t => t.Task.OrderId != null).Select(t => t.Task.OrderId!.Value).Distinct().ToList();
+        if (orderId is Guid requested)
+            shownOrderIds.Add(requested);
         var orders = await _context.Orders
             .AsNoTracking()
             .Include(o => o.Product).ThenInclude(p => p!.ProductType)
@@ -73,7 +75,8 @@ public class PlanningBoardService : IPlanningBoardService
         var timing = PlanningBoardCalculator.Build(plannedStart, plan, Facts(t), forecast, now,
                                                    conflicts.OverdueForecasts.GetValueOrDefault(t.Id));
         return new OrderTaskInput(t.Id, t.Status, t.PlanQuantity, t.ActualQuantity - t.DefectQuantity,
-                                  OrderCoverage.TaskEnd(timing, t.CompletedAt ?? t.ClosedAt));
+                                  OrderCoverage.TaskEnd(timing, t.CompletedAt ?? t.ClosedAt),
+                                  OrderCoverage.NotBefore(t.Status, timing.Plan, now), plan.PlannedEndAt != null);
     }
 
     private static BoardOrderDto ToOrderDto(Order o, IEnumerable<OrderTaskInput> tasks, FactorySchedule schedule, DateTime now)
@@ -82,6 +85,7 @@ public class PlanningBoardService : IPlanningBoardService
         var dueAt = schedule.PlannedStartUtc(dueDate, TimeOnly.MinValue);
         var isActive = o.Status == OrderStatus.Active;
         var coverage = OrderCoverage.Calculate(o.Quantity, dueAt, tasks.ToList(), now);
+        var forecastAt = isActive ? coverage.ForecastAt : null;
         return new BoardOrderDto
         {
             Id = o.Id, Number = o.Number,
@@ -92,6 +96,8 @@ public class PlanningBoardService : IPlanningBoardService
             // Выполненный или отменённый заказ корректировки плана не требует
             ShortageQuantity = isActive ? coverage.ShortageQuantity : 0,
             LateSeconds = isActive ? coverage.LateSeconds : null,
+            ForecastAt = forecastAt,
+            ForecastDate = forecastAt is DateTime f ? DateOnly.FromDateTime(schedule.ToLocal(f)) : null,
             Tasks = coverage.Tasks.Select(t => new BoardOrderTaskDto
             {
                 TaskId = t.TaskId, EndAt = t.EndAt, PlanPercent = t.PlanPercent, FactPercent = t.FactPercent,

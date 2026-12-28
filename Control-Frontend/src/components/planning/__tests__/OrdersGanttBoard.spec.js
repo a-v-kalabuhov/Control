@@ -64,6 +64,26 @@ describe('OrdersGanttBoard', () => {
     expect(last.find('[data-test="line-due"]').exists()).toBe(false)
   })
 
+  it('прогноз: дата, выделена при выходе за срок; без прогноза строки нет', () => {
+    const forecast = (id) => bundle(w, id).find('[data-test="forecast"]')
+    const w = mountBoard({ orders: [
+      order('o1', { forecastDate: '2026-10-14', forecastAt: at(150) }),
+      order('o2', { forecastDate: '2026-10-16', forecastAt: at(250) }),
+      order('o3', { forecastDate: null, forecastAt: null })
+    ] })
+    expect(forecast('o1').text()).toBe('Прогноз 14.10.2026')
+    expect(forecast('o1').classes()).not.toContain('bundle__warn')
+    expect(forecast('o2').classes()).toContain('bundle__warn')
+    expect(forecast('o3').exists()).toBe(false)
+  })
+
+  it('щелчок по номеру заказа просит открыть карточку; у «Без заказа» ссылки нет', async () => {
+    const w = mountBoard()
+    await bundle(w, 'o1').find('[data-test="open-order"]').trigger('click')
+    expect(w.emitted('open-order')).toEqual([['o1']])
+    expect(bundle(w, 'no-order').find('[data-test="open-order"]').exists()).toBe(false)
+  })
+
   it('линия текущего времени — и на оси дат', () => {
     expect(mountBoard().find('.gantt__axis [data-test="axis-now"]').attributes('style')).toMatch(/left: 16\.6/)
     expect(mountBoard({ now: new Date(T0 + 9999 * 60_000) }).find('[data-test="axis-now"]').exists()).toBe(false)

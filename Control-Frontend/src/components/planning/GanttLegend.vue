@@ -105,5 +105,7 @@ const groups = computed(() => props.orders ? [...GROUPS, ORDER_GROUP] : GROUPS)
 .legend__item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .legend__swatch { position: relative; flex: none; width: 24px; height: 12px; }
 .legend__swatch .seg { left: 0; right: 0; }
+/* Образец низкий: чёрточки короче, иначе линия выглядит сплошной */
+.legend__line.now-mark { --dash: 5px; --gap: 2px; }
 .legend__line { position: absolute; top: 0; bottom: 0; left: 11px; }
 </style>

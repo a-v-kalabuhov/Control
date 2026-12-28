@@ -31,6 +31,10 @@ public class BoardOrderDto
     public int ShortageQuantity { get; set; }
     /// <summary>Наибольший выход задания за срок; <c>null</c> — все в срок или заказ неактивен.</summary>
     public long? LateSeconds { get; set; }
+    /// <summary>Прогноз выполнения заказа, UTC; <c>null</c> — заказ неактивен, заданий не хватает или уже всё выпущено.</summary>
+    public DateTime? ForecastAt { get; set; }
+    /// <summary>Дата прогноза по календарю завода.</summary>
+    public DateOnly? ForecastDate { get; set; }
     /// <summary>Все задания заказа, в том числе вне окна доски, по времени окончания.</summary>
     public List<BoardOrderTaskDto> Tasks { get; set; } = new();
 }

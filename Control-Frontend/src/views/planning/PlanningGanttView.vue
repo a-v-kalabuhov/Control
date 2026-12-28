@@ -74,6 +74,7 @@
         :filter="orderFilter"
         :only-task-ids="focusKey && activeConflict ? highlightIds : null"
         @select="openDetail"
+        @open-order="openOrder"
       />
       <GanttBoard
         v-else-if="mode === 'imm' && board"
@@ -90,6 +91,8 @@
         @show-conflict="showConflict"
       />
     </el-card>
+
+    <OrderDetailModal v-model="orderVisible" :order-id="openedOrderId" readonly />
 
     <TaskDetailModal
       v-model="detailVisible"
@@ -114,6 +117,7 @@ import GanttBoard from '@/components/planning/GanttBoard.vue'
 import OrdersGanttBoard from '@/components/planning/OrdersGanttBoard.vue'
 import OrderWarningsBanner from '@/components/planning/OrderWarningsBanner.vue'
 import GanttLegend from '@/components/planning/GanttLegend.vue'
+import OrderDetailModal from '@/components/orders/OrderDetailModal.vue'
 import TaskDetailModal from '@/views/tasks/TaskDetailModal.vue'
 import TaskFormModal from '@/views/tasks/TaskFormModal.vue'
 import IssueTaskDialog from '@/views/tasks/IssueTaskDialog.vue'
@@ -131,13 +135,17 @@ import { SCALES, SCALE_LABELS, periodFor, defaultAnchor, dateAnchor, stepAnchor,
 
 const REFRESH_MS = 60_000
 
+const props = defineProps({
+  orderId: { type: String, default: null } // заказ, на котором открыть режим «По заказам»
+})
+
 const dashboardStore = useDashboardStore()
 const tasksStore = useTasksStore()
 const planConflicts = usePlanConflictsStore()
 
 // Группировка строк: по ТПА или по заказам (PZP-07e); выбор запоминается
 const MODE_COOKIE = 'gantt_mode_v1'
-const mode = ref(readCookie(MODE_COOKIE) === 'orders' ? 'orders' : 'imm')
+const mode = ref(props.orderId || readCookie(MODE_COOKIE) === 'orders' ? 'orders' : 'imm')
 const ordersBoard = ref(null) // { board, orders } — ответ режима «По заказам»
 const activeOrderId = ref(null)
 const orderFilter = ref('all')
@@ -166,7 +174,9 @@ async function load() {
   try {
     const { data: response } = await (byOrders ? planningApi.getOrdersBoard : planningApi.getBoard)({
       from: period.value.from.toISOString(),
-      to: period.value.to.toISOString()
+      to: period.value.to.toISOString(),
+      // Заказ из ссылки нужен на диаграмме, даже если он выполнен и его заданий в периоде нет
+      ...(byOrders && props.orderId ? { orderId: props.orderId } : {})
     })
     if (seq !== loadSeq) return
     const data = byOrders ? response.board : response
@@ -216,6 +226,7 @@ onMounted(async () => {
   timer = setInterval(load, REFRESH_MS)
   if (dashboardStore.shifts.length === 0) await dashboardStore.loadShifts()
   await load()
+  if (props.orderId && ordersBoard.value) await showOrder(props.orderId)
 })
 onUnmounted(() => clearInterval(timer))
 
@@ -266,7 +277,7 @@ async function scrollToConflict({ conflict, immId }) {
   await scrollToElement(`[data-task-id="${id}"]`)
 }
 
-// Заказ на диаграмме есть всегда: активные показываются независимо от периода
+// Заказ на диаграмме есть всегда: активные и заказ из ссылки показываются независимо от периода
 async function showOrder(orderId) {
   focusKey.value = null
   activeOrderId.value = orderId
@@ -282,6 +293,14 @@ async function scrollToElement(selector) {
     await nextTick()
   }
   find()?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
+const orderVisible = ref(false)
+const openedOrderId = ref(null)
+
+function openOrder(id) {
+  openedOrderId.value = id
+  orderVisible.value = true
 }
 
 // ── Карточка задания: правка плана — только здесь (Гантт неинтерактивный) ──────
