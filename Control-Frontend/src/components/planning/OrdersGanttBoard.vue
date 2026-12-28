@@ -4,6 +4,7 @@
       <div class="gantt__name"></div>
       <div ref="axis" class="gantt__axis">
         <span v-for="t in ticks" :key="t.at.getTime()" class="tick" :style="{ left: t.pct + '%' }">{{ t.label }}</span>
+        <div v-if="nowPct != null" class="line now-mark" :style="{ left: nowPct + '%' }" data-test="axis-now"></div>
       </div>
     </div>
     <section
@@ -73,14 +74,16 @@
       </div>
     </section>
     <el-empty v-if="groups.length === 0" description="Нет заказов" />
+    <GanttCursor :from="from" :to="to" :axis="axis" />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import GanttCursor from './GanttCursor.vue'
 import GanttTaskPair from './GanttTaskPair.vue'
 import { rowLanes } from '@/utils/planningBoard'
-import { coverageLabel, dateLabel, orderGroups, orderMarks, orderTitle, placeLabels } from '@/utils/ordersBoard'
+import { coverageLabel, dateLabel, filterGroups, orderGroups, orderMarks, orderTitle, placeLabels } from '@/utils/ordersBoard'
 
 const LANE_HEIGHT = 44
 const LABEL_HEIGHT = 16
@@ -94,6 +97,7 @@ const props = defineProps({
   now: { type: Date, required: true },
   ticks: { type: Array, default: () => [] },
   highlightIds: { type: Array, default: () => [] },
+  filter: { type: String, default: 'all' }, // ORDER_FILTERS
   activeOrderId: { type: String, default: null },
   onlyTaskIds: { type: Array, default: null } // фокус на конфликте: только заказы его заданий; null — все
 })
@@ -117,7 +121,8 @@ const rows = computed(() => new Map(props.board.rows.map(r => {
   return [r.imm.id, { ...r, lanes, laneCount: lanes.length ? Math.max(...lanes) + 1 : 1 }]
 })))
 
-const groups = computed(() => orderGroups(props.board, props.orders)
+// Фокус на конфликте важнее фильтра: его задания могут быть в скрытых заказах
+const groups = computed(() => filterGroups(orderGroups(props.board, props.orders), props.onlyTaskIds ? 'all' : props.filter)
   .filter(g => !props.onlyTaskIds || g.rows.some(r => r.tasks.some(t =>
     (t.task.orderId ?? null) === g.orderId && props.onlyTaskIds.includes(t.task.id))))
   .map(g => {
@@ -142,6 +147,7 @@ const nowPct = computed(() => {
 <style scoped src="./ganttMarks.css"></style>
 <style scoped src="./ganttGrid.css"></style>
 <style scoped>
+.gantt { position: relative; }
 .bundle { position: relative; border-top: 2px solid #909399; }
 .bundle--active { background: #f5f3ff; }
 .bundle__head { display: flex; background: #f5f7fa; }

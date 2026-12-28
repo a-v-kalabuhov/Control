@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { coverageLabel, orderGroups, orderMarks, orderTitle, orderWarnings, percentLabel, placeLabels } from '../ordersBoard'
+import { coverageLabel, filterGroups, orderGroups, orderMarks, orderTitle, orderWarnings, percentLabel, placeLabels } from '../ordersBoard'
 
 const from = new Date('2026-12-20T00:00:00Z')
 const to = new Date('2026-12-30T00:00:00Z')
@@ -25,6 +25,14 @@ describe('ordersBoard', () => {
     const groups = orderGroups(board, [order(), order({ id: 'o2' }), order({ id: 'o3' })])
     expect(groups.map(g => [g.orderId, g.rows.map(r => r.imm.id)]))
       .toEqual([['o1', ['i1']], ['o2', ['i1']], ['o3', []], [null, ['i2']]])
+  })
+
+  it('фильтр: по статусу заказа; отменённые и «без заказа» — только во «Все»', () => {
+    const groups = [...['Active', 'Completed', 'Cancelled'].map(status => ({ key: status, order: { status } })), { key: 'none', order: null }]
+    const keys = (f) => filterGroups(groups, f).map(g => g.key)
+    expect(keys('active')).toEqual(['Active'])
+    expect(keys('completed')).toEqual(['Completed'])
+    expect(keys('all')).toEqual(['Active', 'Completed', 'Cancelled', 'none'])
   })
 
   it('отметки: доля и итог, у завершённого — план и факт; вне окна не рисуются', () => {

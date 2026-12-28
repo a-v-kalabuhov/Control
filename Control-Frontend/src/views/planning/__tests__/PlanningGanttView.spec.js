@@ -90,6 +90,32 @@ describe('PlanningGanttView', () => {
     expect(planningApi.getBoard.mock.calls.length).toBe(boardCalls)
   })
 
+  it('фильтр заказов есть только в режиме «По заказам»; переход к скрытому заказу сбрасывает его', async () => {
+    const o = (id, status, shortageQuantity) => ({ id, number: id, orderDate: null, dueDate: '2026-10-20', dueAt: '2026-10-19T21:00:00Z',
+      status, quantity: 100, coveredQuantity: 0, shortageQuantity, lateSeconds: null, tasks: [] })
+    planningApi.getOrdersBoard.mockResolvedValue({ data: {
+      board: boardWith('ТПА-1').data, orders: [o('a', 'Active', 100), o('c', 'Completed', 0)] } })
+    const w = mountView()
+    await flushPromises()
+    expect(w.find('[data-test="order-filter"]').exists()).toBe(false)
+    await w.find('input[type="radio"][value="orders"]').setValue(true)
+    await flushPromises()
+    const shown = () => w.findAll('[data-order-id]').map(b => b.attributes('data-order-id'))
+    expect(shown()).toEqual(['a', 'c'])
+
+    await w.find('input[type="radio"][value="active"]').setValue(true)
+    expect(shown()).toEqual(['a'])
+    await w.find('input[type="radio"][value="completed"]').setValue(true)
+    expect(shown()).toEqual(['c'])
+
+    Element.prototype.scrollIntoView = vi.fn()
+    await w.find('[data-test="order-warnings-toggle"]').trigger('click')
+    await w.find('[data-test="order-warning-row"]').trigger('click')
+    await flushPromises()
+    expect(shown()).toEqual(['a', 'c'])
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+  })
+
   it('показывает легенду диаграммы вне прокручиваемой карточки', async () => {
     const w = mountView()
     await flushPromises()

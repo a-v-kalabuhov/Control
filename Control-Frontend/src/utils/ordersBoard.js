@@ -31,6 +31,18 @@ export function orderGroups(board, orders) {
   return groups
 }
 
+// Отменённые заказы и задания без заказа — только в «Все»
+export const ORDER_FILTERS = [
+  { value: 'active', label: 'Невыполненные', status: 'Active' },
+  { value: 'completed', label: 'Выполненные', status: 'Completed' },
+  { value: 'all', label: 'Все' }
+]
+
+export function filterGroups(groups, filter) {
+  const status = ORDER_FILTERS.find(f => f.value === filter)?.status
+  return status ? groups.filter(g => g.order?.status === status) : groups
+}
+
 function endText(t) {
   const share = t.factPercent == null
     ? percentLabel(t.planPercent)

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
+import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import OrdersGanttBoard from '../OrdersGanttBoard.vue'
@@ -61,6 +62,50 @@ describe('OrdersGanttBoard', () => {
     expect(last.text()).toContain('Без заказа')
     expect(last.text()).toContain('ТПА-2')
     expect(last.find('[data-test="line-due"]').exists()).toBe(false)
+  })
+
+  it('линия текущего времени — и на оси дат', () => {
+    expect(mountBoard().find('.gantt__axis [data-test="axis-now"]').attributes('style')).toMatch(/left: 16\.6/)
+    expect(mountBoard({ now: new Date(T0 + 9999 * 60_000) }).find('[data-test="axis-now"]').exists()).toBe(false)
+  })
+
+  describe('линия под мышью', () => {
+    // Ось: 200…800 px, период 09:00–15:00, т. е. 100 px — час
+    const rect = (left, width) => () => ({ left, width, top: 0 })
+    const move = async (clientX, clientY = 300) => {
+      const w = mountBoard()
+      await nextTick() // ось попадает в компонент линии после монтирования
+      w.find('.gantt__axis').element.getBoundingClientRect = rect(200, 600)
+      w.find('.cursor').element.getBoundingClientRect = rect(0, 800)
+      await w.find('.gantt').trigger('mousemove', { clientX, clientY })
+      return w
+    }
+    const label = (w) => w.find('[data-test="cursor-label"]')
+
+    it('показывает дату и время под курсором и исчезает вместе с ним', async () => {
+      const w = await move(350)
+      expect(label(w).text()).toBe('15.10.2026 10:30')
+      expect(w.find('[data-test="cursor-line"]').attributes('style')).toContain('left: 350px')
+      await w.find('.gantt').trigger('mouseleave')
+      expect(label(w).exists()).toBe(false)
+    })
+
+    it('у правого края подпись слева от линии, над названиями ТПА линии нет', async () => {
+      expect(label(await move(350)).classes('cursor__label--flipped')).toBe(false)
+      expect(label(await move(780)).classes('cursor__label--flipped')).toBe(true)
+      expect(label(await move(100)).exists()).toBe(false)
+    })
+
+    it('при смене периода прежнее время убирается', async () => {
+      const w = await move(350)
+      await w.setProps({ to: new Date(T0 + 600 * 60_000) })
+      expect(label(w).exists()).toBe(false)
+    })
+  })
+
+  it('фокус на конфликте показывает заказы, скрытые фильтром', () => {
+    expect(mountBoard({ filter: 'completed' }).findAll('.bundle')).toHaveLength(0)
+    expect(mountBoard({ filter: 'completed', onlyTaskIds: ['b'] }).findAll('.bundle')).toHaveLength(1)
   })
 
   it('фокус оставляет заказы заданий конфликта; щелчок по бару открывает задание', async () => {

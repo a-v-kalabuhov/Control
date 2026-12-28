@@ -22,8 +22,8 @@
 }
 .seg--fact-overrun { background: #dc2626; }
 
-/* Текущее время — не красное, чтобы не путать с перерасходом и конфликтом */
-.now-mark { border-left: 2px solid #7c3aed; }
+/* Текущее время */
+.now-mark { border-left: 2px solid #dc2626; }
 
 /* Режим «По заказам» (PZP-07e) */
 .pair--muted { opacity: 0.35; filter: grayscale(1); }
