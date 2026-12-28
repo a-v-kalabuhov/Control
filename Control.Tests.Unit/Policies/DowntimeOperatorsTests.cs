@@ -31,6 +31,10 @@ public class DowntimeOperatorsTests
         Names(10, 11, P("1", "Петров", 8, 10)).Should().BeEmpty();
 
     [Fact]
+    public void AssignmentStartingAtWindowEnd_Ignored() =>
+        Names(9, 11, P("1", "Петров", 11)).Should().BeEmpty();
+
+    [Fact]
     public void SamePersonInTwoShifts_Once() =>
         Names(19, 21, P("1", "Петров", 8), P("1", "Петров", 20, shiftStart: 20))
             .Should().Equal("Петров");

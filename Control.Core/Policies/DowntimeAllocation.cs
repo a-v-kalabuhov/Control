@@ -8,8 +8,8 @@ public static class DowntimeAllocation
 {
     /// <summary>
     /// Засчитанные секунды записей внутри [fromUtc, toUtc); записей без единой секунды в словаре нет.
-    /// Победитель — по <see cref="DowntimePriority"/>, при равенстве — с большим Id. Округление — от начала
-    /// окна, поэтому сумма по записям точно равна длине их объединения.
+    /// Победитель — по <see cref="DowntimePriority"/>, при равенстве — с большим Id. Округление — смещением от начала
+    /// окна, поэтому сумма по записям равна длине их объединения, округлённой так же (точно — при целых секундах).
     /// </summary>
     public static IReadOnlyDictionary<Guid, long> CountedSeconds(
         IReadOnlyCollection<DowntimeRecord> records, DateTime fromUtc, DateTime toUtc)
