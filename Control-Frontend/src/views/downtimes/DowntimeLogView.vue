@@ -121,6 +121,7 @@ import { immApi } from '@/api/imm'
 import { usePermissions } from '@/composables/usePermissions'
 import { journalTarget } from '@/utils/journalLink'
 import { parseDateRange } from '@/utils/reportFilters'
+import { sortText } from '@/utils/sortText'
 
 const route = useRoute()
 
@@ -289,15 +290,14 @@ const saveReason = async () => {
 
 // Сортировка на клиенте: сервер отдаёт журнал за период целиком.
 // Незаконченный простой в «Конец» и «Длительность» считается самым большим.
-const byText = (a, b) => (a ?? '').localeCompare(b ?? '', 'ru', { numeric: true })
 const endOf = (row) => (row.endTime ? Date.parse(row.endTime) : Number.MAX_SAFE_INTEGER)
 const durationOf = (row) => (row.endTime ? row.durationSeconds : Number.MAX_SAFE_INTEGER)
 const sortBy = {
-  imm: (a, b) => byText(a.immName, b.immName),
+  imm: (a, b) => sortText(a.immName, b.immName),
   start: (a, b) => Date.parse(a.startTime) - Date.parse(b.startTime),
   end: (a, b) => endOf(a) - endOf(b),
   duration: (a, b) => durationOf(a) - durationOf(b),
-  reason: (a, b) => byText(a.reasonName, b.reasonName)
+  reason: (a, b) => sortText(a.reasonName, b.reasonName)
 }
 
 const formatDateTime = (dt) => {
