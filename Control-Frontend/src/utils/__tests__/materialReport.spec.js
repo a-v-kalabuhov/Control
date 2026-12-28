@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   formatKg, formatPercent, formatGramsPerPart, formatPieces,
-  materialLabel, deviationRows, warningText, taskLabel
+  materialLabel, deviationRows, warningText, warningsTitle, taskLabel
 } from '../materialReport'
 
 // toLocaleString разделяет разряды неразрывным пробелом
@@ -92,6 +92,13 @@ describe('deviationRows', () => {
     const rows = deviationRows([])
     expect(rows).toHaveLength(1)
     expect(rows[0].level).toBe('empty')
+  })
+})
+
+describe('warningsTitle', () => {
+  it('считает предупреждения по видам', () => {
+    expect(warningsTitle([{ kind: 'noRecipe' }, { kind: 'overdueNotIssued' }, { kind: 'noRecipe' }]))
+      .toBe('Предупреждения (3): нет рецепта — 2, задание не выдано — 1')
   })
 })
 

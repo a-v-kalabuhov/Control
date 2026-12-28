@@ -1,0 +1,9 @@
+/* Сворачиваемый список предупреждений над страницей: рамка цветом важности, внутри таблица */
+.notice { margin-bottom: 12px; padding: 6px 10px; border: 1px solid; border-radius: 4px; background: #fff; font-size: 12px; color: #303133; }
+.notice__title { display: flex; align-items: center; gap: 6px; }
+.notice__scroll { max-height: 220px; margin-top: 4px; overflow: auto; }
+.notice__table { width: 100%; border-collapse: collapse; }
+.notice__table th { position: sticky; top: 0; z-index: 1; background: #fff; text-align: left; font-weight: 600; color: #606266; }
+.notice__table th, .notice__table td { padding: 3px 8px; border-bottom: 1px solid #ebeef5; }
+.notice__table tbody tr { cursor: pointer; }
+.notice__table tbody tr:hover { background: #f5f7fa; }

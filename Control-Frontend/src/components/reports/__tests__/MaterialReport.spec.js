@@ -151,11 +151,16 @@ describe('MaterialReportWarnings', () => {
       warnings: [{ kind: 'noRecipe', taskId: 't1', immName: 'ТПА-3', productFullArticle: 'Крышка 12.0' }]
     })
 
+    expect(w.text()).toContain('Предупреждения (1): нет рецепта — 1')
+    expect(w.find('[data-test="warning-item"]').exists()).toBe(false)
+    await w.find('[data-test="warnings-toggle"]').trigger('click')
+
     const item = w.find('[data-test="warning-item"]')
-    expect(item.text()).toContain('ТПА-3, Крышка 12.0')
+    expect(item.findAll('td').slice(0, 2).map(td => td.text())).toEqual(['ТПА-3', 'Крышка 12.0'])
     expect(item.text()).toContain('Нет рецепта: масса отнесена к строке «Материал не указан»')
 
     await item.trigger('click')
-    expect(w.emitted('open-task')).toEqual([['t1']])
+    await item.trigger('keydown', { key: 'Enter' })
+    expect(w.emitted('open-task')).toEqual([['t1'], ['t1']])
   })
 })
