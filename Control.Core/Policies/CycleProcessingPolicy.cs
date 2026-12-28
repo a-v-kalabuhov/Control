@@ -11,13 +11,13 @@ public static class CycleProcessingPolicy
 {
     /// <summary>
     /// Обрабатывать ли смыкание (писать ImmCycle).
-    /// InProgress — всегда; нет задания — только при auto; Setup (наладка) — никогда.
+    /// InProgress и Setup — всегда; нет задания — только при auto. Наладочный цикл (BL-21) пишется
+    /// в любом режиме, но в выпуск сам не идёт.
     /// </summary>
     public static bool ShouldProcessCycle(string mode, ActiveTaskStatus task) => task switch
     {
-        ActiveTaskStatus.InProgress => true,
         ActiveTaskStatus.None => ImmMode.Normalize(mode) == ImmMode.Auto,
-        _ => false // Setup
+        _ => true // InProgress, Setup
     };
 
     /// <summary>

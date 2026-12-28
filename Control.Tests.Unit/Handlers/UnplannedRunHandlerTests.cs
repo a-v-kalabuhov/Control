@@ -113,4 +113,18 @@ public class UnplannedRunHandlerTests
 
         (await db.UnplannedRuns.CountAsync()).Should().Be(0);
     }
+
+    [Fact]
+    public async SystemTask Ignores_cycle_of_task_that_is_no_longer_active()
+    {
+        // BL-21: цикл наладки, отменённой до его закрытия, — не «работа без задания».
+        var immId = Guid.NewGuid();
+        using var db = CreateDb();
+        var cycle = new ImmCycle { ImmId = immId, TaskId = Guid.NewGuid(), EndTime = DateTime.UtcNow };
+        var sut = new UnplannedRunHandler(db, Threshold(900));
+
+        await sut.HandleAsync(new CompletedCycle(cycle, null, "auto"));
+
+        (await db.UnplannedRuns.CountAsync()).Should().Be(0);
+    }
 }

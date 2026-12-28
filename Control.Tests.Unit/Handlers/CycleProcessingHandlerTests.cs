@@ -367,11 +367,10 @@ public class CycleProcessingHandlerTests
         (await db.ImmCycles.CountAsync()).Should().Be(1, "ЗА-проверка в БД предотвращает дубль после рестарта Control");
     }
 
-    [Fact]
-    public async SystemTask Setup_task_gates_cycle_write_even_with_pending_currentCycle()
+    /// ТПА с заданием (гнёзд 2) в заданном статусе.
+    private static async System.Threading.Tasks.Task<EntityTask> SeedTaskAsync(
+        ControlDbContext db, Guid immId, EntityTaskStatus status)
     {
-        var immId = Guid.NewGuid();
-        using var db = CreateDb();
         var mold = new Mold { Name = "M", FormId = Guid.NewGuid().ToString(), Cavities = 4 };
         var product = new Core.Entities.Product
         {
@@ -381,49 +380,147 @@ public class CycleProcessingHandlerTests
         var task = new EntityTask
         {
             ImmId = immId, MoldId = mold.Id, Mold = mold, ProductId = product.Id, Product = product,
-            Imm = imm, PlanQuantity = 100, Status = EntityTaskStatus.Setup
+            Imm = imm, PlanQuantity = 100, Cavities = 2, Status = status,
+            SetupStartedAt = T0.AddMinutes(-5)
         };
         db.AddRange(mold, product, imm, task);
         await db.SaveChangesAsync();
-
-        var tracker = new Control.Infrastructure.Services.CycleTracker();
-        var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance, Downtime);
-
-        await sut.ProcessAsync(MakeContext(immId, "auto",
-            currentCycle: new CycleSnapshot(1, DateTime.UtcNow, null, null)));
-
-        (await db.ImmCycles.CountAsync()).Should().Be(0, "Setup (наладка) гасит запись цикла — ShouldProcessCycle=false");
+        return task;
     }
 
     [Fact]
-    public async SystemTask Setup_task_gates_row_creation_on_close_with_no_prior_open_row()
+    public async SystemTask Setup_task_writes_cycle_with_zero_setup_good()
     {
         var immId = Guid.NewGuid();
         using var db = CreateDb();
-        var mold = new Mold { Name = "M", FormId = Guid.NewGuid().ToString(), Cavities = 4 };
-        var product = new Core.Entities.Product
+        var task = await SeedTaskAsync(db, immId, EntityTaskStatus.Setup);
+
+        await MakeSut(db).ProcessAsync(MakeContext(immId, "manual",
+            currentCycle: new CycleSnapshot(1, T0, null, null)));
+
+        var cycle = await db.ImmCycles.SingleAsync();
+        cycle.TaskId.Should().Be(task.Id);
+        cycle.MoldId.Should().Be(task.MoldId);
+        cycle.Cavities.Should().Be(2);
+        cycle.SetupGoodQuantity.Should().Be(0);
+    }
+
+    [Fact]
+    public async SystemTask Setup_task_creates_row_on_unseen_lastCycle()
+    {
+        var immId = Guid.NewGuid();
+        using var db = CreateDb();
+        var task = await SeedTaskAsync(db, immId, EntityTaskStatus.Setup);
+
+        await MakeSut(db).ProcessAsync(MakeContext(immId, "manual",
+            lastCycle: new CompletedCycleSnapshot(1, T0, T0.AddSeconds(10), null, null)));
+
+        var cycle = await db.ImmCycles.SingleAsync();
+        cycle.TaskId.Should().Be(task.Id);
+        cycle.MoldId.Should().Be(task.MoldId);
+        cycle.Cavities.Should().Be(2);
+        cycle.EndTime.Should().Be(T0.AddSeconds(10));
+        cycle.SetupGoodQuantity.Should().Be(0);
+    }
+
+    [Fact]
+    public async SystemTask Alarm_setup_cycle_is_unsuccessful_with_zero_good()
+    {
+        var immId = Guid.NewGuid();
+        using var db = CreateDb();
+        await SeedTaskAsync(db, immId, EntityTaskStatus.Setup);
+        var sut = MakeSut(db);
+
+        await sut.ProcessAsync(MakeContext(immId, "manual", currentCycle: new CycleSnapshot(1, T0, null, null)));
+        await sut.ProcessAsync(MakeContext(immId, "alarm",
+            lastCycle: new CompletedCycleSnapshot(1, T0, T0.AddSeconds(5), null, null)));
+
+        var cycle = await db.ImmCycles.SingleAsync();
+        cycle.IsSuccessful.Should().BeFalse();
+        cycle.SetupGoodQuantity.Should().Be(0);
+    }
+
+    [Fact]
+    public async SystemTask InProgress_cycle_after_setup_cycle_has_null_pause()
+    {
+        var immId = Guid.NewGuid();
+        using var db = CreateDb();
+        await SeedTaskAsync(db, immId, EntityTaskStatus.InProgress);
+        db.ImmCycles.Add(new Core.Entities.ImmCycle
         {
-            ProductTypeId = Guid.NewGuid(), Article = "0", Name = "P", FullArticle = "T.0"
-        };
-        var imm = new Imm { Id = immId, Name = "IMM", IsActive = true };
-        var task = new EntityTask
-        {
-            ImmId = immId, MoldId = mold.Id, Mold = mold, ProductId = product.Id, Product = product,
-            Imm = imm, PlanQuantity = 100, Status = EntityTaskStatus.Setup
-        };
-        db.AddRange(mold, product, imm, task);
+            ImmId = immId, CycleNumber = 1, StartTime = T0, EndTime = T0.AddSeconds(12), SetupGoodQuantity = 0
+        });
         await db.SaveChangesAsync();
 
-        var tracker = new Control.Infrastructure.Services.CycleTracker();
-        var sut = new CycleProcessingHandler(db, tracker, [], NullLogger<CycleProcessingHandler>.Instance, Downtime);
+        await MakeSut(db).ProcessAsync(MakeContext(immId, "auto",
+            currentCycle: new CycleSnapshot(2, T0.AddSeconds(17), null, null)));
 
-        var start = new DateTime(2026, 8, 9, 12, 0, 0, DateTimeKind.Utc);
-        // Control не видела currentCycle (нет открытой строки) — сообщение пришло уже с lastCycle,
-        // задание в наладке: ни строки, ни ICycleHandler'ов заводиться не должно.
+        var cycle = await db.ImmCycles.SingleAsync(c => c.CycleNumber == 2);
+        cycle.SetupGoodQuantity.Should().BeNull();
+        cycle.PauseDurationMs.Should().BeNull();
+    }
+
+    [Fact]
+    public async SystemTask Stale_tracked_task_is_reloaded_before_cycle_write()
+    {
+        var immId = Guid.NewGuid();
+        var name = Guid.NewGuid().ToString();
+        var options = new DbContextOptionsBuilder<ControlDbContext>().UseInMemoryDatabase(name).Options;
+        using var db = new ControlDbContext(options);
+        var task = await SeedTaskAsync(db, immId, EntityTaskStatus.Setup); // остаётся в трекере как Setup
+
+        using (var other = new ControlDbContext(options))
+        {
+            (await other.ShiftTasks.SingleAsync(t => t.Id == task.Id)).Status = EntityTaskStatus.InProgress;
+            await other.SaveChangesAsync();
+        }
+
+        await MakeSut(db).ProcessAsync(MakeContext(immId, "auto",
+            currentCycle: new CycleSnapshot(1, T0, null, null)));
+
+        (await db.ImmCycles.SingleAsync()).SetupGoodQuantity.Should().BeNull();
+    }
+
+    [Fact]
+    public async SystemTask Stale_tracked_open_row_is_reloaded_before_close()
+    {
+        var immId = Guid.NewGuid();
+        var name = Guid.NewGuid().ToString();
+        var options = new DbContextOptionsBuilder<ControlDbContext>().UseInMemoryDatabase(name).Options;
+        using var db = new ControlDbContext(options);
+        await SeedTaskAsync(db, immId, EntityTaskStatus.Setup);
+        var spy = new SpyHandler();
+        var sut = new CycleProcessingHandler(db, new Control.Infrastructure.Services.CycleTracker(), [spy],
+            NullLogger<CycleProcessingHandler>.Instance, Downtime);
+        await sut.ProcessAsync(MakeContext(immId, "manual", currentCycle: new CycleSnapshot(1, T0, null, null)));
+
+        using (var other = new ControlDbContext(options))
+        {
+            (await other.ImmCycles.SingleAsync()).SetupGoodQuantity = null;
+            await other.SaveChangesAsync();
+        }
+
         await sut.ProcessAsync(MakeContext(immId, "auto",
-            lastCycle: new CompletedCycleSnapshot(1, start, start.AddSeconds(10), null, null)));
+            lastCycle: new CompletedCycleSnapshot(1, T0, T0.AddSeconds(10), null, null)));
 
-        (await db.ImmCycles.CountAsync()).Should().Be(0, "Setup (наладка) гасит запись цикла даже при внезапном lastCycle без открытой строки");
+        (await db.ImmCycles.SingleAsync()).SetupGoodQuantity.Should().BeNull();
+    }
+
+    [Fact]
+    public async SystemTask Processing_waits_for_imm_cycle_gate()
+    {
+        var immId = Guid.NewGuid();
+        using var db = CreateDb();
+        await SeedTaskAsync(db, immId, EntityTaskStatus.InProgress);
+        var gate = await Control.Infrastructure.Services.ImmCycleGate.AcquireAsync(immId);
+
+        var processing = MakeSut(db).ProcessAsync(MakeContext(immId, "auto",
+            currentCycle: new CycleSnapshot(1, T0, null, null)));
+        processing.IsCompleted.Should().BeFalse();
+
+        gate.Dispose();
+        await processing;
+        (await db.ImmCycles.CountAsync()).Should().Be(1);
     }
 
     [Fact]

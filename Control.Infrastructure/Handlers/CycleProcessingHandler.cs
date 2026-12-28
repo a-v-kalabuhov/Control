@@ -9,6 +9,7 @@ using Control.Core.Interfaces;
 using Control.Core.DTOs.Mqtt;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.Services;
 using Control.Shared.Settings;
 using SystemTask = System.Threading.Tasks.Task;
 
@@ -51,12 +52,18 @@ public class CycleProcessingHandler : ICycleProcessingHandler
         var currentMode = ImmMode.Normalize(data.Mode);
         var immId = device.Id;
 
+        // BL-21: завершение, отмена и закрытие наладки не должны пройти между чтением задания и записью цикла.
+        using var gate = await ImmCycleGate.AcquireAsync(immId, ct);
+
         var activeTask = await _db.ShiftTasks
             .Include(t => t.Mold)
             .FirstOrDefaultAsync(
                 t => t.ImmId == immId
                   && (t.Status == EntityTaskStatus.Setup || t.Status == EntityTaskStatus.InProgress),
                 ct);
+        // Контекст общий на всё сообщение: если задание уже отслеживалось, запрос вернул бы старую копию.
+        if (activeTask is not null)
+            await _db.Entry(activeTask).ReloadAsync(ct);
 
         var taskStatus = ActiveTaskStatusMap.From(activeTask?.Status);
         var shouldProcess = CycleProcessingPolicy.ShouldProcessCycle(currentMode, taskStatus);
@@ -77,10 +84,12 @@ public class CycleProcessingHandler : ICycleProcessingHandler
 
             row ??= await _db.ImmCycles.FirstOrDefaultAsync(
                 c => c.ImmId == immId && c.CycleNumber == last.Number && c.StartTime == last.StartTime, ct);
+            if (row is not null)
+                await _db.Entry(row).ReloadAsync(ct); // та же причина, что у задания
 
             // Создание новой строки на закрытии (внезапный lastCycle без ранее увиденного
-            // currentCycle) гейтится политикой так же, как открытие — наладка/нет задания без
-            // auto не должны заводить циклы. Финализация УЖЕ существующей строки — нет: она
+            // currentCycle) гейтится политикой так же, как открытие — нет задания без
+            // auto не должно заводить циклы. Финализация УЖЕ существующей строки — нет: она
             // обязана закрыться независимо от текущего режима/задания (см. комментарий выше).
             if (row is null && !shouldProcess)
             {
@@ -99,7 +108,8 @@ public class CycleProcessingHandler : ICycleProcessingHandler
                         StartTime = last.StartTime,
                         CycleNumber = last.Number,
                         Cavities = activeTask?.Cavities ?? 0,
-                        PauseDurationMs = await ResolvePauseAsync(immId, last.StartTime, ct)
+                        SetupGoodQuantity = SetupGoodFor(activeTask),
+                        PauseDurationMs = await ResolvePauseAsync(immId, last.StartTime, IsSetup(activeTask), ct)
                     };
                 }
 
@@ -146,7 +156,7 @@ public class CycleProcessingHandler : ICycleProcessingHandler
         // 2-4. Открыть новую строку по currentCycle, если пара (Number, StartTime) новая.
         // Выполняется ПОСЛЕ закрытия по lastCycle: пауза нового цикла считается от конца только
         // что закрытого (сообщение может нести lastCycle=N-1 и currentCycle=N одновременно).
-        // Открытие гейтится политикой (наладка/нет задания без auto не должны заводить новых
+        // Открытие гейтится политикой (нет задания без auto не должно заводить новых
         // циклов) — закрытие выше НЕ гейтится.
         state = _tracker.Get(immId); // закрытие выше могло сбросить трекер
         if (shouldProcess && data.CurrentCycle is { } current &&
@@ -158,7 +168,7 @@ public class CycleProcessingHandler : ICycleProcessingHandler
             if (existing is null)
             {
                 var cavities = activeTask?.Cavities ?? 0;
-                var pauseMs = await ResolvePauseAsync(immId, current.StartTime, ct);
+                var pauseMs = await ResolvePauseAsync(immId, current.StartTime, IsSetup(activeTask), ct);
                 var opened = new ImmCycle
                 {
                     ImmId = immId,
@@ -169,6 +179,7 @@ public class CycleProcessingHandler : ICycleProcessingHandler
                     CycleNumber = current.Number,
                     InjectionStartTime = current.InjectionStartTime,
                     Cavities = cavities,
+                    SetupGoodQuantity = SetupGoodFor(activeTask),
                     PauseDurationMs = pauseMs,
                     IsSuccessful = true // временно — уточняется при закрытии
                 };
@@ -182,27 +193,34 @@ public class CycleProcessingHandler : ICycleProcessingHandler
             _tracker.Set(immId, state);
         }
 
-        // Вне производственного состояния (наладка/нет задания без auto) трекер не должен
+        // Вне производства и наладки (нет задания без auto) трекер не должен
         // держать псевдо-открытый цикл — закрытие выше (если было) уже сбросило его точечно.
         if (!shouldProcess)
             _tracker.Set(immId, new CycleState(null, null, null));
     }
 
+    private static bool IsSetup(ShiftTask? task) => task?.Status == EntityTaskStatus.Setup;
+
+    /// Наладочный цикл помечается нулём годных: сколько годных, наладчик укажет при завершении (BL-21).
+    private static int? SetupGoodFor(ShiftTask? task) => IsSetup(task) ? 0 : null;
+
     /// <summary>
     /// Пауза перед циклом, начинающимся в <paramref name="startUtc"/> (ADR-0017). Предыдущий —
     /// последний по <c>StartTime</c> цикл этого ТПА (индекс <c>(ImmId, StartTime)</c>), независимо
     /// от задания; если он ещё открыт — пауза неизвестна (<c>null</c>). «Чужой» статус — интервал
-    /// истории, пересекающий паузу.
+    /// истории, пересекающий паузу. У первого производственного цикла после наладочного паузы нет.
     /// </summary>
-    private async System.Threading.Tasks.Task<int?> ResolvePauseAsync(Guid immId, DateTime startUtc, CancellationToken ct)
+    private async System.Threading.Tasks.Task<int?> ResolvePauseAsync(Guid immId, DateTime startUtc, bool isSetup, CancellationToken ct)
     {
-        var prevEnd = await _db.ImmCycles
+        var previous = await _db.ImmCycles
             .Where(c => c.ImmId == immId && c.StartTime < startUtc)
             .OrderByDescending(c => c.StartTime)
-            .Select(c => c.EndTime)
+            .Select(c => new { c.EndTime, c.SetupGoodQuantity })
             .FirstOrDefaultAsync(ct);
-        if (prevEnd is not DateTime prev)
+        if (previous?.EndTime is not DateTime prev)
             return null; // предыдущего цикла нет или он ещё открыт
+        if (!isSetup && previous.SetupGoodQuantity != null)
+            return null; // между наладкой и производством паузы нет
 
         // Дешёвая проверка без запроса истории статусов.
         if (CyclePause.Resolve(prev, startUtc, false, _downtime.IdleThresholdSeconds) is null)
