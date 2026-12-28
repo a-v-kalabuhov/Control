@@ -21,9 +21,11 @@
         <el-descriptions-item label="Годных">{{ number(order?.goodQuantity) }}</el-descriptions-item>
         <!-- План важен, пока заказ не закрыт: из него видно, откуда предупреждение «Не хватает заданий» -->
         <template v-if="isOrderActive">
-          <el-descriptions-item label="Запланировано" :span="2">
-            <div data-test="planned">{{ number(plannedQuantity) }}</div>
-            <div class="text-xs text-gray-500" data-test="not-produced">не выпущено: {{ number(notProducedQuantity) }}</div>
+          <el-descriptions-item label="Запланировано">
+            <span data-test="planned">{{ number(plannedQuantity) }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="Не выпущено">
+            <span data-test="not-produced">{{ number(notProducedQuantity) }}</span>
           </el-descriptions-item>
           <el-descriptions-item label="Не хватает в плане" :span="2">
             <span :class="order.shortageQuantity > 0 && 'text-orange-700 font-semibold'" data-test="shortage">{{ number(order.shortageQuantity) }}</span>
