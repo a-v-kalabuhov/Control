@@ -17,6 +17,7 @@ import dayjs from 'dayjs'
 import { REPORT_STATUS, REPORT_STATUS_KEYS } from '@/constants/effectiveStatus'
 import { NO_REASON_LABEL } from '@/utils/statusRows'
 import { escapeHtml } from '@/utils/escapeHtml'
+import { utcOffsetMinutes } from '@/utils/factoryTime' // подключает и плагин dayjs.tz
 
 const props = defineProps({
   data: {
@@ -27,13 +28,24 @@ const props = defineProps({
     type: Array,
     default: () => []
   },
-  date: {
+  // Период отчёта с сервера (смена или сутки завода), UTC
+  periodStart: {
     type: String,
-    default: ''
+    required: true
   },
-  shiftId: {
-    type: [Number, String],
-    default: null
+  periodEnd: {
+    type: String,
+    required: true
+  },
+  // Пояс завода: в нём сервер считает сутки и смены, в нём же показываем время
+  timeZone: {
+    type: String,
+    required: true
+  },
+  // Отчёт за смену: сервер отдаёт хронологию с полями ±30 мин
+  shiftSelected: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -47,49 +59,37 @@ const statusMeta = (type) => REPORT_STATUS[type] ?? REPORT_STATUS.NoData
 
 const legend = REPORT_STATUS_KEYS.map(type => ({ type, color: REPORT_STATUS[type].hex, label: REPORT_STATUS[type].label }))
 
-// Разбираем время смены (HH:mm) в timestamp для заданной даты.
-// Если endTime <= startTime — смена переходит через полночь, сдвигаем на +1 день.
-const parseShiftBounds = (shift, dateStr) => {
-  const start = dayjs(`${dateStr} ${shift.startTime}`)
-  let end = dayjs(`${dateStr} ${shift.endTime}`)
-  if (end.valueOf() <= start.valueOf()) {
-    end = end.add(1, 'day')
-  }
-  return { start, end }
-}
+const HOUR = 60 * 60 * 1000
+
+// ECharts умеет только пояс браузера или UTC, поэтому ось — «стенные часы» завода, записанные как UTC
+// (useUTC). Смещение одно на весь отчёт (на его начало): при переводе часов внутри суток ось остаётся
+// непрерывной, а подсказка и ползунок показывают точное время.
+const axisShift = () => utcOffsetMinutes(props.periodStart, props.timeZone) * 60 * 1000
+const toAxis = (ts) => ts + axisShift()
+const fromAxis = (value) => value - axisShift()
+
+const formatTime = (ts) => dayjs(ts).tz(props.timeZone).format('HH:mm:ss')
 
 const computeAxisBounds = () => {
-  const dateStr = props.date || dayjs().format('YYYY-MM-DD')
-
-  const shift = props.shiftId ? props.shifts.find(s => s.id === props.shiftId) : null
-
-  // Смена не выбрана — бэкенд отдаёт таймлайн за сутки, показываем всю ось суток
-  if (!shift) {
-    const dayStart = dayjs(dateStr).startOf('day')
-    return {
-      min: dayStart.valueOf(),
-      max: dayStart.add(1, 'day').valueOf()
-    }
-  }
-
-  const { start, end } = parseShiftBounds(shift, dateStr)
+  const margin = props.shiftSelected ? HOUR / 2 : 0
   return {
-    min: start.subtract(30, 'minute').valueOf(),
-    max: end.add(30, 'minute').valueOf()
+    min: toAxis(dayjs(props.periodStart).valueOf() - margin),
+    max: toAxis(dayjs(props.periodEnd).valueOf() + margin)
   }
 }
 
 // Строим список markLine: для каждой целой часовой отметки между min и max —
 // либо тонкая серая линия сетки, либо чёткая линия границы смены.
 const buildMarkLines = (axisMin, axisMax) => {
-  const dateStr = props.date || dayjs().format('YYYY-MM-DD')
+  // Дата отчёта — сутки завода, в которые начинается период
+  const dateStr = dayjs(props.periodStart).tz(props.timeZone).format('YYYY-MM-DD')
 
-  // Собираем timestamp'ы всех границ смен (start + end)
-  const shiftBoundaryMap = new Map() // ts -> label
+  // Собираем отметки оси всех границ смен (start + end)
+  const shiftBoundaryMap = new Map() // отметка оси -> label
   props.shifts.forEach(s => {
-    const { start, end } = parseShiftBounds(s, dateStr)
-    const startTs = start.valueOf()
-    const endTs   = end.valueOf()
+    const start = dayjs.tz(`${dateStr} ${s.startTime}`, s.timeZoneId || props.timeZone).valueOf()
+    const startTs = toAxis(start)
+    const endTs   = toAxis(start + s.durationMinutes * 60 * 1000)
     // Метку ставим только для начала смены
     shiftBoundaryMap.set(startTs, `Смена ${s.number ?? ''} ${s.startTime}`.trim())
     if (!shiftBoundaryMap.has(endTs)) {
@@ -99,13 +99,8 @@ const buildMarkLines = (axisMin, axisMax) => {
 
   const markLines = []
 
-  // Первая целая часовая отметка >= axisMin
-  let t = dayjs(axisMin).startOf('hour')
-  if (t.valueOf() < axisMin) t = t.add(1, 'hour')
-
-  while (t.valueOf() <= axisMax) {
-    const ts = t.valueOf()
-
+  // С первой целой часовой отметки >= axisMin
+  for (let ts = Math.ceil(axisMin / HOUR) * HOUR; ts <= axisMax; ts += HOUR) {
     if (shiftBoundaryMap.has(ts)) {
       const label = shiftBoundaryMap.get(ts)
       markLines.push({
@@ -124,8 +119,6 @@ const buildMarkLines = (axisMin, axisMax) => {
         label: { show: false }
       })
     }
-
-    t = t.add(1, 'hour')
   }
 
   return markLines
@@ -161,9 +154,10 @@ const initChart = () => {
   })
 
   const { min: axisMin, max: axisMax } = computeAxisBounds()
-  const markLines = (axisMin !== null) ? buildMarkLines(axisMin, axisMax) : []
+  const markLines = buildMarkLines(axisMin, axisMax)
 
   const option = {
+    useUTC: true, // ось уже в «стенных часах» завода, см. toAxis
     tooltip: {
       formatter: (params) => {
         const [name, start, end, type, , reasonName] = params.value
@@ -174,7 +168,7 @@ const initChart = () => {
         const m = Math.floor((totalSec % 3600) / 60)
         const s = totalSec % 60
         const duration = [h && `${h} ч.`, m && `${m} мин.`, (!h && !m) || s ? `${s} сек.` : ''].filter(Boolean).join(' ')
-        return `${name}<br/>${statusMeta(type).label}${reason}<br/>${dayjs(start).format('HH:mm:ss')} — ${dayjs(end).format('HH:mm:ss')} (${duration})<br/><span style="color:#9ca3af">Клик — показать в таблице</span>`
+        return `${name}<br/>${statusMeta(type).label}${reason}<br/>${formatTime(start)} — ${formatTime(end)} (${duration})<br/><span style="color:#9ca3af">Клик — показать в таблице</span>`
       }
     },
     grid: {
@@ -189,14 +183,14 @@ const initChart = () => {
     dataZoom: [
       {
         type: 'slider', xAxisIndex: 0, filterMode: 'none', minValueSpan: 60 * 1000,
-        bottom: 8, height: 20, labelFormatter: (value) => dayjs(value).format('HH:mm:ss')
+        bottom: 8, height: 20, labelFormatter: (value) => formatTime(fromAxis(value))
       },
       { type: 'inside', xAxisIndex: 0, filterMode: 'none', minValueSpan: 60 * 1000 }
     ],
     xAxis: {
       type: 'time',
-      min: axisMin ?? undefined,
-      max: axisMax ?? undefined,
+      min: axisMin,
+      max: axisMax,
       axisLabel: {
         // Подпись по уровню деления: при сильном приближении — до секунд, полночь — время, не дата.
         formatter: {
@@ -215,8 +209,8 @@ const initChart = () => {
         type: 'custom',
         renderItem: (params, api) => {
           const categoryIndex = api.value(0)
-          const start = api.coord([api.value(1), categoryIndex])
-          const end   = api.coord([api.value(2), categoryIndex])
+          const start = api.coord([toAxis(api.value(1)), categoryIndex])
+          const end   = api.coord([toAxis(api.value(2)), categoryIndex])
           const height = api.size([0, 1])[1] * 0.6
           const type = api.value(3)
 
@@ -279,7 +273,8 @@ onUnmounted(() => {
   window.removeEventListener('resize', onResize)
 })
 
-watch(() => props.data, () => {
+// Смены и пояс могут загрузиться позже отчёта
+watch(() => [props.data, props.shifts, props.timeZone, props.periodStart, props.periodEnd, props.shiftSelected], () => {
   initChart()
 }, { deep: true })
 </script>

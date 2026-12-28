@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import dayjs from 'dayjs'
 import { buildStatusRows, summarizeStatusRows, isCutAtNow, formatDuration, formatPoint, findEpisodeIndex } from '../statusRows'
 
-// Локальное время браузера — как в отчёте.
+// Локальное время машины; formatPoint получает её же пояс.
 const t = (s) => dayjs(`2026-10-01 ${s}`).valueOf()
 const iso = (s) => dayjs(`2026-10-01 ${s}`).toISOString()
 const seg = (type, from, to) => ({ type, start: iso(from), end: iso(to) })
@@ -96,10 +96,10 @@ describe('formatDuration', () => {
 
 describe('formatPoint', () => {
   it('та же дата, что у начала периода → только время', () => {
-    expect(formatPoint(t('08:05:09'), iso('08:00'))).toBe('08:05:09')
+    expect(formatPoint(t('08:05:09'), iso('08:00'), dayjs.tz.guess())).toBe('08:05:09')
   })
   it('другая дата → с датой', () => {
-    expect(formatPoint(dayjs('2026-10-02 01:00:00').valueOf(), iso('20:00'))).toBe('02.10 01:00:00')
+    expect(formatPoint(dayjs('2026-10-02 01:00:00').valueOf(), iso('20:00'), dayjs.tz.guess())).toBe('02.10 01:00:00')
   })
 })
 

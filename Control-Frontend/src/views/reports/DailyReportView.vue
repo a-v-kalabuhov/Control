@@ -57,7 +57,10 @@
     <el-card class="mb-4" v-if="reportData?.immData?.length">
       <template #header>
         <div class="flex items-center justify-between">
-          <span class="font-semibold">{{ ganttTitle }}</span>
+          <div>
+            <span class="font-semibold">{{ ganttTitle }}</span>
+            <span v-if="timeNote" data-test="factory-time" class="ml-3 text-sm text-gray-500">{{ timeNote }}</span>
+          </div>
           <el-button v-if="activeTab === 'chart'" size="small" data-test="reset-zoom" @click="ganttRef?.resetZoom?.()">
             Сбросить масштаб
           </el-button>
@@ -65,7 +68,16 @@
       </template>
       <el-tabs v-model="activeTab" @tab-change="onTabChange">
         <el-tab-pane label="Диаграмма" name="chart">
-          <GanttChart ref="ganttRef" :data="reportData.immData" :shifts="shifts" :date="filters.date" :shiftId="filters.shiftId" @segment-click="onSegmentClick" />
+          <GanttChart
+            ref="ganttRef"
+            :data="reportData.immData"
+            :shifts="shifts"
+            :period-start="reportData.periodStart"
+            :period-end="reportData.periodEnd"
+            :time-zone="timeZone"
+            :shift-selected="reportData.shiftNumber != null"
+            @segment-click="onSegmentClick"
+          />
         </el-tab-pane>
         <el-tab-pane label="Таблица статусов" name="table" lazy>
           <StatusTimelineTable
@@ -73,6 +85,7 @@
             :data="reportData.immData"
             :period-start="reportData.periodStart"
             :period-end="reportData.periodEnd"
+            :time-zone="timeZone"
           />
         </el-tab-pane>
       </el-tabs>
@@ -142,6 +155,7 @@ import GanttChart from '@/components/reports/GanttChart.vue'
 import StatusTimelineTable from '@/components/reports/StatusTimelineTable.vue'
 import { buildStatusRows, findEpisodeIndex, NO_REASON_LABEL } from '@/utils/statusRows'
 import dayjs from 'dayjs'
+import { factoryTimeZone, factoryTimeNote } from '@/utils/factoryTime'
 import { toHours, formatEfficiency } from '@/utils/equipmentReport'
 import { EFFECTIVE_STATUS, EFFECTIVE_STATUS_KEYS } from '@/constants/effectiveStatus'
 
@@ -156,6 +170,13 @@ const exporting = ref(false)
 const imms = ref([])
 const shifts = ref([])
 const reportData = ref(null)
+
+// Сутки и смены отчёта — завода, поэтому и время здесь в поясе завода, а не браузера.
+const timeZone = computed(() => factoryTimeZone(shifts.value))
+const timeNote = computed(() => reportData.value
+  ? factoryTimeNote(timeZone.value, reportData.value.periodStart, reportData.value.periodEnd)
+  : '')
+
 const loadedFilters = ref({ date: null, shiftId: null })
 
 // Вкладка сохраняется между «Сформировать»; по умолчанию — диаграмма.
@@ -184,8 +205,9 @@ const onSegmentClick = async ({ immId, start, end }) => {
   await statusTableRef.value?.focusEpisode(immId, start, end)
 }
 
+const browserToday = dayjs().format('YYYY-MM-DD')
 const filters = reactive({
-  date: dayjs().format('YYYY-MM-DD'),
+  date: browserToday,
   shiftId: null,
   immId: null
 })
@@ -207,8 +229,11 @@ const loadShifts = async () => {
   try {
     const response = await shiftsApi.getShifts()
     shifts.value = response.data ?? []
+    // «Сегодня» — на заводе; дату, уже выбранную пользователем, не трогаем
+    if (filters.date === browserToday) filters.date = dayjs().tz(timeZone.value).format('YYYY-MM-DD')
   } catch {
     shifts.value = []
+    ElMessage.error('Ошибка загрузки смен: время в отчёте может быть показано неверно')
   }
 }
 

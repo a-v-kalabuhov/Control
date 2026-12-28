@@ -34,12 +34,12 @@
           </template>
         </el-table-column>
         <el-table-column label="Начало" width="150">
-          <template #default="{ row }">{{ formatPoint(row.start, periodStart) }}</template>
+          <template #default="{ row }">{{ formatPoint(row.start, periodStart, timeZone) }}</template>
         </el-table-column>
         <el-table-column label="Конец" width="150">
           <template #default="{ row, $index }">
             <span data-test="row-end">
-              {{ g.cutAtNow && $index === g.rows.length - 1 ? 'сейчас' : formatPoint(row.end, periodStart) }}
+              {{ g.cutAtNow && $index === g.rows.length - 1 ? 'сейчас' : formatPoint(row.end, periodStart, timeZone) }}
             </span>
           </template>
         </el-table-column>
@@ -69,7 +69,8 @@ import { buildStatusRows, summarizeStatusRows, isCutAtNow, formatDuration, forma
 const props = defineProps({
   data: { type: Array, default: () => [] },
   periodStart: { type: String, required: true },
-  periodEnd: { type: String, required: true }
+  periodEnd: { type: String, required: true },
+  timeZone: { type: String, required: true } // пояс завода, как на диаграмме
 })
 
 const meta = (type) => REPORT_STATUS[type] ?? REPORT_STATUS.NoData
