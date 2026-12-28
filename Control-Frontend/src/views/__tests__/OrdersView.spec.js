@@ -100,7 +100,19 @@ describe('OrdersView', () => {
       return wrapper.findAll('tbody tr')[0].text()
     }
 
-    it('из карточки заказа открывает план-график на этом заказе', async () => {
+    it('колонка «Прогноз»: дата, выделена при опоздании; без прогноза — пусто', async () => {
+    const w = mountView([
+      { ...raceOrder('1'), forecastDate: '2026-12-31', forecastIsLate: true },
+      { ...raceOrder('2'), forecastDate: '2027-01-05', forecastIsLate: false },
+      { ...raceOrder('3'), forecastDate: null, forecastIsLate: false }
+    ])
+    await flushPromises()
+    const cells = w.findAll('[data-test="forecast"]')
+    expect(cells.map(c => c.text())).toEqual(['31.12.2026', '05.01.2027'])
+    expect(cells.map(c => c.classes('text-orange-700'))).toEqual([true, false])
+  })
+
+  it('из карточки заказа открывает план-график на этом заказе', async () => {
     const w = mountView([raceOrder('7')])
     await flushPromises()
     const card = w.findComponent(OrderDetailModal)

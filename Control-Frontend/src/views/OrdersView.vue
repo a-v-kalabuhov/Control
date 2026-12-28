@@ -51,6 +51,18 @@
         <template #header><SortableColumnHeader label="Завершить до" field="dueDate" :sort="sort" @sort="handleSort" /></template>
         <template #default="{ row }">{{ formatDate(row.dueDate) }}</template>
       </el-table-column>
+      <el-table-column label="Прогноз" width="120">
+        <template #header><SortableColumnHeader label="Прогноз" field="forecastDate" :sort="sort" @sort="handleSort" /></template>
+        <template #default="{ row }">
+          <!-- Дата по календарю завода, как на план-графике; нет прогноза — пусто -->
+          <span
+            v-if="row.forecastDate"
+            :class="row.forecastIsLate && 'text-orange-700 font-semibold'"
+            :title="row.forecastIsLate ? 'Прогноз позже срока' : undefined"
+            data-test="forecast"
+          >{{ dateLabel(row.forecastDate) }}</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="productFullArticle" label="Изделие" min-width="180">
         <template #header><SortableColumnHeader label="Изделие" field="productFullArticle" :sort="sort" @sort="handleSort" /></template>
         <template #default="{ row }">
@@ -211,6 +223,7 @@ import { productTypesApi } from '@/api/productTypes'
 import { ORDER_STATUS_KEYS, getOrderStatusMeta } from '@/constants/orderStatus'
 import OrderDetailModal from '@/components/orders/OrderDetailModal.vue'
 import { apiErrorMessage } from '@/utils/apiError'
+import { dateLabel } from '@/utils/ordersBoard'
 import { activeProducts, productSecondary } from '@/utils/productLabel'
 import SuggestInput from '@/components/common/SuggestInput.vue'
 import SortableColumnHeader from '@/components/common/SortableColumnHeader.vue'

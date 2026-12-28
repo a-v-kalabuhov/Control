@@ -23,5 +23,9 @@ public class OrderDto
     public int GoodQuantity { get; set; }        // Σ(Actual − Defect)
     public decimal ProgressPercent { get; set; } // GoodQuantity / Quantity * 100 (не капается)
     public int TaskCount { get; set; }
+    /// <summary>Прогнозная дата выполнения по календарю завода — как на план-графике (PZP-07e); <c>null</c> — прогноза нет.</summary>
+    public DateOnly? ForecastDate { get; set; }
+    /// <summary>Прогноз позже начала даты срока.</summary>
+    public bool ForecastIsLate { get; set; }
     public DateTime CreatedAt { get; set; }
 }

@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Control.Core.DTOs.Order;
 using Control.Core.DTOs.Planning;
 using Control.Core.Entities;
 using Control.Core.Enums;
@@ -185,6 +186,32 @@ public class OrdersBoardTests : IClassFixture<IntegrationTestFactory>
 
         orders.Should().ContainSingle(o => o.Id == requested);
         orders.Should().NotContain(o => o.Id == other);
+    }
+
+    [Fact]
+    public async Task Orders_list_and_details_show_the_same_forecast_as_the_board()
+    {
+        var late = await SeedOrderAsync(100, DateTime.UtcNow.Date.AddDays(-2));
+        var short_ = await SeedOrderAsync(101, DateTime.UtcNow.Date.AddDays(30));
+        var cancelled = await SeedOrderAsync(100, DateTime.UtcNow.Date.AddDays(30), OrderStatus.Cancelled);
+        foreach (var orderId in new[] { late, short_, cancelled })
+            await SeedTaskAsync(await _factory.CreateFreshImmAsync(), await SeedMoldAsync(), t =>
+            {
+                t.PlannedDate = Today.AddDays(1);
+                t.OrderId = orderId;
+            });
+
+        var board = (await GetAsync()).Orders;
+        var client = await ClientAsync();
+        var list = (await client.GetFromJsonAsync<List<OrderDto>>("/api/orders", JsonOptions))!;
+        var details = (await client.GetFromJsonAsync<OrderDetailsDto>($"/api/orders/{late}", JsonOptions))!;
+
+        var row = list.Single(o => o.Id == late);
+        row.ForecastDate.Should().NotBeNull().And.Be(board.Single(o => o.Id == late).ForecastDate);
+        row.ForecastIsLate.Should().BeTrue();
+        details.ForecastDate.Should().Be(row.ForecastDate);
+        list.Single(o => o.Id == short_).ForecastDate.Should().BeNull();
+        list.Single(o => o.Id == cancelled).ForecastDate.Should().BeNull();
     }
 
     [Fact]

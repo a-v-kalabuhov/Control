@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Control.Core.DTOs.Order;
 using Control.Core.Entities;
 using Control.Core.Enums;
+using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
 using Control.Shared.Constants;
@@ -16,7 +17,26 @@ namespace Control.API.Controllers;
 public class OrdersController : ControllerBase
 {
     private readonly ControlDbContext _context;
-    public OrdersController(ControlDbContext context) => _context = context;
+    private readonly IPlanningBoardService _board;
+
+    public OrdersController(ControlDbContext context, IPlanningBoardService board)
+    {
+        _context = context;
+        _board = board;
+    }
+
+    private async Task FillForecastsAsync(IReadOnlyCollection<OrderDto> dtos, CancellationToken ct)
+    {
+        var forecasts = await _board.GetOrderForecastsAsync(
+            dtos.Where(d => d.Status == OrderStatus.Active).Select(d => d.Id).ToList(), DateTime.UtcNow, ct);
+        foreach (var dto in dtos)
+        {
+            if (!forecasts.TryGetValue(dto.Id, out var forecast))
+                continue;
+            dto.ForecastDate = forecast.Date;
+            dto.ForecastIsLate = forecast.IsLate;
+        }
+    }
 
     // Агрегаты прогресса по набору заказов (derive-on-read, одна GroupBy — без N+1).
     private async Task<Dictionary<Guid, (int produced, int defect, int count)>> ComputeAggregatesAsync(
@@ -86,7 +106,8 @@ public class OrdersController : ControllerBase
         [FromQuery] Guid? productTypeId = null,
         [FromQuery] Guid? productId = null,
         [FromQuery] string? customer = null,
-        [FromQuery] bool customerEmpty = false)
+        [FromQuery] bool customerEmpty = false,
+        CancellationToken ct = default)
     {
         var customerFilter = CustomerRules.Clean(customer);
         if (customerEmpty && customerFilter != null)
@@ -109,12 +130,13 @@ public class OrdersController : ControllerBase
         var orders = await query.OrderByDescending(o => o.CreatedAt).ToListAsync();
         var agg = await ComputeAggregatesAsync(orders.Select(o => o.Id).ToList());
         var dtos = orders.Select(o => ToDto(o, agg.GetValueOrDefault(o.Id))).ToList();
+        await FillForecastsAsync(dtos, ct);
         return Ok(dtos);
     }
 
     [HttpGet("{id:guid}")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
-    public async Task<ActionResult<OrderDetailsDto>> GetById(Guid id)
+    public async Task<ActionResult<OrderDetailsDto>> GetById(Guid id, CancellationToken ct = default)
     {
         var order = await _context.Orders
             .Include(o => o.Product).ThenInclude(p => p!.ProductType)
@@ -127,6 +149,7 @@ public class OrdersController : ControllerBase
 
         var agg = (await ComputeAggregatesAsync(new[] { id })).GetValueOrDefault(id);
         var baseDto = ToDto(order, agg);
+        await FillForecastsAsync(new[] { baseDto }, ct);
         var tasks = order.Tasks.Select(t => new OrderTaskSummaryDto
         {
             TaskId = t.Id, ImmName = t.Imm?.Name, MoldName = t.Mold?.Name,
