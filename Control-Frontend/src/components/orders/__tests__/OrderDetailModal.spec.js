@@ -68,15 +68,20 @@ describe('OrderDetailModal', () => {
     expect(w.emitted('show-on-gantt')).toEqual([['1']])
   })
 
-  it('план и нехватка: итог, из чего сложился, выделение; у закрытого заказа не показываются', async () => {
+  it('план и нехватка: итог, сколько не выпущено, выделение; у закрытого заказа не показываются', async () => {
     const base = (await ordersApi.getById()).data
-    ordersApi.getById.mockResolvedValueOnce({ data: { ...base, finishedGoodQuantity: 40, unfinishedPlanQuantity: 50, shortageQuantity: 10 } })
+    ordersApi.getById.mockResolvedValueOnce({ data: { ...base, goodQuantity: 65, finishedGoodQuantity: 40, unfinishedPlanQuantity: 50, shortageQuantity: 10 } })
     const w = mountModal()
     await flushPromises()
     expect(w.find('[data-test="planned"]').text()).toBe('90')
-    expect(w.find('[data-test="planned-parts"]').text()).toBe('годные завершённых заданий 40 + план незавершённых 50')
+    expect(w.find('[data-test="not-produced"]').text()).toBe('не выпущено: 25')
     expect(w.find('[data-test="shortage"]').text()).toBe('10')
     expect(w.find('[data-test="shortage"]').classes()).toContain('text-orange-700')
+
+    ordersApi.getById.mockResolvedValueOnce({ data: { ...base, goodQuantity: 95, finishedGoodQuantity: 40, unfinishedPlanQuantity: 50 } })
+    const over = mountModal()
+    await flushPromises()
+    expect(over.find('[data-test="not-produced"]').text()).toBe('не выпущено: 0')
 
     ordersApi.getById.mockResolvedValueOnce({ data: { ...base, status: 'Completed' } })
     const done = mountModal()

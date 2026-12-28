@@ -23,9 +23,7 @@
         <template v-if="isOrderActive">
           <el-descriptions-item label="Запланировано" :span="2">
             <div data-test="planned">{{ number(plannedQuantity) }}</div>
-            <div class="text-xs text-gray-500" data-test="planned-parts">
-              годные завершённых заданий {{ number(order.finishedGoodQuantity) }} + план незавершённых {{ number(order.unfinishedPlanQuantity) }}
-            </div>
+            <div class="text-xs text-gray-500" data-test="not-produced">не выпущено: {{ number(notProducedQuantity) }}</div>
           </el-descriptions-item>
           <el-descriptions-item label="Не хватает в плане" :span="2">
             <span :class="order.shortageQuantity > 0 && 'text-orange-700 font-semibold'" data-test="shortage">{{ number(order.shortageQuantity) }}</span>
@@ -178,6 +176,8 @@ const title = computed(() => {
   return `Карточка заказа № ${o.number}${o.orderDate ? ` от ${formatDate(o.orderDate)}` : ''}`
 })
 const plannedQuantity = computed(() => (order.value?.finishedGoodQuantity ?? 0) + (order.value?.unfinishedPlanQuantity ?? 0))
+// Сколько годных из запланированного ещё предстоит выпустить; перевыпуск не даёт минуса
+const notProducedQuantity = computed(() => Math.max(plannedQuantity.value - (order.value?.goodQuantity ?? 0), 0))
 const number = (n) => (n ?? 0).toLocaleString('ru-RU')
 
 // Идентификация заказа для формы задания; остаток и связанные задания она уточняет через getById.
