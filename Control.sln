@@ -11,8 +11,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Control.Shared", "Control.S
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Control.Infrastructure", "Control.Infrastructure\Control.Infrastructure.csproj", "{7E0C34E7-3730-4BE3-9302-BCC8A0EFEE52}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Control.Emulator", "Control.Emulator\Control.Emulator.csproj", "{9E8E4966-DD1C-440F-8542-7414630C6BB6}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Control.Tests.Unit", "Control.Tests.Unit\Control.Tests.Unit.csproj", "{CE42830C-ECEB-4959-BC0D-196B8602B302}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Control.Tests.Integration", "Control.Tests.Integration\Control.Tests.Integration.csproj", "{D6CB4725-A15B-4E42-8B1F-D96B1DB2BE7C}"
@@ -79,18 +77,6 @@ Global
 		{7E0C34E7-3730-4BE3-9302-BCC8A0EFEE52}.Release|x64.Build.0 = Release|Any CPU
 		{7E0C34E7-3730-4BE3-9302-BCC8A0EFEE52}.Release|x86.ActiveCfg = Release|Any CPU
 		{7E0C34E7-3730-4BE3-9302-BCC8A0EFEE52}.Release|x86.Build.0 = Release|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Debug|x64.Build.0 = Debug|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Debug|x86.Build.0 = Debug|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Release|Any CPU.Build.0 = Release|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Release|x64.ActiveCfg = Release|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Release|x64.Build.0 = Release|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Release|x86.ActiveCfg = Release|Any CPU
-		{9E8E4966-DD1C-440F-8542-7414630C6BB6}.Release|x86.Build.0 = Release|Any CPU
 		{CE42830C-ECEB-4959-BC0D-196B8602B302}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{CE42830C-ECEB-4959-BC0D-196B8602B302}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CE42830C-ECEB-4959-BC0D-196B8602B302}.Debug|x64.ActiveCfg = Debug|Any CPU

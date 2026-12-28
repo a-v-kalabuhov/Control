@@ -2,8 +2,9 @@
 <#
 .SYNOPSIS
     Запуск dev-окружения Control.
-    Проверяет Docker-контейнеры, собирает решение, запускает API и Emulator,
-    автоматически стартует IMM-инстансы из сохранённых пресетов.
+    Проверяет Docker-контейнеры, собирает решение, запускает API.
+    Имитация телеметрии ТПА: перед запуском задайте $env:DemoMode = 'true' и
+    $env:DemoTelemetry__Enabled = 'true' (см. ADR-0038).
 
 .PARAMETER SkipBuild
     Пропустить dotnet build (использовать существующие бинарники).
@@ -202,71 +203,7 @@ if (-not (Wait-ForService "http://localhost:5007/swagger/v1/swagger.json" 60)) {
 }
 Write-Ok "API готов → http://localhost:5007"
 
-# ── 7. Запуск Emulator ────────────────────────────────────────────────────────
-
-Write-Step "Запуск Emulator..."
-$emulatorProc = Start-Process -FilePath "dotnet" `
-    -ArgumentList "run --project `"$root\Control.Emulator`" --no-build --urls http://localhost:5002" `
-    -PassThru
-Write-Host "  PID: $($emulatorProc.Id)"
-
-Write-Step "Ожидание готовности Emulator (до 30 сек)..."
-if (-not (Wait-ForService "http://localhost:5002/api/emulator/instances" 30)) {
-    Write-Fail "Emulator не запустился за 30 сек (PID $($emulatorProc.Id))"
-    exit 1
-}
-Write-Ok "Emulator готов → http://localhost:5002"
-
-# ── 8. Запуск IMM-инстансов ───────────────────────────────────────────────────
-
-Write-Step "Запуск IMM-инстансов..."
-
-$jsonHeaders = @{ 'Content-Type' = 'application/json' }
-$started = 0
-
-try {
-    $presetIds = Invoke-RestMethod "http://localhost:5002/api/presets/list" -ErrorAction Stop
-
-    if ($presetIds -and $presetIds.Count -gt 0) {
-        foreach ($immId in $presetIds) {
-            try {
-                $preset = Invoke-RestMethod "http://localhost:5002/api/presets/$immId" -ErrorAction Stop
-                $body = $preset | ConvertTo-Json -Depth 10
-                Invoke-RestMethod "http://localhost:5002/api/emulator/instances" `
-                    -Method Post -Body $body -Headers $jsonHeaders -ErrorAction Stop
-                Write-Host "  IMM стартован: $immId" -ForegroundColor DarkGreen
-                $started++
-            } catch {
-                Write-Warn "Не удалось запустить IMM $immId`: $_"
-            }
-        }
-    } else {
-        Write-Host "  Пресеты не найдены, запускаем 2 тестовых IMM..." -ForegroundColor Yellow
-        1..2 | ForEach-Object {
-            $immId = [System.Guid]::NewGuid().ToString()
-            $body = @{
-                immId             = $immId
-                messagesPerMinute = 10
-                profile           = @(
-                    @{ mode = 'manual'; durationSeconds = 60 }
-                    @{ mode = 'auto';   durationSeconds = 600 }
-                    @{ mode = 'idle';   durationSeconds = 60 }
-                )
-                sensorConfigs = @()
-            } | ConvertTo-Json -Depth 5
-            Invoke-RestMethod "http://localhost:5002/api/emulator/instances" `
-                -Method Post -Body $body -Headers $jsonHeaders -ErrorAction Stop
-            Write-Host "  IMM стартован: $immId" -ForegroundColor DarkGreen
-            $started++
-        }
-    }
-} catch {
-    Write-Warn "Не удалось загрузить пресеты: $_"
-}
-
-Write-Ok "Запущено IMM-инстансов: $started"
-
-# ── 9. Frontend dev-сервер (опционально) ──────────────────────────────────────
+# ── 7. Frontend dev-сервер (опционально) ──────────────────────────────────────
 
 $frontendProc = $null
 $browserUrl = "http://localhost:5007"
@@ -281,26 +218,24 @@ if ($Dev) {
     $browserUrl = "http://localhost:3000"
 }
 
-# ── 10. Открываем браузер ─────────────────────────────────────────────────────
+# ── 8. Открываем браузер ─────────────────────────────────────────────────────
 
 Start-Sleep -Seconds 1
 Start-Process $browserUrl
 
-# ── 11. Итоги ────────────────────────────────────────────────────────────────
+# ── 9. Итоги ────────────────────────────────────────────────────────────────
 
 Write-Host "`n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Cyan
 Write-Host "  Dev-окружение запущено" -ForegroundColor Green
 Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Cyan
 
 $summary = [System.Collections.Generic.List[PSObject]]::new()
-$summary.Add([PSCustomObject]@{ Процесс = 'API';      PID = $apiProc.Id;      URL = 'http://localhost:5007' })
-$summary.Add([PSCustomObject]@{ Процесс = 'Emulator'; PID = $emulatorProc.Id; URL = 'http://localhost:5002' })
+$summary.Add([PSCustomObject]@{ Процесс = 'API'; PID = $apiProc.Id; URL = 'http://localhost:5007' })
 if ($frontendProc) {
     $summary.Add([PSCustomObject]@{ Процесс = 'Frontend dev'; PID = $frontendProc.Id; URL = 'http://localhost:3000' })
 }
 $summary | Format-Table -AutoSize
 
-Write-Host "  IMM-инстансов: $started" -ForegroundColor White
 Write-Host "  Swagger:       http://localhost:5007/swagger" -ForegroundColor White
 if ($httpsUrl -and $lanIp) {
     Write-Host "  С планшета:    https://${lanIp}:7071  (нужен rootCA.pem на устройстве + порт 7071 в файрволе)" -ForegroundColor White
