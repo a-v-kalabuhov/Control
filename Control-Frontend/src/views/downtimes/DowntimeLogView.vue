@@ -35,24 +35,24 @@
     <!-- Таблица -->
     <el-card v-loading="loading">
       <el-table ref="tableRef" :data="events" :row-class-name="rowClass" stripe style="width: 100%" empty-text="Простоев не найдено">
-        <el-table-column prop="immName" label="ТПА" width="160" />
-        <el-table-column label="Начало" width="170">
+        <el-table-column prop="immName" label="ТПА" width="160" sortable :sort-method="sortBy.imm" />
+        <el-table-column label="Начало" width="170" sortable :sort-method="sortBy.start">
           <template #default="{ row }">
             {{ formatDateTime(row.startTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="Конец" width="170">
+        <el-table-column label="Конец" width="170" sortable :sort-method="sortBy.end">
           <template #default="{ row }">
             <span v-if="row.endTime">{{ formatDateTime(row.endTime) }}</span>
             <el-tag v-else type="warning" size="small">Активный</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="Длительность" width="130" align="center">
+        <el-table-column label="Длительность" width="150" align="center" sortable :sort-method="sortBy.duration">
           <template #default="{ row }">
             {{ row.endTime ? formatDuration(row.durationSeconds) : '—' }}
           </template>
         </el-table-column>
-        <el-table-column label="Причина" min-width="200">
+        <el-table-column label="Причина" min-width="200" sortable :sort-method="sortBy.reason">
           <template #default="{ row }">
             {{ row.reasonName || '—' }}
           </template>
@@ -285,6 +285,19 @@ const saveReason = async () => {
   } finally {
     editDialog.saving = false
   }
+}
+
+// Сортировка на клиенте: сервер отдаёт журнал за период целиком.
+// Незаконченный простой в «Конец» и «Длительность» считается самым большим.
+const byText = (a, b) => (a ?? '').localeCompare(b ?? '', 'ru', { numeric: true })
+const endOf = (row) => (row.endTime ? Date.parse(row.endTime) : Number.MAX_SAFE_INTEGER)
+const durationOf = (row) => (row.endTime ? row.durationSeconds : Number.MAX_SAFE_INTEGER)
+const sortBy = {
+  imm: (a, b) => byText(a.immName, b.immName),
+  start: (a, b) => Date.parse(a.startTime) - Date.parse(b.startTime),
+  end: (a, b) => endOf(a) - endOf(b),
+  duration: (a, b) => durationOf(a) - durationOf(b),
+  reason: (a, b) => byText(a.reasonName, b.reasonName)
 }
 
 const formatDateTime = (dt) => {
