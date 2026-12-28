@@ -1,6 +1,15 @@
 <template>
   <div class="legend">
-    <div v-for="group in GROUPS" :key="group.title" class="legend__group">
+    <button
+      type="button"
+      class="legend__toggle"
+      data-test="legend-toggle"
+      :aria-expanded="!collapsed"
+      @click="toggle"
+    >
+      {{ collapsed ? '▶' : '▼' }} Легенда
+    </button>
+    <div v-for="group in collapsed ? [] : GROUPS" :key="group.title" class="legend__group">
       <span class="legend__title">{{ group.title }}</span>
       <div class="legend__items">
         <span v-for="item in group.items" :key="item.label" class="legend__item" data-test="legend-item">
@@ -15,7 +24,18 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
+import { readCookie, writeCookie } from '@/utils/tableSort'
 import { TASK_STATUS_LABELS, TASK_STATUS_HEX } from '@/constants/taskStatus'
+
+// Выбор пользователя сохраняется в cookie, как сортировка таблиц
+const COLLAPSED_COOKIE = 'gantt_legend_collapsed_v1'
+const collapsed = ref(readCookie(COLLAPSED_COOKIE) === '1')
+
+const toggle = () => {
+  collapsed.value = !collapsed.value
+  writeCookie(COLLAPSED_COOKIE, collapsed.value ? '1' : '0')
+}
 
 // Образцы участков — цветом задания «В работе»: выглядят так же, как на диаграмме
 const SAMPLE_COLOR = TASK_STATUS_HEX.InProgress
@@ -63,6 +83,8 @@ const GROUPS = [
   font-size: 12px;
   color: #606266;
 }
+.legend__toggle { justify-self: start; font-weight: 600; }
+.legend__toggle:hover { color: var(--el-color-primary); }
 .legend__group { display: grid; grid-template-columns: 160px 1fr; align-items: baseline; }
 .legend__title { font-weight: 600; }
 .legend__items { display: flex; flex-wrap: wrap; gap: 4px 16px; }

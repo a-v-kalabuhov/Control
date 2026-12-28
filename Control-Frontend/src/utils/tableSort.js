@@ -1,12 +1,12 @@
 import { computed, ref, unref, watch } from 'vue'
 
-function readCookie(name) {
+export function readCookie(name) {
   if (typeof document === 'undefined' || !name) return null
   const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'))
   return match ? decodeURIComponent(match[2]) : null
 }
 
-function writeCookie(name, value) {
+export function writeCookie(name, value) {
   if (typeof document === 'undefined' || !name) return
   const expires = new Date(Date.now() + 365 * 864e5).toUTCString()
   document.cookie = `${name}=${encodeURIComponent(value)};expires=${expires};path=/`
