@@ -256,4 +256,59 @@ public class ShiftTaskStateMachineTests
 
         task.DefectQuantity.Should().Be(0);
     }
+
+    // ── BL-21: завершение наладки задним числом ──────────────────────────────
+
+    private static readonly DateTime Now = new(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
+
+    private static ShiftTask TaskInSetup(DateTime setupStartedAt)
+    {
+        var task = NewTask(EntityTaskStatus.Setup);
+        task.SetupStartedAt = setupStartedAt;
+        return task;
+    }
+
+    [Fact]
+    public void CompleteSetup_WithPastTime_SetsStartedAtToThatTime()
+    {
+        var task = TaskInSetup(Now.AddHours(-1));
+
+        task.CompleteSetup(Now.AddMinutes(-30), Now);
+
+        task.Status.Should().Be(EntityTaskStatus.InProgress);
+        task.StartedAt.Should().Be(Now.AddMinutes(-30));
+    }
+
+    [Fact]
+    public void CompleteSetup_WithFutureTime_Throws()
+    {
+        var task = TaskInSetup(Now.AddHours(-1));
+
+        var act = () => task.CompleteSetup(Now.AddSeconds(1), Now);
+
+        act.Should().Throw<DomainException>().WithMessage("*не может быть в будущем*");
+        task.Status.Should().Be(EntityTaskStatus.Setup);
+        task.StartedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public void CompleteSetup_EarlierThanMinuteAfterStart_Throws()
+    {
+        var task = TaskInSetup(Now.AddHours(-1));
+
+        var act = () => task.CompleteSetup(task.SetupStartedAt!.Value.AddSeconds(59), Now);
+
+        act.Should().Throw<DomainException>().WithMessage("*раньше, чем через минуту*");
+        task.Status.Should().Be(EntityTaskStatus.Setup);
+    }
+
+    [Fact]
+    public void CompleteSetup_WithoutTime_AcceptsNowRightAfterStart()
+    {
+        var task = TaskInSetup(Now.AddSeconds(-10));
+
+        task.CompleteSetup(null, Now);
+
+        task.StartedAt.Should().Be(Now);
+    }
 }

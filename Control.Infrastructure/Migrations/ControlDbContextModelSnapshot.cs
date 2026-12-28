@@ -220,6 +220,9 @@ namespace Control.Infrastructure.Migrations
                     b.Property<int?>("PauseDurationMs")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("SetupGoodQuantity")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("StartTime")
                         .HasColumnType("timestamp with time zone");
 
@@ -1144,6 +1147,9 @@ namespace Control.Infrastructure.Migrations
 
                     b.Property<decimal>("RunnerWeightGrams")
                         .HasColumnType("numeric");
+
+                    b.Property<int>("SetupDefectQuantity")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("SetupStartedAt")
                         .HasColumnType("timestamp with time zone");
