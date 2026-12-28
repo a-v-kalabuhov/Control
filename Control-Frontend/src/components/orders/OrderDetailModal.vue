@@ -32,6 +32,9 @@
           </el-descriptions-item>
         </template>
       </el-descriptions>
+      <p v-if="order?.setupDefectQuantity > 0" data-test="setup-defect" class="text-sm mb-4">
+        <span class="text-gray-500">Брак при наладке:</span> {{ order.setupDefectQuantity }}
+      </p>
       <el-progress :percentage="progressPercentage" class="mb-6" />
 
       <div class="flex justify-between items-center mb-2">

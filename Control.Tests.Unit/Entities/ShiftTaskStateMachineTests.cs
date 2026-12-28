@@ -256,4 +256,92 @@ public class ShiftTaskStateMachineTests
 
         task.DefectQuantity.Should().Be(0);
     }
+
+    // ── BL-21: завершение наладки задним числом ──────────────────────────────
+
+    private static readonly DateTime Now = new(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
+
+    private static ShiftTask TaskInSetup(DateTime setupStartedAt)
+    {
+        var task = NewTask(EntityTaskStatus.Setup);
+        task.SetupStartedAt = setupStartedAt;
+        return task;
+    }
+
+    [Fact]
+    public void CompleteSetup_WithPastTime_SetsStartedAtToThatTime()
+    {
+        var task = TaskInSetup(Now.AddHours(-1));
+
+        task.CompleteSetup(Now.AddMinutes(-30), Now);
+
+        task.Status.Should().Be(EntityTaskStatus.InProgress);
+        task.StartedAt.Should().Be(Now.AddMinutes(-30));
+    }
+
+    [Fact]
+    public void CompleteSetup_WithFutureTime_Throws()
+    {
+        var task = TaskInSetup(Now.AddHours(-1));
+
+        var act = () => task.CompleteSetup(Now.AddSeconds(1), Now);
+
+        act.Should().Throw<DomainException>().WithMessage("*не может быть в будущем*");
+        task.Status.Should().Be(EntityTaskStatus.Setup);
+        task.StartedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public void CompleteSetup_EarlierThanMinuteAfterStart_Throws()
+    {
+        var task = TaskInSetup(Now.AddHours(-1));
+
+        var act = () => task.CompleteSetup(task.SetupStartedAt!.Value.AddSeconds(59), Now);
+
+        act.Should().Throw<DomainException>().WithMessage("*раньше, чем через минуту*");
+        task.Status.Should().Be(EntityTaskStatus.Setup);
+    }
+
+    [Fact]
+    public void CompleteSetup_WithoutTime_AcceptsNowRightAfterStart()
+    {
+        var task = TaskInSetup(Now.AddSeconds(-10));
+
+        task.CompleteSetup(null, Now);
+
+        task.StartedAt.Should().Be(Now);
+    }
+
+    [Theory]
+    [InlineData(60)]   // ровно минута после начала
+    [InlineData(600)]  // ровно «сейчас»
+    public void CompleteSetup_AcceptsBoundaryTime(int seconds)
+    {
+        var start = new DateTime(2026, 12, 28, 8, 0, 0, DateTimeKind.Utc);
+        var task = new Control.Core.Entities.ShiftTask
+        {
+            Status = Control.Core.Enums.TaskStatus.Setup, SetupStartedAt = start
+        };
+
+        task.CompleteSetup(start.AddSeconds(seconds), start.AddSeconds(600));
+
+        task.StartedAt.Should().Be(start.AddSeconds(seconds));
+    }
+
+    [Theory]
+    [InlineData(59)]
+    [InlineData(601)]
+    public void CompleteSetup_RejectsTimeOutsideBounds(int seconds)
+    {
+        var start = new DateTime(2026, 12, 28, 8, 0, 0, DateTimeKind.Utc);
+        var task = new Control.Core.Entities.ShiftTask
+        {
+            Status = Control.Core.Enums.TaskStatus.Setup, SetupStartedAt = start
+        };
+
+        var act = () => task.CompleteSetup(start.AddSeconds(seconds), start.AddSeconds(600));
+
+        act.Should().Throw<Control.Core.Exceptions.DomainException>();
+        task.Status.Should().Be(Control.Core.Enums.TaskStatus.Setup);
+    }
 }

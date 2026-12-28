@@ -98,6 +98,7 @@ public class ReportService : IReportService
 
         // Успешные циклы за период
         var cycles = await _context.ImmCycles
+            .Include(c => c.Mold) // запасная гнёздность для CycleOutput
             .Where(c => c.ImmId == imm.Id && c.IsSuccessful && c.EndTime != null
                 && c.StartTime >= periodStart && c.StartTime < periodEnd)
             .ToListAsync(ct);
@@ -135,8 +136,8 @@ public class ReportService : IReportService
         // Средний цикл не считаем — он смотрится по заданию (вкладка «Результаты выполнения»).
         var totalCycles = cycles.Count;
 
-        // Выработка — по снапшоту гнёздности каждого цикла (ImmCycle.Cavities), не по текущим справочникам или заданию.
-        var actualQuantity = cycles.Sum(c => c.Cavities);
+        // Выработка — по снапшотам циклов (у наладочных — только годные, BL-21), не по текущим справочникам или заданию.
+        var actualQuantity = cycles.Sum(CycleOutput.Quantity);
 
         // Простои по причинам — из той же хронологии, поэтому сумма равна часам «Простой».
         var downtimeDetails = DowntimeReasonTimeline.SumByReason(reasoned, periodStart, aggregateEnd)
@@ -380,7 +381,6 @@ public class ReportService : IReportService
             var periodCycleStats = await _context.ImmCycles
                 .Where(c => c.MoldId != null
                          && moldIds.Contains(c.MoldId.Value)
-                         && c.IsSuccessful
                          && c.EndTime != null
                          && c.StartTime >= dateFromUtc
                          && c.StartTime < periodEnd)
@@ -396,7 +396,7 @@ public class ReportService : IReportService
             // Суммарные смыкания за всё время — для расчёта остатка ресурса (включая
             // открытые циклы: незавершённый цикл уже изнашивает форму)
             var allTimeCycleStats = await _context.ImmCycles
-                .Where(c => c.MoldId != null && moldIds.Contains(c.MoldId.Value) && c.IsSuccessful)
+                .Where(c => c.MoldId != null && moldIds.Contains(c.MoldId.Value))
                 .GroupBy(c => c.MoldId!.Value)
                 .Select(g => new { MoldId = g.Key, TotalCycles = g.Count() })
                 .ToListAsync(ct);
@@ -464,7 +464,6 @@ public class ReportService : IReportService
             var periodCycleStats = await _context.ImmCycles
                 .Where(c => c.MoldId != null
                          && moldIds.Contains(c.MoldId.Value)
-                         && c.IsSuccessful
                          && c.EndTime != null
                          && c.StartTime >= dateFromUtc
                          && c.StartTime < periodEnd)
@@ -481,7 +480,7 @@ public class ReportService : IReportService
             // Суммарные смыкания за всё время — для расчёта остатка ресурса (включая
             // открытые циклы: незавершённый цикл уже изнашивает форму)
             var allTimeCycleStats = await _context.ImmCycles
-                .Where(c => c.MoldId != null && moldIds.Contains(c.MoldId.Value) && c.IsSuccessful)
+                .Where(c => c.MoldId != null && moldIds.Contains(c.MoldId.Value))
                 .GroupBy(c => c.MoldId!.Value)
                 .Select(g => new { MoldId = g.Key, TotalCycles = g.Count() })
                 .ToListAsync(ct);

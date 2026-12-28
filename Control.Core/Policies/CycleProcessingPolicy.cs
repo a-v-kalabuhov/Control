@@ -4,20 +4,20 @@ using Control.Core.Enums;
 namespace Control.Core.Policies;
 
 /// <summary>
-/// Правила обработки циклов и учёта выпуска по матрице docs/details/Состояния_ТПА.xlsx.
+/// Правила обработки циклов и учёта выпуска (ADR-0006, ADR-0044).
 /// Чистые функции: решают, писать ли цикл (ImmCycle) и увеличивать ли выработку задания.
 /// </summary>
 public static class CycleProcessingPolicy
 {
     /// <summary>
     /// Обрабатывать ли смыкание (писать ImmCycle).
-    /// InProgress — всегда; нет задания — только при auto; Setup (наладка) — никогда.
+    /// InProgress и Setup — всегда; нет задания — только при auto. Наладочный цикл (BL-21) пишется
+    /// в любом режиме, но в выпуск сам не идёт.
     /// </summary>
     public static bool ShouldProcessCycle(string mode, ActiveTaskStatus task) => task switch
     {
-        ActiveTaskStatus.InProgress => true,
         ActiveTaskStatus.None => ImmMode.Normalize(mode) == ImmMode.Auto,
-        _ => false // Setup
+        _ => true // InProgress, Setup
     };
 
     /// <summary>

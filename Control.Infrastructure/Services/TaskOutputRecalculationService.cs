@@ -6,6 +6,7 @@ using Control.Core.Exceptions;
 using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
 namespace Control.Infrastructure.Services;
 
@@ -21,22 +22,34 @@ public class TaskOutputRecalculationService : ITaskOutputRecalculationService
         _logger = logger;
     }
 
-    public async Task<TaskOutputRecalculationPlan> PreviewAsync(ShiftTask task, CancellationToken ct = default)
+    /// <summary>Окна фактов закрытых рапортов, в которых у задания есть строка.</summary>
+    internal static async Task<List<ClosedShiftWindow>> LoadClosedWindowsAsync(
+        ControlDbContext context, Guid taskId, CancellationToken ct)
     {
-        var closures = await _context.ShiftClosures.AsNoTracking()
+        var closures = await context.ShiftClosures.AsNoTracking()
             .Where(c => c.State == ShiftClosureState.Closed && c.ClosedAt != null
-                && c.Entries.Any(e => e.ShiftTaskId == task.Id))
+                && c.Entries.Any(e => e.ShiftTaskId == taskId))
             .Select(c => new { c.ShiftPlanItem.StartAtUtc, c.ShiftPlanItem.EndAtUtc, ClosedAt = c.ClosedAt!.Value })
             .ToListAsync(ct);
-        // Граница факта рапорта — как при закрытии смены: min(ClosedAt, EndAtUtc).
-        var windows = closures
-            .Select(c => new ClosedShiftWindow(c.StartAtUtc, c.ClosedAt < c.EndAtUtc ? c.ClosedAt : c.EndAtUtc))
+        return closures
+            .Select(c => ClosedShiftWindow.Of(c.StartAtUtc, c.EndAtUtc, c.ClosedAt))
             .ToList();
+    }
+
+    public async Task<TaskOutputRecalculationPlan> PreviewAsync(ShiftTask task, CancellationToken ct = default)
+    {
+        var windows = await LoadClosedWindowsAsync(_context, task.Id, ct);
         var cycles = await _context.ImmCycles.AsNoTracking()
             .Where(c => c.TaskId == task.Id)
-            .Select(c => new TaskCycleSnapshot(c.Id, c.EndTime, c.IsSuccessful, c.Cavities))
+            .Select(c => new TaskCycleSnapshot(
+                c.Id, c.EndTime, c.IsSuccessful, c.Cavities, c.SetupGoodQuantity))
             .ToListAsync(ct);
-        return TaskOutputRecalculation.Build(cycles, windows, task.Cavities);
+        // Статус берётся из БД, а не из отслеживаемой сущности: /start не берёт ImmCycleGate.
+        var currentSetupStartedAt = await _context.ShiftTasks.AsNoTracking()
+            .Where(t => t.Id == task.Id && t.Status == TaskStatus.Setup)
+            .Select(t => t.SetupStartedAt)
+            .FirstOrDefaultAsync(ct);
+        return TaskOutputRecalculation.Build(cycles, windows, task.Cavities, currentSetupStartedAt);
     }
 
     public async Task SaveWithRecalculationAsync(
@@ -45,6 +58,8 @@ public class TaskOutputRecalculationService : ITaskOutputRecalculationService
         var previousQuantity = task.ActualQuantity;
         TaskOutputRecalculationPlan? plan = null;
 
+        // Те же счётчики пишет конвейер MQTT: порядок захвата, как в SetupService, —
+        // ImmCycleGate (держит вызывающий) → транзакция → ShiftScheduleLock.
         var strategy = _context.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
@@ -58,15 +73,21 @@ public class TaskOutputRecalculationService : ITaskOutputRecalculationService
 
             var ids = plan.CycleIds;
             await _context.ImmCycles.Where(c => ids.Contains(c.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cavities, task.Cavities), ct);
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.Cavities, task.Cavities)
+                    // Годных не больше новой гнёздности; у производственных циклов остаётся null.
+                    .SetProperty(c => c.SetupGoodQuantity,
+                        c => c.SetupGoodQuantity > task.Cavities ? task.Cavities : c.SetupGoodQuantity), ct);
 
             task.ActualQuantity = plan.OutputQuantity;
             task.ActualMaterialWeightGrams =
-                plan.OutputQuantity * task.PartWeightGrams + plan.SuccessfulCycles * task.RunnerWeightGrams;
-            // Итог абсолютный: пишем его, даже если он совпал со значением, прочитанным до блокировки.
+                plan.PartsQuantity * task.PartWeightGrams + plan.SuccessfulCycles * task.RunnerWeightGrams;
+            task.SetupDefectQuantity = plan.SetupDefectQuantity;
+            // Итог абсолютный: поля помечаются изменёнными и пишутся, даже если EF не видит разницы.
             var entry = _context.Entry(task);
             entry.Property(t => t.ActualQuantity).IsModified = true;
             entry.Property(t => t.ActualMaterialWeightGrams).IsModified = true;
+            entry.Property(t => t.SetupDefectQuantity).IsModified = true;
 
             await _context.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct);
             await transaction.CommitAsync(ct);

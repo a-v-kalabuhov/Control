@@ -1101,11 +1101,14 @@ const updateTaskAskingRecalculation = async (taskId, payload) => {
     const info = error?.response?.status === 409 ? error.response.data?.outputRecalculation : null
     if (!info) throw error
     const closedShifts = info.hasClosedShiftCycles ? ' Выпуск закрытых смен не изменится.' : ''
+    // Итоговый выпуск может остаться прежним, хотя циклы пересчитываются; причину клиент не знает.
+    const change = info.currentQuantity === info.recalculatedQuantity
+      ? `Выпуск не изменится (${info.currentQuantity} шт.), но записанным циклам будет назначена новая гнёздность.`
+      : `Сейчас ${info.currentQuantity} шт., после пересчёта — ${info.recalculatedQuantity} шт.`
     let recalculateOutput = true
     try {
       await ElMessageBox.confirm(
-        `Количество гнёзд изменено, а у задания уже есть выпуск. Пересчитать его? Сейчас ${info.currentQuantity} шт., `
-          + `после пересчёта — ${info.recalculatedQuantity} шт.${closedShifts}`,
+        `Количество гнёзд изменено, а у задания уже есть выпуск. Пересчитать его? ${change}${closedShifts}`,
         'Пересчёт выпуска',
         {
           type: 'warning', distinguishCancelAndClose: true,

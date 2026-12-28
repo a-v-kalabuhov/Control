@@ -34,6 +34,12 @@ public class ShiftTask : BaseEntity
     public Order? Order { get; set; }
     public int DefectQuantity { get; set; }   // брак (ручной ввод при завершении), default 0
 
+    /// <summary>
+    /// BL-21: наладочный брак по завершённым и отменённым наладкам. В <see cref="DefectQuantity"/>
+    /// не входит и из годных не вычитается: <see cref="ActualQuantity"/> содержит только годные.
+    /// </summary>
+    public int SetupDefectQuantity { get; set; }
+
     // Рабочий режим и эталонные длительности цикла (спека 2026-08-01).
     // В будущем переезжают в технологическую карту.
     public WorkMode WorkMode { get; set; } = WorkMode.Auto;
@@ -143,11 +149,19 @@ public class ShiftTask : BaseEntity
     }
 
     /// <summary>Завершить наладку: Setup → InProgress.</summary>
-    public void CompleteSetup()
+    /// <param name="completedAtUtc">Фактический момент завершения (BL-21); <c>null</c> — «сейчас».</param>
+    /// <param name="nowUtc">Текущий момент; <c>null</c> — системные часы.</param>
+    public void CompleteSetup(DateTime? completedAtUtc = null, DateTime? nowUtc = null)
     {
         EnsureStatus(TaskStatus.Setup, "Задание не в статусе «Наладка»");
+        var now = nowUtc ?? DateTime.UtcNow;
+        if (completedAtUtc > now)
+            throw new DomainException("Время завершения наладки не может быть в будущем");
+        if (completedAtUtc < SetupStartedAt?.AddMinutes(1))
+            throw new DomainException("Наладку нельзя завершить раньше, чем через минуту после начала");
+
         Status = TaskStatus.InProgress;
-        StartedAt = DateTime.UtcNow;
+        StartedAt = completedAtUtc ?? now;
     }
 
     /// <summary>Отменить наладку: Setup → Issued (сбрасывает метки наладки).</summary>

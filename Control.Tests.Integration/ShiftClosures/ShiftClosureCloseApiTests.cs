@@ -788,6 +788,167 @@ public class ShiftClosureCloseApiTests : IClassFixture<IntegrationTestFactory>
         }
     }
 
+    [Fact]
+    public async Task Close_SetupGoodPartsGoIntoOperatorShare()
+    {
+        var now = PastAnchor();
+        var start = Utc(now.AddHours(-4));
+        var end = Utc(now.AddHours(-2));
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var operatorUser = await SeedUserAsync(UserRole.Operator);
+        var immId = await SeedImmAsync();
+        var item = (await SeedDayAsync(Item(lead.Id, start, end))).Items.Single();
+        var task = await SeedTaskAsync(immId, start, end, cavities: 4, packagingUnit: 20);
+        await SeedCycleAsync(task, start.AddMinutes(30), cavities: 4, durationSeconds: 90, setupGood: 3);
+        await SeedAssignmentAsync(item.Id, immId, operatorUser.Id, 1, start, null);
+        var client = await ClientAsync(lead);
+        await RequiredJsonAsync(await PutDraftAsync(client, item.Id,
+            Manual(task.Id, actualPartWeightGrams: 5, actualPackagingUnit: 20)));
+
+        var body = await RequiredJsonAsync(await CloseAsync(client, item.Id));
+
+        var entry = Entry(body, task.Id);
+        entry.GetProperty("automaticOutputQuantity").GetInt32().Should().Be(3);
+        entry.GetProperty("automaticAverageFullCycleSeconds").ValueKind.Should().Be(JsonValueKind.Null);
+        Shares(entry).Single().GetProperty("quantity").GetInt32().Should().Be(3);
+    }
+
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(0, false)]
+    public async Task Close_SetupGoodPartsWithoutOperatorAreOrphanOnlyWhenPositive(int good, bool blocked)
+    {
+        var now = PastAnchor();
+        var start = Utc(now.AddHours(-4));
+        var end = Utc(now.AddHours(-2));
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var immId = await SeedImmAsync();
+        var item = (await SeedDayAsync(Item(lead.Id, start, end))).Items.Single();
+        var task = await SeedTaskAsync(immId, start, end, cavities: 4, packagingUnit: 20);
+        await SeedCycleAsync(task, start.AddMinutes(30), cavities: 4, durationSeconds: 90, setupGood: good);
+        var client = await ClientAsync(lead);
+        await RequiredJsonAsync(await PutDraftAsync(client, item.Id,
+            Manual(task.Id, actualPartWeightGrams: 5, actualPackagingUnit: 20)));
+
+        var response = await CloseAsync(client, item.Id);
+
+        if (blocked)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await JsonAsync(response)).GetProperty("message").GetString().Should().Be("orphanOutput");
+        }
+        else
+        {
+            await RequiredJsonAsync(response);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Close_UnfinishedSetupBlocksCloseButNotDraft(bool early)
+    {
+        var now = early ? Utc(DateTime.UtcNow) : PastAnchor();
+        var start = Utc(early ? now.AddHours(-1) : now.AddHours(-4));
+        var end = Utc(early ? now.AddHours(3) : now.AddHours(-2));
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var immId = await SeedImmAsync();
+        var (_, productId) = await _factory.CreateProductTypeAsync();
+        await SetProductSnapshotSourceAsync(productId, "SETUP PRODUCT", runnerWeight: 2);
+        var item = (await SeedDayAsync(Item(lead.Id, start, end))).Items.Single();
+        var task = await SeedTaskAsync(immId, start.AddMinutes(10), end,
+            status: TaskStatus.Setup, productId: productId);
+        try
+        {
+            var client = await ClientAsync(lead);
+            await RequiredJsonAsync(await PutDraftAsync(client, item.Id, Manual(task.Id)));
+
+            var draft = await RequiredJsonAsync(await client.GetAsync($"/api/shift-closures/items/{item.Id}"));
+            var unfinished = draft.GetProperty("unfinishedSetups").EnumerateArray().Should().ContainSingle().Subject;
+            unfinished.GetProperty("taskId").GetGuid().Should().Be(task.Id);
+            unfinished.GetProperty("immId").GetGuid().Should().Be(immId);
+            unfinished.GetProperty("productName").GetString().Should().Be("SETUP PRODUCT");
+            var immName = unfinished.GetProperty("immName").GetString();
+            immName.Should().StartWith("CLOSE-");
+
+            var response = await CloseAsync(client, item.Id, confirmEarly: early);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var error = await JsonAsync(response);
+            error.GetProperty("code").GetString().Should().Be("unfinishedSetup");
+            error.GetProperty("message").GetString().Should()
+                .Contain($"«{immName}»").And.Contain("SETUP PRODUCT");
+        }
+        finally
+        {
+            await MakeUnstartedTaskDisappearAsync(task.Id);
+        }
+    }
+
+    [Fact]
+    public async Task Close_TwoUnfinishedSetupsIncludingPreviousShift_AreBothListed()
+    {
+        var now = PastAnchor();
+        var start = Utc(now.AddHours(-4));
+        var end = Utc(now.AddHours(-2));
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var (_, productId) = await _factory.CreateProductTypeAsync();
+        await SetProductSnapshotSourceAsync(productId, "", runnerWeight: 2);
+        var item = (await SeedDayAsync(Item(lead.Id, start, end))).Items.Single();
+        // Одна наладка начата в эту смену, другая — в прошлую и до сих пор не завершена.
+        var current = await SeedTaskAsync(await SeedImmAsync(), start.AddMinutes(10), end,
+            status: TaskStatus.Setup, productId: productId);
+        var previous = await SeedTaskAsync(await SeedImmAsync(), start.AddHours(-9), end,
+            status: TaskStatus.Setup, productId: productId);
+        try
+        {
+            var client = await ClientAsync(lead);
+
+            var draft = await RequiredJsonAsync(await client.GetAsync($"/api/shift-closures/items/{item.Id}"));
+            var unfinished = draft.GetProperty("unfinishedSetups").EnumerateArray().ToList();
+            unfinished.Select(u => u.GetProperty("taskId").GetGuid()).Should()
+                .BeEquivalentTo(new[] { current.Id, previous.Id });
+
+            var response = await CloseAsync(client, item.Id);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var message = (await JsonAsync(response)).GetProperty("message").GetString();
+            foreach (var immName in unfinished.Select(u => u.GetProperty("immName").GetString()))
+                message.Should().Contain($"ТПА «{immName}»");
+            message.Should().NotContain("()");
+        }
+        finally
+        {
+            await MakeUnstartedTaskDisappearAsync(current.Id);
+            await MakeUnstartedTaskDisappearAsync(previous.Id);
+        }
+    }
+
+    [Fact]
+    public async Task Close_SetupStartedAfterShiftEndDoesNotBlock()
+    {
+        var now = PastAnchor();
+        var start = Utc(now.AddHours(-4));
+        var end = Utc(now.AddHours(-2));
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var immId = await SeedImmAsync();
+        var item = (await SeedDayAsync(Item(lead.Id, start, end))).Items.Single();
+        var task = await SeedTaskAsync(immId, end.AddMinutes(5), end, status: TaskStatus.Setup);
+        try
+        {
+            var client = await ClientAsync(lead);
+
+            var draft = await RequiredJsonAsync(await client.GetAsync($"/api/shift-closures/items/{item.Id}"));
+
+            draft.GetProperty("unfinishedSetups").EnumerateArray().Should().BeEmpty();
+            await RequiredJsonAsync(await CloseAsync(client, item.Id));
+        }
+        finally
+        {
+            await MakeUnstartedTaskDisappearAsync(task.Id);
+        }
+    }
+
     private static object Manual(
         Guid taskId,
         decimal? actualPartWeightGrams = null,
@@ -947,8 +1108,8 @@ public class ShiftClosureCloseApiTests : IClassFixture<IntegrationTestFactory>
             PlannedSetupMinutes = 15,
             PlannedFullCycleSeconds = 60,
             SetupStartedAt = status == TaskStatus.Planned ? null : Utc(start),
-            StartedAt = status == TaskStatus.Planned ? null : Utc(start),
-            CompletedAt = status == TaskStatus.Planned ? null : Utc(end),
+            StartedAt = status is TaskStatus.Planned or TaskStatus.Setup ? null : Utc(start),
+            CompletedAt = status is TaskStatus.Planned or TaskStatus.Setup ? null : Utc(end),
             ActualQuantity = actualQuantity,
             DefectQuantity = defectQuantity,
             ActualMaterialWeightGrams = actualMaterialWeight,
@@ -964,7 +1125,8 @@ public class ShiftClosureCloseApiTests : IClassFixture<IntegrationTestFactory>
         DateTime endTime,
         int cavities,
         int durationSeconds,
-        bool open = false)
+        bool open = false,
+        int? setupGood = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
@@ -978,6 +1140,7 @@ public class ShiftClosureCloseApiTests : IClassFixture<IntegrationTestFactory>
             EndTime = open ? null : end,
             DurationSeconds = durationSeconds,
             Cavities = cavities,
+            SetupGoodQuantity = setupGood,
             IsSuccessful = true
         };
         db.ImmCycles.Add(cycle);

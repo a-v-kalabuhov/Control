@@ -43,6 +43,35 @@ public class ShiftClosureMaterialFactTests
         Calc(auto: 7, good: 0, defect: 0).Should()
             .Be(new ClosedShiftOutput(0, 7, true, 0m, 0m));
 
+    // BL-21: автоматический выпуск — 11 годных наладочных; сверху 9 бракованных деталей
+    // и литники тех смыканий, что не покрыты ⌈11 / 4⌉ = 3.
+    private static ClosedShiftOutput CalcScrap(SetupScrap scrap, int auto = 11) =>
+        ShiftClosureMaterialFact.Calculate(new ShiftClosureEntry
+        {
+            Cavities = 4,
+            ActualPartWeightGrams = 10m,
+            AutomaticOutputQuantity = auto
+        }, taskPartWeightGrams: 8m, taskRunnerWeightGrams: 5m, scrap);
+
+    [Fact]
+    public void SetupScrap_AddsRejectedPartsAndRunners()
+    {
+        var result = CalcScrap(new SetupScrap(Parts: 9, Cycles: 5, Good: 11));
+
+        result.Quantity.Should().Be(11);
+        result.FactGrams.Should().Be(20 * 10m + 5 * 5m);
+        result.NormGrams.Should().Be(20 * 8m + 5 * 5m);
+    }
+
+    [Fact]
+    public void SetupScrap_WithoutGoodParts_CountsEveryRunner() =>
+        CalcScrap(new SetupScrap(Parts: 8, Cycles: 2, Good: 0), auto: 0).FactGrams.Should().Be(8 * 10m + 2 * 5m);
+
+    [Fact]
+    public void SetupScrap_FewerCyclesThanShots_AddsNoNegativeRunner() =>
+        // Неполные гнёзда после пересчёта: ⌈11 / 4⌉ = 3 смыкания на 2 цикла.
+        CalcScrap(new SetupScrap(Parts: 0, Cycles: 2, Good: 11)).FactGrams.Should().Be(11 * 10m + 3 * 5m);
+
     [Fact]
     public void MissingActualWeight_FallsBackToTaskWeight() =>
         Calc(auto: 4, good: null, defect: null, actualWeight: null).FactGrams.Should().Be(400m);

@@ -8,6 +8,11 @@ public class TaskResultsDto
 {
     /// <summary>false — выпуск не начинался; остальные блоки null.</summary>
     public bool ReleaseStarted { get; set; }
+    /// <summary>
+    /// Брак при наладке (BL-21) — заполнен всегда, в том числе без выпуска (задание закрыто из наладки).
+    /// При начатом выпуске то же число есть в <see cref="TaskOutputResultsDto.SetupDefectQuantity"/>.
+    /// </summary>
+    public int SetupDefectQuantity { get; set; }
     public DateTime? ReleaseFrom { get; set; }
     public DateTime? ReleaseTo { get; set; }
     /// <summary>Окно открыто (задание не завершено и не закрыто) — правый край = «сейчас».</summary>
@@ -24,6 +29,8 @@ public class TaskOutputResultsDto
     public int DefectQuantity { get; set; }
     /// <summary>Выпущено − брак.</summary>
     public int GoodQuantity { get; set; }
+    /// <summary>Брак при наладке (BL-21): не входит в выпуск и из годных не вычитается.</summary>
+    public int SetupDefectQuantity { get; set; }
     /// <summary>max(0, выпущено − план).</summary>
     public int OverrunQuantity { get; set; }
     /// <summary>«Причина отклонения от плана» — CloseReason завершённого задания.</summary>
@@ -32,7 +39,7 @@ public class TaskOutputResultsDto
 
 public class TaskCycleResultsDto
 {
-    /// <summary>Закрытые успешные циклы задания.</summary>
+    /// <summary>Закрытые успешные производственные циклы задания (без наладочных).</summary>
     public int Count { get; set; }
     /// <summary>AVG(InjectionDurationMs)/1000; null — циклов меньше 3 или литьё не измерялось.</summary>
     public double? AvgInjectionSeconds { get; set; }

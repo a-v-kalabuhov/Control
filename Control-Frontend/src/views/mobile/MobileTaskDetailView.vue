@@ -73,6 +73,13 @@
         </el-descriptions-item>
       </el-descriptions>
 
+      <!-- BL-21: годные детали наладки -->
+      <SetupGoodBlock
+        v-if="visible && task?.status === 'InProgress'"
+        :task="task"
+        @changed="$emit('setup-good-changed')"
+      />
+
       <!-- Примечание -->
       <el-alert
         v-if="task?.note"
@@ -242,6 +249,7 @@ import { ElMessage } from 'element-plus'
 import { useMobileStore } from '@/stores/mobile'
 import { useAuthStore } from '@/stores/auth'
 import MobileStatusBadge from '@/components/mobile/MobileStatusBadge.vue'
+import SetupGoodBlock from '@/components/mobile/SetupGoodBlock.vue'
 import { formatDuration } from '@/utils/taskPlan'
 import { productSecondary } from '@/utils/productLabel'
 import { formatPercent, isRecipeSumOk } from '@/utils/recipe'
@@ -259,7 +267,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'start', 'complete', 'complete-setup', 'cancel-setup', 'close', 'add-quantity'])
+const emit = defineEmits(['update:modelValue', 'start', 'complete', 'complete-setup', 'cancel-setup', 'close', 'add-quantity', 'setup-good-changed'])
 
 const mobileStore = useMobileStore()
 const authStore = useAuthStore()

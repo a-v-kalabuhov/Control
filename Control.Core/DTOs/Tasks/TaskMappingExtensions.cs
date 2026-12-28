@@ -56,6 +56,7 @@ public static class TaskMappingExtensions
             OrderCustomer = t.Order?.Customer,
             OrderDate = t.Order?.OrderDate,
             DefectQuantity = t.DefectQuantity,
+            SetupDefectQuantity = t.SetupDefectQuantity,
             WorkMode = t.WorkMode,
             PlannedFullCycleSeconds = t.PlannedFullCycleSeconds,
             PlannedInjectionCycleSeconds = t.PlannedInjectionCycleSeconds,

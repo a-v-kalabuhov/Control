@@ -140,4 +140,24 @@ describe('ShiftClosureCards', () => {
     expect(wrapper.find('[data-action="close"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Рапорт закрыт')
   })
+
+  it('незавершённая наладка: причина названа, закрытие отключено, сохранение доступно', () => {
+    wrapper = mountCards({ report: report({ unfinishedSetups: [
+      { taskId: 'task-7', immId: 'imm-7', immName: 'ТПА-7', productName: 'Крышка' },
+      { taskId: 'task-8', immId: 'imm-8', immName: 'ТПА-8', productName: '' }
+    ] }) })
+
+    const notice = wrapper.get('[data-test="unfinished-setup-notice"]')
+    expect(notice.text()).toContain('Наладчик должен завершить наладку')
+    expect(notice.findAll('li').map(li => li.text())).toEqual(['ТПА-7 — Крышка', 'ТПА-8'])
+    expect(wrapper.get('[data-action="close"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-action="save"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('без незавершённых наладок предупреждения нет, закрытие доступно', () => {
+    wrapper = mountCards({ report: report({ unfinishedSetups: [] }) })
+
+    expect(wrapper.find('[data-test="unfinished-setup-notice"]').exists()).toBe(false)
+    expect(wrapper.get('[data-action="close"]').attributes('disabled')).toBeUndefined()
+  })
 })

@@ -7,6 +7,7 @@ using Control.Core.Entities;
 using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.Services;
 using Control.Shared.Constants;
 
 namespace Control.API.Controllers;
@@ -98,7 +99,7 @@ public class UnplannedRunController : ControllerBase
             .ToListAsync();
 
         var cycleAgg = await _context.ImmCycles
-            .Where(c => c.ImmId == run.ImmId && c.TaskId != null && c.EndTime != null)
+            .Where(c => c.ImmId == run.ImmId && c.TaskId != null && c.EndTime != null && c.SetupGoodQuantity == null)
             .GroupBy(c => c.TaskId!.Value)
             .Select(g => new { TaskId = g.Key, First = g.Min(c => c.StartTime), Last = g.Max(c => c.EndTime!.Value), Count = g.Count() })
             .ToListAsync();
@@ -158,6 +159,14 @@ public class UnplannedRunController : ControllerBase
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
     public async Task<IActionResult> Assign(Guid id, [FromBody] AssignTaskRequestDto request)
     {
+        var immId = await _context.UnplannedRuns.Where(r => r.Id == id)
+            .Select(r => (Guid?)r.ImmId).FirstOrDefaultAsync();
+        if (immId == null) return NotFound("Эпизод не найден");
+
+        // Привязка и откат прежней меняют выпуск и расход заданий — под очередью ТПА (BL-21). Задание эпизода
+        // и прежнее всегда на ТПА эпизода, поэтому очередь одна. Всё записываемое читается уже внутри.
+        using var gate = await ImmCycleGate.AcquireAsync(immId.Value, HttpContext.RequestAborted);
+
         var run = await _context.UnplannedRuns.FirstOrDefaultAsync(r => r.Id == id);
         if (run == null) return NotFound("Эпизод не найден");
 
@@ -216,7 +225,7 @@ public class UnplannedRunController : ControllerBase
     {
         var avg = avgCycleDuration > 0 ? avgCycleDuration : 1;
         var cyc = await _context.ImmCycles
-            .Where(c => c.TaskId == task.Id && c.EndTime != null)
+            .Where(c => c.TaskId == task.Id && c.EndTime != null && c.SetupGoodQuantity == null)
             .GroupBy(c => c.TaskId)
             .Select(g => new { First = g.Min(c => c.StartTime), Last = g.Max(c => c.EndTime!.Value), Count = g.Count() })
             .FirstOrDefaultAsync();
@@ -259,7 +268,9 @@ public class UnplannedRunController : ControllerBase
         var prevTask = await _context.ShiftTasks.Include(t => t.Mold).FirstOrDefaultAsync(t => t.Id == previousTaskId);
         // ПРИМЕЧАНИЕ: открытый цикл (EndTime=null) на момент бэкфилла не попадёт в это
         // окно — известное ограничение контракта v2, не устраняется в этой задаче.
-        var windowQuery = _context.ImmCycles.Where(c => c.ImmId == run.ImmId && c.TaskId == previousTaskId && c.EndTime >= run.StartTime);
+        // Наладочные циклы задания эпизоду не принадлежали — не отвязываем (BL-21).
+        var windowQuery = _context.ImmCycles.Where(c => c.ImmId == run.ImmId && c.TaskId == previousTaskId
+            && c.SetupGoodQuantity == null && c.EndTime >= run.StartTime);
         if (run.ClosedAt.HasValue)
             windowQuery = windowQuery.Where(c => c.EndTime <= run.ClosedAt.Value);
         var cycles = await windowQuery.ToListAsync();
@@ -290,7 +301,9 @@ public class UnplannedRunController : ControllerBase
     private async Task<Aggregates> ComputeAggregatesAsync(
         Guid immId, DateTime startTime, DateTime? closedAt, Guid? assignedTaskId)
     {
-        var q = _context.ImmCycles.Where(c => c.ImmId == immId && c.EndTime != null && c.EndTime >= startTime);
+        // Наладочные циклы эпизоду и смежности не принадлежат (BL-21).
+        var q = _context.ImmCycles.Where(c => c.ImmId == immId && c.SetupGoodQuantity == null
+            && c.EndTime != null && c.EndTime >= startTime);
         if (closedAt.HasValue)
             q = q.Where(c => c.EndTime <= closedAt.Value);
         // сироты + (после назначения) циклы назначенного задания

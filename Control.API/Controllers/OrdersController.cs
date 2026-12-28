@@ -39,7 +39,7 @@ public class OrdersController : ControllerBase
     }
 
     // Агрегаты прогресса по набору заказов (derive-on-read, одна GroupBy — без N+1).
-    private async Task<Dictionary<Guid, (int produced, int defect, int count)>> ComputeAggregatesAsync(
+    private async Task<Dictionary<Guid, (int produced, int defect, int setupDefect, int count)>> ComputeAggregatesAsync(
         IReadOnlyCollection<Guid> orderIds)
     {
         if (orderIds.Count == 0)
@@ -52,10 +52,11 @@ public class OrdersController : ControllerBase
                 OrderId = g.Key,
                 Produced = g.Sum(t => t.ActualQuantity),
                 Defect = g.Sum(t => t.DefectQuantity),
+                SetupDefect = g.Sum(t => t.SetupDefectQuantity),
                 Count = g.Count()
             })
             .ToListAsync();
-        return rows.ToDictionary(r => r.OrderId, r => (r.Produced, r.Defect, r.Count));
+        return rows.ToDictionary(r => r.OrderId, r => (r.Produced, r.Defect, r.SetupDefect, r.Count));
     }
 
     // Копирует все публичные свойства OrderDto в OrderDetailsDto (наследник), чтобы новое поле
@@ -71,7 +72,7 @@ public class OrdersController : ControllerBase
         return details;
     }
 
-    private static OrderDto ToDto(Order o, (int produced, int defect, int count) agg)
+    private static OrderDto ToDto(Order o, (int produced, int defect, int setupDefect, int count) agg)
     {
         var good = agg.produced - agg.defect;
         return new OrderDto
@@ -92,6 +93,7 @@ public class OrdersController : ControllerBase
             ProducedQuantity = agg.produced,
             DefectQuantity = agg.defect,
             GoodQuantity = good,
+            SetupDefectQuantity = agg.setupDefect,
             ProgressPercent = o.Quantity > 0 ? (decimal)good / o.Quantity * 100 : 0,
             TaskCount = agg.count,
             CreatedAt = o.CreatedAt
@@ -198,7 +200,7 @@ public class OrdersController : ControllerBase
         await _context.SaveChangesAsync();
 
         order.Product = product;
-        return CreatedAtAction(nameof(GetById), new { id = order.Id }, ToDto(order, (0, 0, 0)));
+        return CreatedAtAction(nameof(GetById), new { id = order.Id }, ToDto(order, (0, 0, 0, 0)));
     }
 
     [HttpPut("{id:guid}")]

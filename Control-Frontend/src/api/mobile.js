@@ -20,8 +20,19 @@ export const mobileApi = {
   },
 
   // Завершить наладку (Setup → InProgress)
-  completeSetup(id) {
-    return apiClient.post(`/tasks/${id}/complete-setup`)
+  // body: { completedAt?, goodQuantity? } — без полей: «сейчас» и все детали годные
+  completeSetup(id, body) {
+    return apiClient.post(`/tasks/${id}/complete-setup`, body)
+  },
+
+  // Циклы и детали наладки; completedAt — только в статусе «Наладка»
+  getSetupSummary(id, completedAt) {
+    return apiClient.get(`/tasks/${id}/setup-summary`, { params: { completedAt } })
+  },
+
+  // Исправить число годных завершённой наладки
+  setSetupGood(id, goodQuantity) {
+    return apiClient.put(`/tasks/${id}/setup-good`, { goodQuantity })
   },
 
   // Отменить наладку (Setup → Issued)
