@@ -13,8 +13,8 @@ export function worstKind(conflicts) {
   return conflicts.some(c => c.kind === 'Plan') ? 'Plan' : 'Deviation'
 }
 
-// Ключ пары, устойчивый к обновлению: границы, вид и порядок сторон со временем меняются
-export const conflictKey = (c) => [c.resource, ...[c.task.id, c.other.id].sort()].join('|')
+// Ключ пары (на пару — один конфликт), устойчивый к обновлению: ресурс, границы, вид и порядок сторон со временем меняются
+export const conflictKey = (c) => [c.task.id, c.other.id].sort().join('|')
 
 export const conflictImmIds = (c) => [...new Set([c.task.immId, c.other.immId])]
 
@@ -56,7 +56,9 @@ export const otherSide = (conflict, taskId) => (conflict.task.id === taskId ? co
 export const taskRefLabel = (ref) => [ref.productArticle, ref.moldName, ref.immName].filter(Boolean).join(' · ')
 
 function resourceText(conflict) {
-  return conflict.resource === 'Imm' ? 'по ТПА' : `по ПФ «${conflict.task.moldName}»`
+  if (conflict.resource === 'Imm') return 'по ТПА'
+  const mold = `ПФ «${conflict.task.moldName}»`
+  return conflict.resource === 'ImmAndMold' ? `по ТПА и ${mold}` : `по ${mold}`
 }
 
 export function conflictLine(conflict, taskId) {
@@ -66,9 +68,13 @@ export function conflictLine(conflict, taskId) {
 }
 
 // Вид ресурса добавляем, только если его нет в самом названии: «ТПА-01» — не «ТПА ТПА-01»
+const withKind = (kind, name) => (name.startsWith(kind) ? name : `${kind} ${name}`.trim())
+
 export function resourceLabel(c) {
-  const [kind, name] = c.resource === 'Imm' ? ['ТПА', c.task.immName ?? ''] : ['ПФ', c.task.moldName ?? '']
-  return name.startsWith(kind) ? name : `${kind} ${name}`.trim()
+  const imm = withKind('ТПА', c.task.immName ?? '')
+  const mold = withKind('ПФ', c.task.moldName ?? '')
+  if (c.resource === 'ImmAndMold') return `${imm}, ${mold}`
+  return c.resource === 'Imm' ? imm : mold
 }
 
 export function overlapStartLabel(c) {

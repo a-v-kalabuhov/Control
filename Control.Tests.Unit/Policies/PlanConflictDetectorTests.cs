@@ -100,13 +100,26 @@ public class PlanConflictDetectorTests
     }
 
     [Fact]
-    public void Same_imm_and_same_mold_gives_two_records()
+    public void Same_imm_and_same_mold_is_one_conflict_on_both_resources()
     {
         var a = Task(ImmA, MoldX, S(OccupancyKind.Plan, 0, 100));
         var b = Task(ImmA, MoldX, S(OccupancyKind.Plan, 50, 150));
 
         PlanConflictDetector.Detect(new[] { a, b }, Threshold)
-            .Select(c => c.Resource).Should().BeEquivalentTo(new[] { ConflictResource.Imm, ConflictResource.Mold });
+            .Should().ContainSingle().Which.Should().Be(new PlanConflict(a.TaskId, b.TaskId, ConflictResource.ImmAndMold,
+                ConflictKind.Plan, T0.AddMinutes(50), T0.AddMinutes(100), 50 * 60));
+    }
+
+    [Fact]
+    public void Queued_task_and_plan_sharing_imm_and_mold_are_one_conflict()
+    {
+        var queued = Queued(ImmA, MoldX, 10, 200);
+        var planned = Task(ImmA, MoldX, S(OccupancyKind.Plan, 100, 400));
+
+        var c = PlanConflictDetector.Detect(new[] { queued, planned }, Threshold).Should().ContainSingle().Subject;
+
+        c.Resource.Should().Be(ConflictResource.ImmAndMold);
+        c.Kind.Should().Be(ConflictKind.Deviation);
     }
 
     [Fact]
