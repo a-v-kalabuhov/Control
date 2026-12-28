@@ -9,8 +9,26 @@ export const SCALE_LABELS = { day: 'Сутки', week: 'Неделя', month: '�
 const ms = (v) => (v == null ? null : new Date(v).getTime())
 const fmtDate = (date) => date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-// Окно доски [from, to): сутки — от начала первой смены, неделя — с понедельника 00:00,
-// месяц — с 1-го числа 00:00.
+// Длина периода и шаг кнопок «←/→», суток
+const PERIOD_DAYS = { week: 7, month: 30 }
+const STEP_DAYS = { day: 1, week: 1, month: 7 }
+
+const addDays = (date, days) => {
+  const d = new Date(date)
+  d.setDate(d.getDate() + days)
+  return d
+}
+
+// Начало периода, пока пользователь не выбрал своё: сутки — текущие; неделя и месяц — со вчерашнего дня,
+// чтобы было видно, чем закончились вчерашние задания.
+export const defaultAnchor = (scale, now) => (scale === 'day' ? new Date(now) : addDays(now, -1))
+
+// Выбранная дата → anchor. Конец суток: иначе в режиме «Сутки» полночь относилась бы к предыдущим
+// суткам — они начинаются с первой смены.
+export const dateAnchor = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59)
+
+// Окно доски [from, to): сутки — от начала первой смены; неделя (7 суток) и месяц (30 суток) —
+// с 00:00 дня anchor, любого.
 export function periodFor(scale, anchor, firstShiftStartMinutes = 0) {
   const a = new Date(anchor)
   if (scale === 'day') {
@@ -20,34 +38,26 @@ export function periodFor(scale, anchor, firstShiftStartMinutes = 0) {
     to.setDate(to.getDate() + 1)
     return { from, to }
   }
-  if (scale === 'week') {
-    const from = new Date(a.getFullYear(), a.getMonth(), a.getDate())
-    from.setDate(from.getDate() - ((from.getDay() + 6) % 7))
-    const to = new Date(from)
-    to.setDate(to.getDate() + 7)
-    return { from, to }
-  }
-  return { from: new Date(a.getFullYear(), a.getMonth(), 1), to: new Date(a.getFullYear(), a.getMonth() + 1, 1) }
+  const from = new Date(a.getFullYear(), a.getMonth(), a.getDate())
+  return { from, to: addDays(from, PERIOD_DAYS[scale]) }
 }
 
-export function stepAnchor(scale, anchor, dir) {
-  const d = new Date(anchor)
-  if (scale === 'day') d.setDate(d.getDate() + dir)
-  else if (scale === 'week') d.setDate(d.getDate() + 7 * dir)
-  else {
-    d.setDate(1)
-    d.setMonth(d.getMonth() + dir)
-  }
-  return d
-}
+export const stepAnchor = (scale, anchor, dir) => addDays(anchor, STEP_DAYS[scale] * dir)
 
 export function periodLabel(scale, from, to) {
   if (scale === 'day') return `${fmtDate(from)} ${formatClock(from)} — ${fmtDate(to)} ${formatClock(to)}`
-  if (scale === 'week') return `${fmtDate(from)} — ${fmtDate(new Date(to.getTime() - 1))}`
-  return from.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })
+  return `${fmtDate(from)} — ${fmtDate(new Date(to.getTime() - 1))}`
 }
 
 const pctOf = (t, f, total) => (t - f) / total * 100
+
+// Подпись суток: неделя — «пн, 28.12»; месяц — число, у первой даты и 1-го числа — с месяцем
+function dayLabel(scale, at, isFirst) {
+  if (scale === 'week') return at.toLocaleDateString('ru-RU', { weekday: 'short', day: '2-digit', month: '2-digit' })
+  return isFirst || at.getDate() === 1
+    ? at.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })
+    : String(at.getDate())
+}
 
 // Вертикальная сетка: на сутках — начала смен, на неделе и месяце — границы суток.
 export function gridTicks(scale, from, to, shifts = []) {
@@ -66,10 +76,7 @@ export function gridTicks(scale, from, to, shifts = []) {
     return ticks.sort((a, b) => a.at - b.at)
   }
   for (let at = new Date(from); at.getTime() < t; at = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1)) {
-    const label = scale === 'week'
-      ? at.toLocaleDateString('ru-RU', { weekday: 'short', day: '2-digit', month: '2-digit' })
-      : String(at.getDate())
-    ticks.push({ at, pct: pctOf(at.getTime(), f, total), label })
+    ticks.push({ at, pct: pctOf(at.getTime(), f, total), label: dayLabel(scale, at, ticks.length === 0) })
   }
   return ticks
 }

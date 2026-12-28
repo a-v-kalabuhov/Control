@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  periodFor, stepAnchor, gridTicks, spanPct, periodLabel,
+  periodFor, defaultAnchor, dateAnchor, stepAnchor, gridTicks, spanPct, periodLabel,
   boardSegments, pairLayout, rowLanes, boardMarks, planLabel, tooltipLines
 } from '../planningBoard'
 
@@ -18,27 +18,36 @@ describe('periodFor', () => {
     expect(p.from).toEqual(d(2026, 10, 14, 8))
   })
 
-  it('неделя — с понедельника 00:00', () => {
-    expect(periodFor('week', d(2026, 10, 15, 10))).toEqual({ from: d(2026, 10, 12), to: d(2026, 10, 19) })
+  it('неделя — 7 суток с выбранного дня, 00:00', () => {
+    expect(periodFor('week', d(2026, 10, 15, 10))).toEqual({ from: d(2026, 10, 15), to: d(2026, 10, 22) })
   })
 
-  it('воскресенье относится к неделе с прошедшего понедельника', () => {
-    expect(periodFor('week', d(2026, 10, 18, 23)).from).toEqual(d(2026, 10, 12))
+  it('месяц — 30 суток с выбранного дня, через границу месяца и года', () => {
+    expect(periodFor('month', d(2026, 12, 28, 23, 59))).toEqual({ from: d(2026, 12, 28), to: d(2027, 1, 27) })
+  })
+})
+
+describe('начало периода', () => {
+  it('по умолчанию: сутки — текущие, неделя и месяц — со вчерашнего дня', () => {
+    const now = d(2026, 10, 1, 10)
+    expect(defaultAnchor('day', now)).toEqual(now)
+    expect(defaultAnchor('week', now)).toEqual(d(2026, 9, 30, 10))
+    expect(defaultAnchor('month', now)).toEqual(d(2026, 9, 30, 10))
   })
 
-  it('месяц — календарный', () => {
-    expect(periodFor('month', d(2026, 10, 15))).toEqual({ from: d(2026, 10, 1), to: d(2026, 11, 1) })
+  it('выбранная дата открывает именно эти сутки при любом начале первой смены', () => {
+    const a = dateAnchor(d(2026, 10, 15))
+    expect(periodFor('day', a, 480).from).toEqual(d(2026, 10, 15, 8))
+    expect(periodFor('day', a, 1200).from).toEqual(d(2026, 10, 15, 20))
+    expect(periodFor('week', a).from).toEqual(d(2026, 10, 15))
   })
 })
 
 describe('stepAnchor', () => {
-  it('сутки ±1 день, неделя ±7 дней', () => {
+  it('сутки и неделя — ±1 сутки, месяц — ±7 суток', () => {
     expect(stepAnchor('day', d(2026, 10, 15, 10), 1)).toEqual(d(2026, 10, 16, 10))
-    expect(stepAnchor('week', d(2026, 10, 15, 10), -1)).toEqual(d(2026, 10, 8, 10))
-  })
-
-  it('месяц не перескакивает через короткий месяц', () => {
-    expect(stepAnchor('month', d(2026, 1, 31), 1)).toEqual(d(2026, 2, 1))
+    expect(stepAnchor('week', d(2026, 10, 1, 10), -1)).toEqual(d(2026, 9, 30, 10))
+    expect(stepAnchor('month', d(2026, 1, 31), 1)).toEqual(d(2026, 2, 7))
   })
 })
 
@@ -54,12 +63,13 @@ describe('gridTicks', () => {
     const ticks = gridTicks('week', d(2026, 10, 12), d(2026, 10, 19))
     expect(ticks).toHaveLength(7)
     expect(ticks[1].pct).toBeCloseTo(100 / 7)
+    expect(ticks[0].label).toBe('пн, 12.10')
   })
 
-  it('месяц — по числу дней, подпись — число', () => {
-    const ticks = gridTicks('month', d(2026, 10, 1), d(2026, 11, 1))
-    expect(ticks).toHaveLength(31)
-    expect(ticks[14].label).toBe('15')
+  it('месяц — числа без дней недели; у первой даты и 1-го числа — с месяцем', () => {
+    const ticks = gridTicks('month', d(2026, 12, 28), d(2027, 1, 27))
+    expect(ticks).toHaveLength(30)
+    expect(ticks.slice(0, 6).map(t => t.label)).toEqual(['28.12', '29', '30', '31', '01.01', '2'])
   })
 })
 
@@ -88,6 +98,10 @@ describe('spanPct', () => {
 describe('periodLabel', () => {
   it('неделя — даты первого и последнего дня', () => {
     expect(periodLabel('week', d(2026, 10, 12), d(2026, 10, 19))).toBe('12.10.2026 — 18.10.2026')
+  })
+
+  it('месяц — тоже даты: период не совпадает с календарным месяцем', () => {
+    expect(periodLabel('month', d(2026, 12, 28), d(2027, 1, 27))).toBe('28.12.2026 — 26.01.2027')
   })
 })
 
