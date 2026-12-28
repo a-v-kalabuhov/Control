@@ -242,6 +242,60 @@ public class MaterialConsumptionReportTests : IClassFixture<IntegrationTestFacto
     }
 
     [Fact]
+    public async System.Threading.Tasks.Task SetupInClosedShift_AllPartsAndRunnersCounted()
+    {
+        var days = await SeedDaysAsync();
+        var seeded = await SeedTaskAsync(days, At(days, 6), At(days, 7));
+        // Пять наладочных циклов по 4 гнезда, годных 11.
+        var good = new[] { 4, 4, 3, 0, 0 };
+        for (var i = 0; i < good.Length; i++)
+            await SeedCycleAsync(seeded.Task, At(days, 6, 10 + i), setupGood: good[i]);
+        await SeedClosureAsync(days.Day, days.Day.EndAtUtc, (seeded.Task, 11));
+
+        var report = await ReportAsync(await ManagerAsync(), days.Date);
+
+        var row = Row(report, seeded.PlasticId)!.Value;
+        Number(row, "factGrams").Should().Be(20 * 100 + 5 * 8);
+        Number(row, "preliminaryGrams").Should().Be(0);
+        // Норма — те же 20 деталей и 5 литников по весу задания.
+        Number(Deviation(report, seeded.PlasticId), "overrunGrams")
+            .Should().Be(20 * 100 + 5 * 8 - (20 * 98 + 5 * 8));
+        DeviationTask(Deviation(report, seeded.PlasticId)).GetProperty("factQuantity").GetInt64().Should().Be(11);
+        report.GetProperty("warnings").EnumerateArray().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task SetupWithoutGoodParts_TaskStaysInReport()
+    {
+        var days = await SeedDaysAsync();
+        // Не начинало выпуск: плана нет, в отчёт задание приводит только масса наладки.
+        var seeded = await SeedTaskAsync(days, At(days, 6), At(days, 7), status: TaskStatus.Issued);
+        await SeedCycleAsync(seeded.Task, At(days, 6, 10), setupGood: 0);
+        await SeedCycleAsync(seeded.Task, At(days, 6, 20), setupGood: 0);
+        await SeedClosureAsync(days.Day, days.Day.EndAtUtc, (seeded.Task, 0));
+
+        var report = await ReportAsync(await ManagerAsync(), days.Date);
+
+        Number(Row(report, seeded.PlasticId)!.Value, "factGrams").Should().Be(8 * 100 + 2 * 8);
+        report.GetProperty("deviations").EnumerateArray().Where(m => HasId(m, seeded.PlasticId))
+            .Should().BeEmpty();
+        report.GetProperty("warnings").EnumerateArray().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task SetupInOpenShift_PreliminaryCountsAllParts()
+    {
+        var days = await SeedDaysAsync();
+        var seeded = await SeedTaskAsync(days, At(days, 6), At(days, 7));
+        await SeedCycleAsync(seeded.Task, At(days, 6, 10), setupGood: 3);
+        await SeedCycleAsync(seeded.Task, At(days, 6, 20), setupGood: 0);
+
+        var report = await ReportAsync(await ManagerAsync(), days.Date);
+
+        Number(Row(report, seeded.PlasticId)!.Value, "preliminaryGrams").Should().Be(8 * 98 + 2 * 8);
+    }
+
+    [Fact]
     public async System.Threading.Tasks.Task NotStartedTask_HasNoPlan()
     {
         var days = await SeedDaysAsync();
@@ -498,7 +552,7 @@ public class MaterialConsumptionReportTests : IClassFixture<IntegrationTestFacto
     }
 
     private async System.Threading.Tasks.Task SeedCycleAsync(ShiftTask task, DateTime endTime, int cavities = 4,
-        bool open = false, bool successful = true, bool taskless = false)
+        bool open = false, bool successful = true, bool taskless = false, int? setupGood = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
@@ -511,7 +565,8 @@ public class MaterialConsumptionReportTests : IClassFixture<IntegrationTestFacto
             EndTime = open ? null : endTime,
             DurationSeconds = 60,
             Cavities = cavities,
-            IsSuccessful = successful
+            IsSuccessful = successful,
+            SetupGoodQuantity = setupGood
         });
         await db.SaveChangesAsync();
     }

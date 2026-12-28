@@ -28,10 +28,10 @@ public class ReleaseForecastService : IReleaseForecastService
 
         var inProgressIds = inputs.Select(i => i.Id).ToList();
         // В среднее входят только успешные закрытые циклы: открытые и прерванные (закрыты в Alarm)
-        // не отражают темп — ADR-0041. null-паузы (наладка, простой, порог) AVG пропускает — ADR-0017.
+        // не отражают темп — ADR-0041. Наладочные тоже (BL-21). null-паузы (наладка, простой, порог) AVG пропускает — ADR-0017.
         var stats = await _context.ImmCycles
             .Where(c => c.TaskId.HasValue && inProgressIds.Contains(c.TaskId.Value)
-                && c.IsSuccessful && c.EndTime != null)
+                && c.IsSuccessful && c.EndTime != null && c.SetupGoodQuantity == null)
             .GroupBy(c => c.TaskId!.Value)
             .Select(g => new
             {

@@ -125,6 +125,15 @@
       @complete="completeTask"
       @add-quantity="continueProduction"
       @close="closeTask"
+      @setup-good-changed="refreshSelectedTask"
+    />
+
+    <!-- Диалог завершения наладки -->
+    <CompleteSetupDialog
+      v-model="setupDialogVisible"
+      :task="setupDialogTask"
+      @done="onSetupCompleted"
+      @failed="refreshSelectedTask"
     />
 
     <!-- Диалог завершения задания -->
@@ -138,6 +147,7 @@
         <el-form-item label="Фактическое количество">
           <el-input-number
             v-model="completeForm.actualQuantity"
+            @change="actualEdited = true"
             :min="0"
             class="w-full"
             size="large"
@@ -169,6 +179,7 @@
           type="primary"
           size="large"
           class="w-full h-12"
+          :loading="confirming"
           @click="confirmComplete"
         >
           Завершить
@@ -225,6 +236,7 @@ import { useMobileStore } from '@/stores/mobile'
 import { mobileApi } from '@/api/mobile'
 import { apiErrorMessage } from '@/utils/apiError'
 import MobileTaskCard from '@/components/mobile/MobileTaskCard.vue'
+import CompleteSetupDialog from '@/components/mobile/CompleteSetupDialog.vue'
 import MobileTaskDetailView from './MobileTaskDetailView.vue'
 import QrScanner from '@/components/mobile/QrScanner.vue'
 
@@ -235,9 +247,15 @@ const scannerVisible = ref(false)
 const selectedTask = ref(null)
 const scanResult = ref(null)
 
+const setupDialogVisible = ref(false)
+const setupDialogTask = ref(null)
+
 const completeVisible = ref(false)
 const completingTask = ref(null)
 const completeForm = ref({ actualQuantity: 0, defectQuantity: 0, completionReason: '' })
+// Предзаполненный факт без правок не отправляется: цикл мог закрыться, пока диалог открыт (BL-21).
+const actualEdited = ref(false)
+const confirming = ref(false)
 
 const searchInput = ref('')
 let searchTimer = null
@@ -299,14 +317,29 @@ const completeSetup = async (task) => {
       )
     }
 
-    await mobileApi.completeSetup(task.id)
-    ElMessage.success('Наладка завершена, задание в работе')
-    await loadTasks()
-    detailVisible.value = false
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('Ошибка завершения наладки')
-    }
+    setupDialogTask.value = task
+    setupDialogVisible.value = true
+  } catch {
+    // наладчик отменил подтверждение
+  }
+}
+
+const onSetupCompleted = async (taskId) => {
+  await loadTasks()
+  // пока шёл запрос, могли открыть карточку другого задания — её не закрываем
+  if (selectedTask.value?.id === taskId) detailVisible.value = false
+}
+
+// После правки годных обновляем факт в списке и в открытой карточке
+const refreshSelectedTask = async () => {
+  const id = selectedTask.value?.id
+  await loadTasks()
+  if (!id) return
+  try {
+    const { data } = await mobileApi.getTaskById(id)
+    if (selectedTask.value?.id === id) selectedTask.value = data
+  } catch {
+    // нет связи — карточка обновится при следующем открытии
   }
 }
 
@@ -346,12 +379,42 @@ const completeTask = async (task) => {
     defectQuantity: 0,
     completionReason: ''
   }
+  actualEdited.value = false
   completeVisible.value = true
 }
 
+// Нетронутый факт мог устареть, пока открыт диалог, а причина и брак проверяются по нему.
+// false — отправлять нельзя: прочитать не удалось или число изменилось и его надо подтвердить.
+const isActualCurrent = async (task) => {
+  let fresh
+  try {
+    fresh = (await mobileApi.getTaskById(task.id)).data.actualQuantity
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, 'Не удалось проверить выпуск. Задание не завершено'))
+    return false
+  }
+  // пока шёл запрос, диалог могли закрыть или открыть для другого задания
+  if (!completeVisible.value || completingTask.value !== task) return false
+  if (fresh === completeForm.value.actualQuantity) return true
+  completeForm.value.actualQuantity = fresh
+  ElMessage.warning(`Выпуск изменился: ${fresh} шт. Проверьте и подтвердите ещё раз`)
+  return false
+}
+
 const confirmComplete = async () => {
+  if (confirming.value) return
+  confirming.value = true
+  try {
+    await submitComplete()
+  } finally {
+    confirming.value = false
+  }
+}
+
+const submitComplete = async () => {
   const task = completingTask.value
   if (!task) return
+  if (!actualEdited.value && !(await isActualCurrent(task))) return
 
   const { actualQuantity, defectQuantity, completionReason } = completeForm.value
 
@@ -362,7 +425,7 @@ const confirmComplete = async () => {
 
   try {
     await mobileApi.completeTask(task.id, {
-      actualQuantity,
+      actualQuantity: actualEdited.value ? actualQuantity : undefined,
       defectQuantity,
       completionReason: actualQuantity < task.planQuantity ? completionReason : ''
     })

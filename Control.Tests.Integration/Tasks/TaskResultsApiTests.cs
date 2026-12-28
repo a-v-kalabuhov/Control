@@ -120,6 +120,31 @@ public class TaskResultsApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task ClosedFromSetup_ReturnsSetupDefect()
+    {
+        Guid taskId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            var (immId, moldId) = await SeedImmAndMoldAsync(db);
+            var task = new ShiftTask
+            {
+                ImmId = immId, MoldId = moldId, ProductId = _factory.TestProductId, Cavities = 2, PlanQuantity = 10,
+                Status = TaskStatus.Closed, SetupStartedAt = M(0), ClosedAt = M(30), SetupDefectQuantity = 20
+            };
+            db.ShiftTasks.Add(task);
+            await db.SaveChangesAsync();
+            taskId = task.Id;
+        }
+        var client = await ClientAsync();
+
+        var result = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/tasks/{taskId}/results");
+
+        result.GetProperty("releaseStarted").GetBoolean().Should().BeFalse();
+        result.GetProperty("setupDefectQuantity").GetInt32().Should().Be(20);
+    }
+
+    [Fact]
     public async Task CompletedTask_ComputesOutputCyclesAndTimeOverReleaseWindow()
     {
         Guid taskId;

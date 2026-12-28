@@ -14,19 +14,17 @@ public static class ShiftClosureCycleMetrics
             .Where(c => c.EndTime!.Value >= shiftStartUtc && c.EndTime.Value < factEndUtc)
             .ToList();
 
+        // BL-21: наладочные циклы дают выпуск (годные), но не входят в средний цикл.
         return new ShiftCycleMetrics(
-            selected.Sum(OutputQuantity),
-            selected.Count == 0 ? null : selected.Average(c => c.DurationSeconds));
+            selected.Sum(CycleOutput.Quantity),
+            selected.Where(c => c.SetupGoodQuantity == null).Average(c => (double?)c.DurationSeconds));
     }
 
     public static int PreviousOutput(IEnumerable<ImmCycle> cycles, Guid taskId, DateTime shiftStartUtc) =>
         SuccessfulClosedCycles(cycles, taskId)
             .Where(c => c.EndTime!.Value < shiftStartUtc)
-            .Sum(OutputQuantity);
+            .Sum(CycleOutput.Quantity);
 
     private static IEnumerable<ImmCycle> SuccessfulClosedCycles(IEnumerable<ImmCycle> cycles, Guid taskId) =>
         cycles.Where(c => c.TaskId == taskId && c.IsSuccessful && c.EndTime != null);
-
-    private static int OutputQuantity(ImmCycle cycle) =>
-        cycle.Cavities > 0 ? cycle.Cavities : cycle.Mold?.Cavities ?? 0;
 }

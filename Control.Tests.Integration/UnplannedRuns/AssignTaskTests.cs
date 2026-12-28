@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Control.Core.DTOs.UnplannedRun;
 using Control.Core.DTOs.Tasks;
 using Control.Core.Entities;
+using Control.Core.Interfaces;
 using Control.Infrastructure.Data;
 using Control.Tests.Integration.Infrastructure;
 using Xunit;
@@ -65,6 +66,45 @@ public class AssignTaskTests : IClassFixture<IntegrationTestFactory>
         var run = await db.UnplannedRuns.FindAsync(runId);
         run!.AssignedTaskId.Should().Be(taskId);
         run.AssignedByUserId.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Task_with_cancelled_setup_cycles_stays_candidate_and_is_assignable()
+    {
+        var immId = await _factory.CreateFreshImmAsync();
+        var moldId = await _factory.CreateFreshMoldAsync();
+        var start = DateTime.UtcNow.AddMinutes(-20);
+        Guid runId, taskId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            var schedule = await scope.ServiceProvider.GetRequiredService<IFactoryClock>().GetScheduleAsync();
+            var run = new UnplannedRun { ImmId = immId, StartTime = start, ClosedAt = start.AddMinutes(5) };
+            db.UnplannedRuns.Add(run);
+            // Задание выдано: наладку начинали и отменили (SetupStartedAt сброшен).
+            var task = new EntityTask { ImmId = immId, MoldId = moldId, ProductId = _factory.TestProductId, PlanQuantity = 50, Cavities = 2, Status = TaskStatus.Issued, IssuedAt = start, PlannedDate = DateOnly.FromDateTime(schedule.ToLocal(start)) };
+            db.ShiftTasks.Add(task);
+            db.ImmCycles.Add(new ImmCycle { ImmId = immId, IsSuccessful = true, StartTime = start, EndTime = start.AddSeconds(60), DurationSeconds = 60 });
+            // Наладочные циклы: давно до эпизода и один, закрывшийся уже внутри него.
+            foreach (var at in new[] { start.AddHours(-2), start.AddMinutes(3) })
+                db.ImmCycles.Add(new ImmCycle { ImmId = immId, TaskId = task.Id, MoldId = moldId, Cavities = 2, SetupGoodQuantity = 0, IsSuccessful = true, StartTime = at, EndTime = at.AddSeconds(30), DurationSeconds = 30 });
+            await db.SaveChangesAsync();
+            (runId, taskId) = (run.Id, task.Id);
+        }
+        var client = _factory.CreateClient();
+        var token = await AuthHelper.GetTokenAsync(client, "test_manager", "Manager123!");
+        AuthHelper.SetBearerToken(client, token!);
+
+        var candidates = await client.GetFromJsonAsync<List<TaskCandidateDto>>($"/api/unplanned-runs/{runId}/candidates");
+        candidates.Should().ContainSingle(c => c.TaskId == taskId);
+
+        var resp = await client.PostAsJsonAsync($"/api/unplanned-runs/{runId}/assign", new AssignTaskRequestDto { TaskId = taskId });
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var episode = (await client.GetFromJsonAsync<List<UnplannedRunDto>>($"/api/unplanned-runs?immId={immId}"))!.Single();
+        episode.CycleCount.Should().Be(1);
+        episode.EndTime.Should().BeCloseTo(start.AddSeconds(60), TimeSpan.FromMilliseconds(1));
+        episode.AvgCycleDuration.Should().Be(60);
     }
 
     [Fact]
@@ -137,5 +177,36 @@ public class AssignTaskTests : IClassFixture<IntegrationTestFactory>
             cycles.Should().OnlyContain(c => c.MoldId == moldId);
             cycles.Should().OnlyContain(c => c.Cavities == 3); // рабочая гнёздовость целевого задания
         }
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task Assign_waits_for_gate_and_adds_to_output_counted_meanwhile()
+    {
+        var (runId, taskId, immId, _) = await SeedEpisodeWithAdjacentTaskAsync();
+        var client = _factory.CreateClient();
+        var token = await AuthHelper.GetTokenAsync(client, "test_manager", "Manager123!");
+        AuthHelper.SetBearerToken(client, token!);
+
+        var gate = await Control.Infrastructure.Services.ImmCycleGate.AcquireAsync(immId);
+        System.Threading.Tasks.Task<HttpResponseMessage> request;
+        try
+        {
+            request = client.PostAsJsonAsync($"/api/unplanned-runs/{runId}/assign", new AssignTaskRequestDto { TaskId = taskId });
+            (await System.Threading.Tasks.Task.WhenAny(request, System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(3))))
+                .Should().NotBeSameAs(request);
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            (await db.ShiftTasks.SingleAsync(t => t.Id == taskId)).ActualQuantity = 10;
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            gate.Dispose();
+        }
+
+        (await request).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var check = _factory.Services.CreateScope();
+        var checkDb = check.ServiceProvider.GetRequiredService<ControlDbContext>();
+        (await checkDb.ShiftTasks.SingleAsync(t => t.Id == taskId)).ActualQuantity.Should().Be(14);
     }
 }

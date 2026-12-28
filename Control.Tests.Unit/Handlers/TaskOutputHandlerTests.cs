@@ -64,4 +64,114 @@ public class TaskOutputHandlerTests
         var sut = new TaskOutputHandler(db);
         await sut.HandleAsync(new CompletedCycle(cycle, null, "auto")); // не должно бросить
     }
+
+    /// Наладочный цикл задания: гнёзд 2, вес детали 10, литник 5.
+    private static async System.Threading.Tasks.Task<(EntityTask Task, ImmCycle Cycle)> SeedSetupCycleAsync(
+        ControlDbContext db, EntityTaskStatus status, bool successful = true)
+    {
+        var immId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        var task = new EntityTask
+        {
+            ImmId = immId, Status = status, PartWeightGrams = 10m, RunnerWeightGrams = 5m,
+            SetupStartedAt = status == EntityTaskStatus.Setup ? now.AddMinutes(-5) : null
+        };
+        var cycle = new ImmCycle
+        {
+            ImmId = immId, TaskId = task.Id, IsSuccessful = successful, Cavities = 2, SetupGoodQuantity = 0,
+            StartTime = now.AddSeconds(-10), EndTime = now
+        };
+        db.AddRange(task, cycle);
+        await db.SaveChangesAsync();
+        return (task, cycle);
+    }
+
+    [Fact]
+    public async SystemTask Current_setup_cycle_counts_material_only()
+    {
+        using var db = CreateDb();
+        var (task, cycle) = await SeedSetupCycleAsync(db, EntityTaskStatus.Setup);
+
+        await new TaskOutputHandler(db).HandleAsync(new CompletedCycle(cycle, task, "manual"));
+
+        var reloaded = await db.ShiftTasks.SingleAsync();
+        reloaded.ActualQuantity.Should().Be(0);
+        reloaded.ActualMaterialWeightGrams.Should().Be(25m);
+        reloaded.SetupDefectQuantity.Should().Be(0);
+    }
+
+    [Fact]
+    public async SystemTask Setup_cycle_closed_after_cancel_adds_material_and_defect()
+    {
+        using var db = CreateDb();
+        var (_, cycle) = await SeedSetupCycleAsync(db, EntityTaskStatus.Issued);
+
+        await new TaskOutputHandler(db).HandleAsync(new CompletedCycle(cycle, null, "manual"));
+
+        var reloaded = await db.ShiftTasks.SingleAsync();
+        reloaded.ActualQuantity.Should().Be(0);
+        reloaded.ActualMaterialWeightGrams.Should().Be(25m);
+        reloaded.SetupDefectQuantity.Should().Be(2);
+    }
+
+    [Fact]
+    public async SystemTask Unsuccessful_setup_cycle_counts_nothing()
+    {
+        using var db = CreateDb();
+        var (_, cycle) = await SeedSetupCycleAsync(db, EntityTaskStatus.Issued, successful: false);
+
+        await new TaskOutputHandler(db).HandleAsync(new CompletedCycle(cycle, null, "alarm"));
+
+        var reloaded = await db.ShiftTasks.SingleAsync();
+        reloaded.ActualMaterialWeightGrams.Should().Be(0);
+        reloaded.SetupDefectQuantity.Should().Be(0);
+    }
+
+    [Fact]
+    public async SystemTask Setup_cycle_reloads_stale_tracked_task()
+    {
+        var options = new DbContextOptionsBuilder<ControlDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        using var db = new ControlDbContext(options);
+        var (task, cycle) = await SeedSetupCycleAsync(db, EntityTaskStatus.Setup); // в трекере — Setup
+
+        using (var other = new ControlDbContext(options))
+        {
+            var cancelled = await other.ShiftTasks.SingleAsync();
+            cancelled.CancelSetup();
+            cancelled.ActualMaterialWeightGrams = 100m;
+            await other.SaveChangesAsync();
+        }
+
+        await new TaskOutputHandler(db).HandleAsync(new CompletedCycle(cycle, null, "manual"));
+
+        using var check = new ControlDbContext(options);
+        var reloaded = await check.ShiftTasks.SingleAsync(t => t.Id == task.Id);
+        reloaded.ActualMaterialWeightGrams.Should().Be(125m);
+        reloaded.SetupDefectQuantity.Should().Be(2);
+    }
+
+    [Fact]
+    public async SystemTask Old_setup_cycle_goes_to_its_task_while_another_is_active()
+    {
+        using var db = CreateDb();
+        var (old, cycle) = await SeedSetupCycleAsync(db, EntityTaskStatus.Issued);
+        var active = new EntityTask
+        {
+            ImmId = old.ImmId, Status = EntityTaskStatus.Setup, PartWeightGrams = 10m,
+            SetupStartedAt = cycle.EndTime!.Value.AddMinutes(-1)
+        };
+        db.ShiftTasks.Add(active);
+        await db.SaveChangesAsync();
+
+        await new TaskOutputHandler(db).HandleAsync(new CompletedCycle(cycle, active, "manual"));
+
+        var reloaded = await db.ShiftTasks.SingleAsync(t => t.Id == old.Id);
+        reloaded.ActualMaterialWeightGrams.Should().Be(25m);
+        reloaded.SetupDefectQuantity.Should().Be(2);
+        reloaded.ActualQuantity.Should().Be(0);
+        var other = await db.ShiftTasks.SingleAsync(t => t.Id == active.Id);
+        other.ActualMaterialWeightGrams.Should().Be(0);
+        other.SetupDefectQuantity.Should().Be(0);
+    }
 }

@@ -9,6 +9,7 @@ using Control.Core.Enums;
 using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.Services;
 using Control.Shared.Constants;
 
 namespace Control.API.Controllers;
@@ -23,16 +24,18 @@ public class TasksController : ControllerBase
     private readonly IPlanningDefaultsService _planningDefaults;
     private readonly ITaskResultsService _taskResults;
     private readonly ITaskOutputRecalculationService _outputRecalculation;
+    private readonly ISetupService _setup;
 
     public TasksController(ControlDbContext context, IFactoryClock factoryClock,
                            IPlanningDefaultsService planningDefaults, ITaskResultsService taskResults,
-                           ITaskOutputRecalculationService outputRecalculation)
+                           ITaskOutputRecalculationService outputRecalculation, ISetupService setup)
     {
         _context = context;
         _factoryClock = factoryClock;
         _planningDefaults = planningDefaults;
         _taskResults = taskResults;
         _outputRecalculation = outputRecalculation;
+        _setup = setup;
     }
 
     /// <summary>
@@ -353,6 +356,8 @@ public class TasksController : ControllerBase
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
     public async Task<IActionResult> UpdateTask(Guid id, [FromBody] UpdateTaskRequestDto request)
     {
+        // Вес, изделие и гнёзда меняют выпуск и расход — под очередью ТПА (BL-21).
+        using var gate = await AcquireImmGateAsync(id);
         var task = await _context.ShiftTasks.Include(t => t.Mold)
             .Include(t => t.Product)
             .Include(t => t.RecipeIngredients)
@@ -628,6 +633,17 @@ public class TasksController : ControllerBase
         return Ok(new { message = "Наладка начата" });
     }
 
+    /// <summary>
+    /// <see cref="ImmCycleGate"/> ТПА задания; <c>null</c> — задания нет. Само задание читать только после
+    /// захвата: отслеживаемая до него сущность устаревает.
+    /// </summary>
+    private async Task<IDisposable?> AcquireImmGateAsync(Guid taskId)
+    {
+        var immId = await _context.ShiftTasks.Where(t => t.Id == taskId)
+            .Select(t => (Guid?)t.ImmId).FirstOrDefaultAsync();
+        return immId is { } value ? await ImmCycleGate.AcquireAsync(value, HttpContext.RequestAborted) : null;
+    }
+
     private static bool IsActiveTaskPerImmViolation(DbUpdateException exception) =>
         exception.InnerException is PostgresException
         {
@@ -640,17 +656,35 @@ public class TasksController : ControllerBase
     /// </summary>
     [HttpPost("{id:guid}/complete-setup")]
     [Authorize(Roles = $"{Roles.Adjuster}")]
-    public async Task<IActionResult> CompleteSetup(Guid id)
+    public async Task<IActionResult> CompleteSetup(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
+        CompleteSetupRequestDto? request)
     {
-        var task = await _context.ShiftTasks.FindAsync(id);
-        if (task == null)
+        if (!await _setup.CompleteAsync(id, request?.CompletedAt, request?.GoodQuantity, HttpContext.RequestAborted))
             return NotFound();
 
-        task.CompleteSetup();
-
-        await _context.SaveChangesAsync();
-
         return Ok(new { message = "Наладка завершена, задание в работе" });
+    }
+
+    /// <summary>BL-21: циклы и детали наладки — для диалога завершения и правки числа годных.</summary>
+    [HttpGet("{id:guid}/setup-summary")]
+    [Authorize(Roles = $"{Roles.Adjuster}")]
+    public async Task<ActionResult<SetupSummaryDto>> GetSetupSummary(Guid id, [FromQuery] DateTime? completedAt = null)
+    {
+        var summary = await _setup.GetSummaryAsync(id, completedAt, HttpContext.RequestAborted);
+        return summary == null ? NotFound() : Ok(summary);
+    }
+
+    /// <summary>BL-21: исправить число годных деталей завершённой наладки.</summary>
+    [HttpPut("{id:guid}/setup-good")]
+    [Authorize(Roles = $"{Roles.Adjuster}")]
+    public async Task<IActionResult> SetSetupGood(Guid id, [FromBody] SetupGoodRequestDto request)
+    {
+        if (!await _setup.SetGoodAsync(id, request.GoodQuantity, HttpContext.RequestAborted))
+            return NotFound();
+
+        return Ok(new { message = "Число годных изменено" });
     }
 
     /// <summary>
@@ -660,13 +694,8 @@ public class TasksController : ControllerBase
     [Authorize(Roles = $"{Roles.Adjuster}")]
     public async Task<IActionResult> CancelSetup(Guid id)
     {
-        var task = await _context.ShiftTasks.FindAsync(id);
-        if (task == null)
+        if (!await _setup.CancelAsync(id, HttpContext.RequestAborted))
             return NotFound();
-
-        task.CancelSetup();
-
-        await _context.SaveChangesAsync();
 
         return Ok(new { message = "Наладка отменена" });
     }
@@ -696,6 +725,7 @@ public class TasksController : ControllerBase
     [Authorize(Roles = $"{Roles.Adjuster},{Roles.Manager}")]
     public async Task<IActionResult> CompleteTask(Guid id, [FromBody] CompleteTaskRequestDto request)
     {
+        using var gate = await AcquireImmGateAsync(id);
         var task = await _context.ShiftTasks.FindAsync(id);
         if (task == null)
             return NotFound();
@@ -754,13 +784,8 @@ public class TasksController : ControllerBase
     [Authorize(Roles = $"{Roles.Manager},{Roles.Admin}")]
     public async Task<IActionResult> CloseTask(Guid id, [FromBody] CloseTaskRequestDto? request = null)
     {
-        var task = await _context.ShiftTasks.FindAsync(id);
-        if (task == null)
+        if (!await _setup.CloseAsync(id, request?.CloseReason, HttpContext.RequestAborted))
             return NotFound();
-
-        task.Close(request?.CloseReason);
-
-        await _context.SaveChangesAsync();
 
         return Ok(new { message = "Задание закрыто" });
     }

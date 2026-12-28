@@ -120,6 +120,12 @@ export function useShiftClosureEditor(itemId) {
       await load({ preserveDirty: true })
       return
     }
+    // Наладку начали или не завершили после загрузки рапорта: перечитываем список и блокировку кнопки.
+    if (data?.code === 'unfinishedSetup') {
+      ElMessage.error(apiErrorMessage(error, fallback))
+      await load({ preserveDirty: true })
+      return
+    }
     const errors = error?.response?.data?.errors
     if (Array.isArray(errors) && errors.length > 0) {
       fieldErrors.value = Object.fromEntries(errors.map(error => [

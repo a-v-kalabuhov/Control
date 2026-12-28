@@ -27,11 +27,12 @@ public class TaskResultsService : ITaskResultsService
 
         var now = DateTime.UtcNow;
         if (TaskActivityWindow.Release(task, now) is not Interval window)
-            return new TaskResultsDto { ReleaseStarted = false };
+            return new TaskResultsDto { ReleaseStarted = false, SetupDefectQuantity = task.SetupDefectQuantity };
 
         return new TaskResultsDto
         {
             ReleaseStarted = true,
+            SetupDefectQuantity = task.SetupDefectQuantity,
             ReleaseFrom = window.Start,
             ReleaseTo = window.End,
             InProgress = task.CompletedAt == null && task.ClosedAt == null,
@@ -41,6 +42,7 @@ public class TaskResultsService : ITaskResultsService
                 ActualQuantity = task.ActualQuantity,
                 DefectQuantity = task.DefectQuantity,
                 GoodQuantity = task.ActualQuantity - task.DefectQuantity,
+                SetupDefectQuantity = task.SetupDefectQuantity,
                 OverrunQuantity = Math.Max(0, task.ActualQuantity - task.PlanQuantity),
                 // У Closed CloseReason — причина закрытия, она уже на вкладке «Данные задания».
                 DeviationReason = task.Status == TaskStatus.Completed ? task.CloseReason : null
@@ -54,7 +56,7 @@ public class TaskResultsService : ITaskResultsService
         CancellationToken ct)
     {
         var agg = await _context.ImmCycles
-            .Where(c => c.TaskId == taskId && c.IsSuccessful && c.EndTime != null)
+            .Where(c => c.TaskId == taskId && c.IsSuccessful && c.EndTime != null && c.SetupGoodQuantity == null)
             .GroupBy(c => c.TaskId)
             .Select(g => new
             {

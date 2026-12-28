@@ -259,4 +259,16 @@ public class MaterialConsumptionReportBuilderTests
             CyclesQuantity = 4
         });
     }
+
+    [Fact]
+    public void ZeroWeightSetupScrapOnly_IsReported_ButNotInDeviations()
+    {
+        var shift = new ClosedTaskShift(new DateOnly(2026, 12, 1), 1,
+            new ClosedShiftOutput(0, 0, false, 0m, 0m, SetupScrapParts: 8), 0);
+
+        var report = Build([Task(shifts: [shift])]);
+
+        RowOf(report, Plastic).FactGrams.Should().Be(0m);
+        report.Deviations.Should().BeEmpty(); // штук факта нет (BL-57)
+    }
 }

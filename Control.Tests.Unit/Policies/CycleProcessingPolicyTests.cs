@@ -7,24 +7,24 @@ namespace Control.Tests.Unit.Policies;
 
 public class CycleProcessingPolicyTests
 {
-    // Строки из docs/details/Состояния_ТПА.xlsx.
+    // Матрица обработки циклов и выпуска; правила — docs/invariants/telemetry.md.
     // command → (task, hasOpenDowntime): Наладка→Setup; Работа→InProgress,false;
     // Простой(ручной)→InProgress,true; "-"→None,false.
     [Theory]
     // signal, task, hasOpenDowntime, expectedCycle, expectedOutput
-    [InlineData("idle",   ActiveTaskStatus.Setup,      false, false, false)] // 1
+    [InlineData("idle",   ActiveTaskStatus.Setup,      false, true,  false)] // 1
     [InlineData("idle",   ActiveTaskStatus.InProgress, false, true,  false)] // 2
     [InlineData("idle",   ActiveTaskStatus.InProgress, true,  true,  false)] // 3
     [InlineData("idle",   ActiveTaskStatus.None,       false, false, false)] // 3а
-    [InlineData("alarm",  ActiveTaskStatus.Setup,      false, false, false)] // 4
+    [InlineData("alarm",  ActiveTaskStatus.Setup,      false, true,  false)] // 4
     [InlineData("alarm",  ActiveTaskStatus.InProgress, false, true,  false)] // 5
     [InlineData("alarm",  ActiveTaskStatus.InProgress, true,  true,  false)] // 6
     [InlineData("alarm",  ActiveTaskStatus.None,       false, false, false)] // alarm,-
-    [InlineData("manual", ActiveTaskStatus.Setup,      false, false, false)] // 7
+    [InlineData("manual", ActiveTaskStatus.Setup,      false, true,  false)] // 7
     [InlineData("manual", ActiveTaskStatus.InProgress, false, true,  false)] // 8
     [InlineData("manual", ActiveTaskStatus.InProgress, true,  true,  false)] // 9
     [InlineData("manual", ActiveTaskStatus.None,       false, false, false)] // 9а
-    [InlineData("auto",   ActiveTaskStatus.Setup,      false, false, false)] // 10
+    [InlineData("auto",   ActiveTaskStatus.Setup,      false, true,  false)] // 10
     [InlineData("auto",   ActiveTaskStatus.InProgress, false, true,  true )] // 11 ← единственный выпуск
     [InlineData("auto",   ActiveTaskStatus.InProgress, true,  true,  false)] // 12
     [InlineData("auto",   ActiveTaskStatus.None,       false, true,  false)] // 12а

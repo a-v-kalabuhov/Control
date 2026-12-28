@@ -8,7 +8,7 @@ namespace Control.Tests.Unit.Policies;
 
 public class ImmEffectiveStatusTests
 {
-    // Матрица docs/details/Состояния_ТПА.xlsx, спроецированная на 6 эффективных состояний.
+    // Матрица состояний (docs/invariants/telemetry.md), спроецированная на 6 эффективных состояний.
     // rawMode подаётся как ImmStatus (формат кеша, с заглавной) — Resolve нормализует сам.
     [Theory]
     // rawMode,   task,                        hasOpenDt, thresholdPassed, expected

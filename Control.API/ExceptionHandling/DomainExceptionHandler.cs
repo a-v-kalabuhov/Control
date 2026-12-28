@@ -22,6 +22,7 @@ public sealed class DomainExceptionHandler : IExceptionHandler
             ShiftAccessException => StatusCodes.Status403Forbidden,
             ShiftNotFoundException => StatusCodes.Status404NotFound,
             ShiftConcurrencyException => StatusCodes.Status409Conflict,
+            SetupGoodLockedException => StatusCodes.Status409Conflict,
             _ => 0
         };
         if (statusCode == 0)

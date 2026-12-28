@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessageBox } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import MobileTasksView from '../MobileTasksView.vue'
 
 const task = {
@@ -28,9 +28,11 @@ vi.mock('@/api/mobile', () => ({
     completeTask: vi.fn(() => Promise.resolve({ data: {} })),
     startSetup: vi.fn(() => Promise.resolve({ data: {} })),
     completeSetup: vi.fn(() => Promise.resolve({ data: {} })),
+    getSetupSummary: vi.fn(() => Promise.resolve({ data: { cycles: 0, parts: 0, goodQuantity: 0, editable: true } })),
     cancelSetup: vi.fn(() => Promise.resolve({ data: {} })),
     addQuantity: vi.fn(() => Promise.resolve({ data: {} })),
     closeTask: vi.fn(() => Promise.resolve({ data: {} })),
+    setSetupGood: vi.fn(),
     getTaskById: vi.fn(() => Promise.resolve({ data: task }))
   }
 }))
@@ -221,4 +223,208 @@ describe('MobileTasksView — пресс-форма занята на друго
     expect(mobileApi.startSetup).toHaveBeenCalledTimes(1)
     confirm.mockRestore()
   })
+})
+
+describe('MobileTasksView — завершение наладки (BL-21)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+  })
+
+  const setupTask = { ...task, status: 'Setup', moldVerifiedAt: null }
+
+  async function clickCompleteSetup() {
+    const wrapper = mount(MobileTasksView, {
+      global: { plugins: [createPinia(), ElementPlus], stubs: { QrScanner: true } }
+    })
+    await flushPromises()
+    await wrapper.vm.completeSetup(setupTask)
+    await flushPromises()
+    return wrapper
+  }
+
+  it('после подтверждения неотсканированной ПФ открывает диалог, не завершая наладку', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
+
+    const wrapper = await clickCompleteSetup()
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('Наладка завершена')
+    expect(mobileApi.getSetupSummary).toHaveBeenCalledWith('t1', undefined)
+    expect(mobileApi.completeSetup).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('правка годных в карточке задания в работе перечитывает задание', async () => {
+    mobileApi.getSetupSummary.mockResolvedValue({ data: { cycles: 5, parts: 20, goodQuantity: 11, editable: true } })
+    mobileApi.setSetupGood.mockResolvedValue({ data: {} })
+    const prompt = vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue({ value: '15' })
+    const wrapper = mount(MobileTasksView, {
+      global: { plugins: [createPinia(), ElementPlus], stubs: { QrScanner: true } }
+    })
+    await flushPromises()
+
+    await wrapper.findComponent({ name: 'MobileTaskCard' }).trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Наладка: годных 11 из 20')
+    await wrapper.findAll('button').find(b => b.text().includes('Изменить')).trigger('click')
+    await flushPromises()
+
+    expect(mobileApi.setSetupGood).toHaveBeenCalledWith('t1', 15)
+    expect(mobileApi.getTaskById).toHaveBeenCalledWith('t1')
+    expect(mobileApi.getMyTasks).toHaveBeenCalledTimes(2)
+    prompt.mockRestore()
+  })
+
+  it('отказ от подтверждения — диалог не открывается', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+
+    await clickCompleteSetup()
+
+    expect(mobileApi.getSetupSummary).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+})
+
+describe('MobileTasksView — выпуск при завершении задания и список после наладки (BL-21)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+  })
+
+  const mountView = async () => {
+    const wrapper = mount(MobileTasksView, {
+      global: { plugins: [createPinia(), ElementPlus], stubs: { QrScanner: true } }
+    })
+    await flushPromises()
+    return wrapper
+  }
+
+  const complete = async (wrapper, typed) => {
+    await wrapper.findAll('button').find(b => b.text().includes('Завершить') && !b.text().includes('наладку')).trigger('click')
+    await flushPromises()
+    if (typed !== undefined) {
+      const [actualQtyField] = wrapper.findAllComponents({ name: 'ElInputNumber' })
+      await actualQtyField.find('input').setValue(typed)
+      await actualQtyField.find('input').trigger('change')
+    }
+    await wrapper.find('.el-dialog textarea').setValue('Нет сырья')
+    await wrapper.findAll('button').find(b => b.text().trim() === 'Завершить' && b.element.closest('.el-dialog')).trigger('click')
+    await flushPromises()
+    return mobileApi.completeTask.mock.calls[0][1]
+  }
+
+  it('предзаполненный факт без правок не отправляется: сервер оставляет накопленный', async () => {
+    const body = await complete(await mountView())
+
+    expect(body.actualQuantity).toBeUndefined()
+    expect(body.completionReason).toBe('Нет сырья')
+  })
+
+  it('изменённый факт отправляется', async () => {
+    const body = await complete(await mountView(), 70)
+
+    expect(body.actualQuantity).toBe(70)
+  })
+
+  it.each(['done', 'failed'])('после события «%s» диалога наладки список перечитывается', async (event) => {
+    const wrapper = await mountView()
+    expect(mobileApi.getMyTasks).toHaveBeenCalledTimes(1)
+
+    wrapper.findComponent({ name: 'CompleteSetupDialog' }).vm.$emit(event, 't1')
+    await flushPromises()
+
+    expect(mobileApi.getMyTasks).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('MobileTasksView — перечитывание факта перед завершением (BL-21)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mobileApi.getTaskById.mockImplementation(() => Promise.resolve({ data: task }))
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  const openDialog = async () => {
+    const wrapper = mount(MobileTasksView, {
+      global: { plugins: [createPinia(), ElementPlus], stubs: { QrScanner: true } }
+    })
+    await flushPromises()
+    await wrapper.findAll('button').find(b => b.text().includes('Завершить') && !b.text().includes('наладку')).trigger('click')
+    await flushPromises()
+    return wrapper
+  }
+
+  const confirmButton = (wrapper) =>
+    wrapper.findAll('button').find(b => b.text().trim() === 'Завершить' && b.element.closest('.el-dialog'))
+  const confirm = async (wrapper) => {
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+  }
+  const serverQuantity = (actualQuantity) =>
+    mobileApi.getTaskById.mockImplementation(() => Promise.resolve({ data: { ...task, actualQuantity } }))
+
+  it('факт не меньше плана — отправляется без причины и без числа', async () => {
+    serverQuantity(105)
+    const wrapper = await openDialog()
+
+    await confirm(wrapper)
+
+    expect(mobileApi.completeTask).toHaveBeenCalledWith('t1', { defectQuantity: 0, completionReason: '' })
+  })
+
+  it('выпуск изменился — показывает новое число и ждёт повторного подтверждения', async () => {
+    const warning = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
+    const wrapper = await openDialog()
+    serverQuantity(104)
+
+    await confirm(wrapper)
+
+    expect(mobileApi.completeTask).not.toHaveBeenCalled()
+    expect(warning.mock.calls[0][0]).toContain('104')
+    expect(wrapper.findAllComponents({ name: 'ElInputNumber' })[0].props('modelValue')).toBe(104)
+
+    await confirm(wrapper)
+
+    expect(mobileApi.completeTask).toHaveBeenCalledWith('t1', { defectQuantity: 0, completionReason: '' })
+  })
+
+  it('перечитать не удалось — ошибка, задание не завершается', async () => {
+    const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
+    const wrapper = await openDialog()
+    await wrapper.find('.el-dialog textarea').setValue('Нет сырья')
+    mobileApi.getTaskById.mockImplementation(() => Promise.reject(new Error('network')))
+
+    await confirm(wrapper)
+
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(mobileApi.completeTask).not.toHaveBeenCalled()
+  })
+
+  it('двойное нажатие во время перечитывания отправляет один запрос', async () => {
+    serverQuantity(105)
+    const wrapper = await openDialog()
+
+    confirmButton(wrapper).element.click()
+    confirmButton(wrapper).element.click()
+    await flushPromises()
+
+    expect(mobileApi.completeTask).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([['t2', true], ['t1', false]])(
+    'наладка задания t1 завершена при открытой карточке %s — карточка остаётся открытой: %s',
+    async (openedId, stays) => {
+      const wrapper = await openDialog()
+      const card = wrapper.findComponent({ name: 'MobileTaskDetailView' })
+      wrapper.vm.openTaskDetail({ ...task, id: openedId })
+      await flushPromises()
+
+      wrapper.findComponent({ name: 'CompleteSetupDialog' }).vm.$emit('done', 't1')
+      await flushPromises()
+
+      expect(card.props('modelValue')).toBe(stays)
+    })
 })

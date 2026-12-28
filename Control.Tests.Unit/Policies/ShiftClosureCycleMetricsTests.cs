@@ -126,6 +126,44 @@ public class ShiftClosureCycleMetricsTests
             .Should().Be(2);
     }
 
+    [Fact]
+    public void Setup_cycles_count_good_quantity_and_skip_average()
+    {
+        var taskId = Guid.NewGuid();
+        var cycles = new[]
+        {
+            ClosedCycle(taskId, "2026-11-18T08:00:00", cavities: 4, duration: 30),
+            SetupCycle(taskId, "2026-11-18T08:05:00", cavities: 4, duration: 90, good: 1),
+            ClosedCycle(taskId, "2026-11-18T07:00:00", cavities: 4, duration: 30),
+            SetupCycle(taskId, "2026-11-18T07:05:00", cavities: 4, duration: 90, good: 1)
+        };
+
+        var result = ShiftClosureCycleMetrics.Calculate(cycles, taskId, ShiftStart, FactEnd);
+
+        result.OutputQuantity.Should().Be(5);
+        result.AverageFullCycleSeconds.Should().Be(30);
+        ShiftClosureCycleMetrics.PreviousOutput(cycles, taskId, ShiftStart).Should().Be(5);
+    }
+
+    [Fact]
+    public void Only_setup_cycles_give_null_average()
+    {
+        var taskId = Guid.NewGuid();
+        var cycles = new[] { SetupCycle(taskId, "2026-11-18T08:00:00", cavities: 4, duration: 90, good: 3) };
+
+        var result = ShiftClosureCycleMetrics.Calculate(cycles, taskId, ShiftStart, FactEnd);
+
+        result.OutputQuantity.Should().Be(3);
+        result.AverageFullCycleSeconds.Should().BeNull();
+    }
+
+    private static ImmCycle SetupCycle(Guid taskId, string endTime, int cavities, int duration, int good)
+    {
+        var cycle = ClosedCycle(taskId, endTime, cavities, duration);
+        cycle.SetupGoodQuantity = good;
+        return cycle;
+    }
+
     private static ImmCycle ClosedCycle(
         Guid? taskId, string endTime, int cavities, int duration, bool isSuccessful = true)
     {

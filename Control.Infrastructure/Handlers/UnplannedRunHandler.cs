@@ -27,7 +27,8 @@ public class UnplannedRunHandler : ICycleHandler
 
     public async SystemTask HandleAsync(CompletedCycle completed, CancellationToken ct = default)
     {
-        if (completed.ActiveTask is not null)
+        // TaskId без активного задания — цикл наладки, отменённой до его закрытия (BL-21).
+        if (completed.ActiveTask is not null || completed.Cycle.TaskId != null)
             return; // не сирота
 
         var cycle = completed.Cycle;

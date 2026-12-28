@@ -19,7 +19,7 @@
         <el-button
           type="warning"
           data-action="close"
-          :disabled="saving || loading"
+          :disabled="saving || loading || unfinishedSetups.length > 0"
           @click="emit('close')"
         >
           Закрыть смену
@@ -35,6 +35,21 @@
       :closable="false"
       :title="earlyCloseMessage"
     />
+
+    <el-alert
+      v-if="unfinishedSetups.length"
+      data-test="unfinished-setup-notice"
+      class="mb-3"
+      type="warning"
+      :closable="false"
+      title="Смену нельзя закрыть: идёт наладка. Наладчик должен завершить наладку."
+    >
+      <ul>
+        <li v-for="setup in unfinishedSetups" :key="setup.taskId">
+          {{ [setup.immName, setup.productName].filter(Boolean).join(' — ') }}
+        </li>
+      </ul>
+    </el-alert>
 
     <div v-if="entries.length" class="space-y-4">
       <section
@@ -305,6 +320,7 @@ const props = defineProps({
 const emit = defineEmits(['update-manual', 'save', 'close'])
 const entries = computed(() => props.report?.entries ?? [])
 const closed = computed(() => props.report?.state === 'Closed')
+const unfinishedSetups = computed(() => props.report?.unfinishedSetups ?? [])
 const earlyCloseMessage = computed(() => {
   if (!props.report?.closedEarly || !props.report.closedAt) return null
   return `Смена закрыта досрочно: фактическое время закрытия ${dayjs(props.report.closedAt).format('DD.MM.YYYY HH:mm')}, ` +

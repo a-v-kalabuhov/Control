@@ -25,6 +25,12 @@ public class ImmCycle : BaseEntity
     public int Cavities { get; set; }
 
     /// <summary>
+    /// BL-21: <c>null</c> — производственный цикл; не <c>null</c> — наладочный, значение —
+    /// сколько деталей цикла годные (0..<see cref="Cavities"/>). Выпуск цикла — <c>CycleOutput</c>.
+    /// </summary>
+    public int? SetupGoodQuantity { get; set; }
+
+    /// <summary>
     /// Длительность цикла литья, миллисекунды: смыкание ПФ↑ → полное раскрытие↑.
     /// Вычисляется из <see cref="InjectionStartTime"/> и <see cref="EndTime"/> по данным
     /// коннектора (контракт v2, блоки currentCycle/lastCycle).

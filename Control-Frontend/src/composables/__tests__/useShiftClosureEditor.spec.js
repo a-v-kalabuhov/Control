@@ -56,6 +56,21 @@ describe('useShiftClosureEditor', () => {
     vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
   })
 
+  it('отказ закрыть из-за незавершённой наладки перезагружает рапорт', async () => {
+    api.close.mockRejectedValue({
+      response: { status: 400, data: { code: 'unfinishedSetup', message: 'Не завершена наладка', errors: [] } }
+    })
+    const editor = createEditor()
+    await editor.load()
+    const unfinishedSetups = [{ taskId: 'task-1', immName: 'ТПА-1' }]
+    api.getByItem.mockResolvedValue(response(report({ unfinishedSetups })))
+
+    expect(await editor.close()).toEqual({ success: false })
+
+    expect(ElMessage.error).toHaveBeenCalledWith('Не завершена наладка')
+    expect(editor.report.value.unfinishedSetups).toEqual(unfinishedSetups)
+  })
+
   it('хранит ручной ввод отдельно и пропускает фоновую загрузку при dirty', async () => {
     const editor = createEditor()
     await editor.load()
