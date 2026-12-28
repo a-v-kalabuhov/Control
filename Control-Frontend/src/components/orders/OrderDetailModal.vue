@@ -1,8 +1,7 @@
 <template>
-  <el-dialog v-model="visible" title="Карточка заказа" width="900px">
+  <el-dialog v-model="visible" :title="title" width="900px">
     <div v-loading="loading">
       <div class="mb-4 flex items-center gap-4">
-        <span class="font-semibold text-lg">{{ order?.number }}</span>
         <span
           class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
           :class="`${getOrderStatusMeta(order?.status).bg} ${getOrderStatusMeta(order?.status).text}`"
@@ -16,10 +15,22 @@
       </div>
 
       <el-descriptions :column="4" border class="mb-4">
-        <el-descriptions-item label="Заказано">{{ order?.quantity }}</el-descriptions-item>
-        <el-descriptions-item label="Выпущено">{{ order?.producedQuantity }}</el-descriptions-item>
-        <el-descriptions-item label="Брак">{{ order?.defectQuantity }}</el-descriptions-item>
-        <el-descriptions-item label="Годных">{{ order?.goodQuantity }}</el-descriptions-item>
+        <el-descriptions-item label="Заказано">{{ number(order?.quantity) }}</el-descriptions-item>
+        <el-descriptions-item label="Выпущено">{{ number(order?.producedQuantity) }}</el-descriptions-item>
+        <el-descriptions-item label="Брак">{{ number(order?.defectQuantity) }}</el-descriptions-item>
+        <el-descriptions-item label="Годных">{{ number(order?.goodQuantity) }}</el-descriptions-item>
+        <!-- План важен, пока заказ не закрыт: из него видно, откуда предупреждение «Не хватает заданий» -->
+        <template v-if="isOrderActive">
+          <el-descriptions-item label="Запланировано" :span="2">
+            <div data-test="planned">{{ number(plannedQuantity) }}</div>
+            <div class="text-xs text-gray-500" data-test="planned-parts">
+              годные завершённых заданий {{ number(order.finishedGoodQuantity) }} + план незавершённых {{ number(order.unfinishedPlanQuantity) }}
+            </div>
+          </el-descriptions-item>
+          <el-descriptions-item label="Не хватает в плане" :span="2">
+            <span :class="order.shortageQuantity > 0 && 'text-orange-700 font-semibold'" data-test="shortage">{{ number(order.shortageQuantity) }}</span>
+          </el-descriptions-item>
+        </template>
       </el-descriptions>
       <el-progress :percentage="progressPercentage" class="mb-6" />
 
@@ -160,6 +171,14 @@ const progressPercentage = computed(() => {
 })
 
 const isOrderActive = computed(() => order.value?.status === 'Active')
+// Пока грузится другой заказ, в order ещё прежний — его номер в заголовок не ставим
+const title = computed(() => {
+  const o = order.value
+  if (!o || o.id !== props.orderId) return 'Карточка заказа'
+  return `Карточка заказа № ${o.number}${o.orderDate ? ` от ${formatDate(o.orderDate)}` : ''}`
+})
+const plannedQuantity = computed(() => (order.value?.finishedGoodQuantity ?? 0) + (order.value?.unfinishedPlanQuantity ?? 0))
+const number = (n) => (n ?? 0).toLocaleString('ru-RU')
 
 // Идентификация заказа для формы задания; остаток и связанные задания она уточняет через getById.
 const lockedOrder = computed(() =>

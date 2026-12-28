@@ -68,6 +68,41 @@ describe('OrderDetailModal', () => {
     expect(w.emitted('show-on-gantt')).toEqual([['1']])
   })
 
+  it('план и нехватка: итог, из чего сложился, выделение; у закрытого заказа не показываются', async () => {
+    const base = (await ordersApi.getById()).data
+    ordersApi.getById.mockResolvedValueOnce({ data: { ...base, finishedGoodQuantity: 40, unfinishedPlanQuantity: 50, shortageQuantity: 10 } })
+    const w = mountModal()
+    await flushPromises()
+    expect(w.find('[data-test="planned"]').text()).toBe('90')
+    expect(w.find('[data-test="planned-parts"]').text()).toBe('годные завершённых заданий 40 + план незавершённых 50')
+    expect(w.find('[data-test="shortage"]').text()).toBe('10')
+    expect(w.find('[data-test="shortage"]').classes()).toContain('text-orange-700')
+
+    ordersApi.getById.mockResolvedValueOnce({ data: { ...base, status: 'Completed' } })
+    const done = mountModal()
+    await flushPromises()
+    expect(done.find('[data-test="planned"]').exists()).toBe(false)
+    expect(done.find('[data-test="shortage"]').exists()).toBe(false)
+  })
+
+  it('номер и дата заказа — в заголовке; без даты — только номер', async () => {
+    const base = (await ordersApi.getById()).data
+    const heading = (w) => w.find('.el-dialog__title').text()
+    ordersApi.getById.mockReturnValueOnce(new Promise(() => {})) // ещё не загружен
+    const pending = mountModal()
+    await flushPromises()
+    expect(heading(pending)).toBe('Карточка заказа')
+
+    const w = mountModal()
+    await flushPromises()
+    expect(heading(w)).toBe('Карточка заказа № ORD-1')
+
+    ordersApi.getById.mockResolvedValueOnce({ data: { ...base, orderDate: '2026-07-15T12:00:00Z' } })
+    const dated = mountModal()
+    await flushPromises()
+    expect(heading(dated)).toBe('Карточка заказа № ORD-1 от 15.07.2026')
+  })
+
   it('readonly: менеджер видит данные без кнопок изменения', async () => {
     const w = mountModal('Manager', { readonly: true })
     await flushPromises()
