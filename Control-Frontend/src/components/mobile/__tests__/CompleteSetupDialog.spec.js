@@ -35,6 +35,11 @@ async function setTime(value) {
   await flushPromises()
 }
 
+async function typeGood(value) {
+  await goodInput().find('input').setValue(value)
+  await goodInput().find('input').trigger('change')
+}
+
 async function submit() {
   await submitButton().trigger('click')
   await flushPromises()
@@ -59,24 +64,30 @@ describe('CompleteSetupDialog', () => {
     expect(goodInput().props('modelValue')).toBe(20)
     expect(wrapper.text()).toContain('Брак: 0')
 
-    await goodInput().find('input').setValue(11)
-    await goodInput().find('input').trigger('change')
+    await typeGood(11)
     expect(wrapper.text()).toContain('Брак: 9')
   })
 
-  it('без правки времени не отправляет completedAt', async () => {
+  it('без правок не отправляет ни completedAt, ни goodQuantity', async () => {
     await openDialog()
     await submit()
 
-    expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', { goodQuantity: 20 })
+    expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', {})
     expect(wrapper.emitted('done')).toHaveLength(1)
     expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([false])
   })
 
+  it('изменённое число годных отправляется', async () => {
+    await openDialog()
+    await typeGood(11)
+    await submit()
+
+    expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', { goodQuantity: 11 })
+  })
+
   it('смена времени перезапрашивает сводку и сбрасывает годных', async () => {
     await openDialog()
-    await goodInput().find('input').setValue(11)
-    await goodInput().find('input').trigger('change')
+    await typeGood(11)
     mobileApi.getSetupSummary.mockResolvedValueOnce(summary(3, 12))
     const time = new Date(Date.now() - 3600_000)
 
@@ -86,7 +97,7 @@ describe('CompleteSetupDialog', () => {
     expect(goodInput().props('modelValue')).toBe(12)
 
     await submit()
-    expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', { completedAt: time.toISOString(), goodQuantity: 12 })
+    expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', { completedAt: time.toISOString() })
   })
 
   it('время в будущем заменяется на «сейчас»', async () => {
@@ -95,7 +106,7 @@ describe('CompleteSetupDialog', () => {
     await setTime(new Date(Date.now() + 3600_000))
     await submit()
 
-    expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', { goodQuantity: 20 })
+    expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', {})
   })
 
   it('опоздавший ответ на прежнее время не затирает новый', async () => {

@@ -29,6 +29,7 @@
           <el-form-item label="Годных деталей">
             <el-input-number
               v-model="goodQuantity"
+              @change="goodEdited = true"
               :min="0"
               :max="summary.parts"
               :precision="0"
@@ -81,6 +82,9 @@ const completedAt = ref(new Date())
 const timeEdited = ref(false)
 const summary = ref(null)
 const goodQuantity = ref(0)
+// Пока число не меняли, оно не отправляется: сервер берёт все детали, включая цикл,
+// закрывшийся после открытия диалога.
+const goodEdited = ref(false)
 const loading = ref(false)
 const submitting = ref(false)
 let requestNo = 0
@@ -102,6 +106,7 @@ const loadSummary = async () => {
     if (current !== requestNo) return
     summary.value = data
     goodQuantity.value = data.parts
+    goodEdited.value = false
   } catch (error) {
     if (current !== requestNo) return
     ElMessage.error(apiErrorMessage(error, 'Не удалось получить данные наладки'))
@@ -130,7 +135,7 @@ const submit = async () => {
 
   const body = {}
   if (timeEdited.value) body.completedAt = editedTime()
-  if (summary.value.parts > 0) body.goodQuantity = goodQuantity.value
+  if (summary.value.parts > 0 && goodEdited.value) body.goodQuantity = goodQuantity.value
 
   try {
     await mobileApi.completeSetup(props.task.id, body)
