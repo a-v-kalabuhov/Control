@@ -171,6 +171,14 @@ public sealed class ShiftClosureService : IShiftClosureService
                 // Loader повторно читает задания, циклы, назначения и сырые статусы
                 // в этом же DbContext и после lock; pre-lock DTO здесь не существует.
                 var readModel = await _loader.LoadAsync(itemId, caller, now, ct, fallback);
+                if (readModel.UnfinishedSetups.Count > 0)
+                {
+                    var setups = string.Join(", ", readModel.UnfinishedSetups
+                        .Select(s => $"ТПА «{s.ImmName}» ({s.ProductName})"));
+                    throw new ShiftClosureValidationException("unfinishedSetup",
+                        $"Нельзя закрыть смену: не завершена наладка на {setups}. Наладчик должен завершить наладку.",
+                        []);
+                }
                 var errors = new List<ShiftClosureFieldError>();
                 foreach (var current in readModel.Entries)
                 {

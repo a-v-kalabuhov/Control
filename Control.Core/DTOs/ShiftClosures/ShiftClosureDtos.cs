@@ -69,7 +69,12 @@ public sealed record ShiftClosureDto
     public bool ClosedEarly { get; init; }
     public List<ShiftClosureEntryDto> Entries { get; init; } = new();
     public List<ShiftClosureTimelineDto> Timelines { get; init; } = new();
+    public List<ShiftClosureUnfinishedSetupDto> UnfinishedSetups { get; init; } = new();
 }
+
+/// <summary>BL-21: незавершённая наладка, из-за которой смену нельзя закрыть.</summary>
+public sealed record ShiftClosureUnfinishedSetupDto(
+    Guid TaskId, Guid ImmId, string ImmName, string ProductName);
 
 public sealed class ShiftClosureEntryDto
 {

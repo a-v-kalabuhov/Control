@@ -9,6 +9,7 @@ using Control.Core.Exceptions;
 using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using TaskStatus = Control.Core.Enums.TaskStatus;
 
 namespace Control.Infrastructure.Services;
 
@@ -137,7 +138,7 @@ public sealed class ShiftClosureReadModelLoader
                     .ToList();
                 var cycles = itemCycles.Where(c => c.ImmId == group.Key)
                     .Select(c => new ShiftOutputCycle(
-                        c.TaskId!.Value, Utc(c.EndTime!.Value), OutputQuantity(c)))
+                        c.TaskId!.Value, Utc(c.EndTime!.Value), CycleOutput.Quantity(c)))
                     .ToList();
                 var windows = group.ToDictionary(t => t.Entity.Id, t => t.Activity);
                 return ShiftOutputDistributor.Distribute(slices, cycles, windows, shiftStart, shiftEnd)
@@ -252,7 +253,7 @@ public sealed class ShiftClosureReadModelLoader
                 .ToList();
             var cycles = currentCycles.Where(c => c.ImmId == immId)
                 .Select(c => new ShiftOutputCycle(
-                    c.TaskId!.Value, Utc(c.EndTime!.Value), OutputQuantity(c)))
+                    c.TaskId!.Value, Utc(c.EndTime!.Value), CycleOutput.Quantity(c)))
                 .ToList();
             var windows = selectedTasks.Where(t => t.Entity.ImmId == immId)
                 .ToDictionary(t => t.Entity.Id, t => t.Activity);
@@ -353,10 +354,19 @@ public sealed class ShiftClosureReadModelLoader
             };
         }).OrderBy(t => t.ImmName).ThenBy(t => t.ImmId).ToList();
 
+        // BL-21: наладка не переходит через границу смены — Setup здесь значит «забыли завершить».
+        var unfinishedSetups = selectedTasks
+            .Where(t => t.Entity.Status == TaskStatus.Setup && t.Entity.SetupStartedAt < factEnd)
+            .Select(t => new ShiftClosureUnfinishedSetupDto(
+                t.Entity.Id, t.Entity.ImmId, t.Entity.Imm.Name, t.Entity.Product?.Name ?? string.Empty))
+            .OrderBy(t => t.ImmName).ThenBy(t => t.TaskId)
+            .ToList();
+
         return Header(item, item.Closure, factEnd, effectiveLead, fallback) with
         {
             Entries = entries,
-            Timelines = timelines
+            Timelines = timelines,
+            UnfinishedSetups = unfinishedSetups
         };
     }
 
@@ -544,9 +554,6 @@ public sealed class ShiftClosureReadModelLoader
     private static string Ingredients(ShiftTask task, MaterialType type) => string.Join("; ",
         task.RecipeIngredients.Where(i => i.Material?.Type == type).OrderBy(i => i.SortOrder)
             .Select(i => $"{i.Material!.Name} ({i.Percent.ToString("0.##", CultureInfo.InvariantCulture)}%)"));
-
-    private static int OutputQuantity(ImmCycle cycle) =>
-        cycle.Cavities > 0 ? cycle.Cavities : cycle.Mold?.Cavities ?? 0;
 
     private static bool Overlaps(Interval? window, DateTime startUtc, DateTime endUtc) =>
         window != null && Overlaps(window.Start, window.End, startUtc, endUtc);
