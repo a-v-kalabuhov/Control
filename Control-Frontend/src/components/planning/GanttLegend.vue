@@ -9,12 +9,12 @@
     >
       {{ collapsed ? '▶' : '▼' }} Легенда
     </button>
-    <div v-for="group in collapsed ? [] : GROUPS" :key="group.title" class="legend__group">
+    <div v-for="group in collapsed ? [] : groups" :key="group.title" class="legend__group">
       <span class="legend__title">{{ group.title }}</span>
       <div class="legend__items">
         <span v-for="item in group.items" :key="item.label" class="legend__item" data-test="legend-item">
           <span class="legend__swatch" :class="item.frame" :style="{ '--c': item.color ?? SAMPLE_COLOR }">
-            <span :class="item.now ? 'legend__now now-mark' : ['seg', item.seg]"></span>
+            <span :class="item.line ? ['legend__line', item.line] : ['seg', item.seg]"></span>
           </span>
           {{ item.label }}
         </span>
@@ -24,9 +24,13 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { readCookie, writeCookie } from '@/utils/tableSort'
 import { TASK_STATUS_LABELS, TASK_STATUS_HEX } from '@/constants/taskStatus'
+
+const props = defineProps({
+  orders: { type: Boolean, default: false } // режим «По заказам»
+})
 
 // Выбор пользователя сохраняется в cookie, как сортировка таблиц
 const COLLAPSED_COOKIE = 'gantt_legend_collapsed_v1'
@@ -69,10 +73,20 @@ const GROUPS = [
     items: [
       { label: 'конфликт плана', frame: 'pair--conflict-plan' },
       { label: 'конфликт отклонения', frame: 'pair--conflict-deviation' },
-      { label: 'текущее время', now: true }
+      { label: 'текущее время', line: 'now-mark' }
     ]
   }
 ]
+
+const ORDER_GROUP = {
+  title: 'Заказ',
+  items: [
+    { label: 'срок заказа (начало даты)', line: 'due-mark' },
+    { label: 'окончание задания: доля заказа и нарастающий итог', line: 'end-mark' },
+    { label: 'ТПА занят заданием другого заказа', frame: 'pair--muted', seg: 'seg--fact-release' }
+  ]
+}
+const groups = computed(() => props.orders ? [...GROUPS, ORDER_GROUP] : GROUPS)
 </script>
 
 <style scoped src="./ganttMarks.css"></style>
@@ -91,5 +105,5 @@ const GROUPS = [
 .legend__item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .legend__swatch { position: relative; flex: none; width: 24px; height: 12px; }
 .legend__swatch .seg { left: 0; right: 0; }
-.legend__now { position: absolute; top: 0; bottom: 0; left: 11px; }
+.legend__line { position: absolute; top: 0; bottom: 0; left: 11px; }
 </style>

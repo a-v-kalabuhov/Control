@@ -108,47 +108,10 @@ const nowPct = computed(() => {
 </script>
 
 <style scoped src="./ganttMarks.css"></style>
+<style scoped src="./ganttGrid.css"></style>
 <style scoped>
-.gantt { min-width: 720px; }
-.gantt__head, .gantt__row { display: flex; }
-.gantt__head { position: sticky; top: var(--page-sticky-top); z-index: 3; background: #fff; }
-.gantt__row { border-top: 1px solid #ebeef5; }
-.gantt__name {
-  display: flex;
-  flex: 0 0 200px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #303133;
-}
-.gantt__imm { flex: 1; min-width: 0; padding: 4px 8px; line-height: 16px; overflow-wrap: anywhere; }
 .gantt__conflicts { display: flex; align-items: center; gap: 2px; }
 .gantt__conflicts button { padding: 0 3px; line-height: 16px; cursor: pointer; }
 .gantt__conflicts button:hover { background: #f3f4f6; }
-/* Подписи и фон строк повторяют высоты дорожки: план 0–21, факт 21–44 */
-.gantt__kinds { flex: 0 0 40px; font-size: 10px; font-weight: 400; color: #606266; }
-.gantt__kind-pair { height: 44px; border-bottom: 1px solid #dcdfe6; }
-.gantt__kind-pair:last-child { border-bottom: 0; }
-.gantt__kind-pair span { display: block; height: 22px; padding-left: 6px; line-height: 21px; }
-.gantt__kind-pair span:last-child { height: 21px; background: #eef1f5; }
-.lane-bg {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 44px;
-  background: linear-gradient(to bottom, #fff 21px, #dcdfe6 21px 22px, #eef1f5 22px);
-}
-.lane-bg + .lane-bg { border-top: 1px solid #dcdfe6; }
-.gantt__axis { position: relative; flex: 1; height: 24px; }
-.tick {
-  position: absolute;
-  transform: translateX(2px);
-  font-size: 11px;
-  color: #909399;
-  white-space: nowrap;
-}
-.gantt__track { position: relative; flex: 1; }
-.grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #ebeef5; }
 .now-line { position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none; }
-.pair-lane { position: absolute; left: 0; right: 0; height: 40px; margin-top: 2px; pointer-events: none; }
-.pair-lane :deep(.pair) { pointer-events: auto; }
 </style>

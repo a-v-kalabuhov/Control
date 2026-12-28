@@ -2,6 +2,10 @@
   <div>
     <PageToolbar>
       <div class="flex flex-wrap items-center gap-2">
+        <el-radio-group v-model="mode" size="small" data-test="mode">
+          <el-radio-button value="imm">По ТПА</el-radio-button>
+          <el-radio-button value="orders">По заказам</el-radio-button>
+        </el-radio-group>
         <el-radio-group v-model="scale" size="small">
           <el-radio-button v-for="s in SCALES" :key="s" :value="s">{{ SCALE_LABELS[s] }}</el-radio-button>
         </el-radio-group>
@@ -33,11 +37,18 @@
       @focus="focusConflict"
     />
 
-    <GanttLegend class="mb-3" />
+    <OrderWarningsBanner
+      v-if="mode === 'orders' && ordersBoard"
+      :orders="ordersBoard.orders"
+      :active-order-id="activeOrderId"
+      @select="showOrder"
+    />
+
+    <GanttLegend class="mb-3" :orders="mode === 'orders'" />
 
     <div v-if="activeConflict" class="mb-2 flex items-center gap-2 text-sm text-gray-600" data-test="conflict-note">
       <template v-if="focusKey">
-        <span>Показаны ТПА конфликта</span>
+        <span>{{ mode === 'orders' ? 'Показаны заказы конфликта' : 'Показаны ТПА конфликта' }}</span>
         <el-button size="small" data-test="show-all" @click="focusKey = null">Показать все</el-button>
       </template>
       <template v-else>
@@ -46,9 +57,22 @@
       </template>
     </div>
 
-    <el-card ref="boardCard" v-loading="loading && !board" class="gantt-card">
+    <el-card ref="boardCard" v-loading="loading && !(mode === 'orders' ? ordersBoard : board)" class="gantt-card">
+      <OrdersGanttBoard
+        v-if="mode === 'orders' && ordersBoard"
+        :board="ordersBoard.board"
+        :orders="ordersBoard.orders"
+        :from="period.from"
+        :to="period.to"
+        :now="now"
+        :ticks="ticks"
+        :highlight-ids="highlightIds"
+        :active-order-id="activeOrderId"
+        :only-task-ids="focusKey && activeConflict ? highlightIds : null"
+        @select="openDetail"
+      />
       <GanttBoard
-        v-if="board"
+        v-else-if="mode === 'imm' && board"
         :board="board"
         :from="period.from"
         :to="period.to"
@@ -83,6 +107,8 @@ import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage } from 'element-plus'
 import PlanConflictsBanner from '@/components/planning/PlanConflictsBanner.vue'
 import GanttBoard from '@/components/planning/GanttBoard.vue'
+import OrdersGanttBoard from '@/components/planning/OrdersGanttBoard.vue'
+import OrderWarningsBanner from '@/components/planning/OrderWarningsBanner.vue'
 import GanttLegend from '@/components/planning/GanttLegend.vue'
 import TaskDetailModal from '@/views/tasks/TaskDetailModal.vue'
 import TaskFormModal from '@/views/tasks/TaskFormModal.vue'
@@ -94,6 +120,7 @@ import { useDashboardStore } from '@/stores/dashboard'
 import { useTasksStore } from '@/stores/tasks'
 import { apiErrorMessage } from '@/utils/apiError'
 import { conflictImmIds, conflictKey, conflictSide } from '@/utils/planConflicts'
+import { readCookie, writeCookie } from '@/utils/tableSort'
 import { archivedTaskRefs } from '@/utils/taskIssueCheck'
 import { SCALES, SCALE_LABELS, periodFor, defaultAnchor, dateAnchor, stepAnchor, periodLabel, gridTicks } from '@/utils/planningBoard'
 
@@ -102,6 +129,12 @@ const REFRESH_MS = 60_000
 const dashboardStore = useDashboardStore()
 const tasksStore = useTasksStore()
 const planConflicts = usePlanConflictsStore()
+
+// Группировка строк: по ТПА или по заказам (PZP-07e); выбор запоминается
+const MODE_COOKIE = 'gantt_mode_v1'
+const mode = ref(readCookie(MODE_COOKIE) === 'orders' ? 'orders' : 'imm')
+const ordersBoard = ref(null) // { board, orders } — ответ режима «По заказам»
+const activeOrderId = ref(null)
 
 const scale = ref('week')
 // Выбранное начало периода; null — не выбрано, начало по умолчанию своё у каждого режима
@@ -122,14 +155,17 @@ const periodText = computed(() => periodLabel(scale.value, period.value.from, pe
 let loadSeq = 0
 async function load() {
   const seq = ++loadSeq
+  const byOrders = mode.value === 'orders'
   loading.value = true
   try {
-    const { data } = await planningApi.getBoard({
+    const { data: response } = await (byOrders ? planningApi.getOrdersBoard : planningApi.getBoard)({
       from: period.value.from.toISOString(),
       to: period.value.to.toISOString()
     })
     if (seq !== loadSeq) return
-    board.value = data
+    const data = byOrders ? response.board : response
+    if (byOrders) ordersBoard.value = response
+    else board.value = data
     now.value = new Date(data.now)
     refreshSelectedTask(data)
     planConflicts.load()
@@ -158,6 +194,15 @@ function showToday() {
 
 // Ключ-строка: новый массив в геттере срабатывал бы на каждый пересчёт period (например, загрузку смен)
 watch(() => `${period.value.from.getTime()}|${period.value.to.getTime()}`, load)
+
+watch(mode, (value) => {
+  writeCookie(MODE_COOKIE, value)
+  activeOrderId.value = null
+  // Доска другого режима могла остаться от прежнего периода
+  board.value = null
+  ordersBoard.value = null
+  load()
+})
 
 let timer = null
 onMounted(async () => {
@@ -214,6 +259,14 @@ async function scrollToConflict({ conflict, immId }) {
   await nextTick()
   const { id } = conflict.task.immId === immId ? conflict.task : conflict.other
   boardCard.value?.$el.querySelector(`[data-task-id="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
+// Заказ на диаграмме есть всегда: активные показываются независимо от периода
+async function showOrder(orderId) {
+  focusKey.value = null
+  activeOrderId.value = orderId
+  await nextTick()
+  boardCard.value?.$el.querySelector(`[data-order-id="${orderId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
 // ── Карточка задания: правка плана — только здесь (Гантт неинтерактивный) ──────
