@@ -178,4 +178,35 @@ public class AssignTaskTests : IClassFixture<IntegrationTestFactory>
             cycles.Should().OnlyContain(c => c.Cavities == 3); // рабочая гнёздовость целевого задания
         }
     }
+
+    [Fact]
+    public async System.Threading.Tasks.Task Assign_waits_for_gate_and_adds_to_output_counted_meanwhile()
+    {
+        var (runId, taskId, immId, _) = await SeedEpisodeWithAdjacentTaskAsync();
+        var client = _factory.CreateClient();
+        var token = await AuthHelper.GetTokenAsync(client, "test_manager", "Manager123!");
+        AuthHelper.SetBearerToken(client, token!);
+
+        var gate = await Control.Infrastructure.Services.ImmCycleGate.AcquireAsync(immId);
+        System.Threading.Tasks.Task<HttpResponseMessage> request;
+        try
+        {
+            request = client.PostAsJsonAsync($"/api/unplanned-runs/{runId}/assign", new AssignTaskRequestDto { TaskId = taskId });
+            (await System.Threading.Tasks.Task.WhenAny(request, System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(3))))
+                .Should().NotBeSameAs(request);
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            (await db.ShiftTasks.SingleAsync(t => t.Id == taskId)).ActualQuantity = 10;
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            gate.Dispose();
+        }
+
+        (await request).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var check = _factory.Services.CreateScope();
+        var checkDb = check.ServiceProvider.GetRequiredService<ControlDbContext>();
+        (await checkDb.ShiftTasks.SingleAsync(t => t.Id == taskId)).ActualQuantity.Should().Be(14);
+    }
 }

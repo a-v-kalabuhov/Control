@@ -8,7 +8,8 @@ public sealed record ClosedShiftOutput(
     int AutomaticQuantity,
     bool ShowManualMark,
     decimal FactGrams,
-    decimal NormGrams);
+    decimal NormGrams,
+    long SetupScrapParts = 0);
 
 /// <summary>
 /// BL-21: наладочные циклы смены, не покрытые выпуском строки рапорта.
@@ -57,6 +58,7 @@ public static class ShiftClosureMaterialFact
             MaterialMass.ForQuantity(quantity, entry.Cavities, actualPartWeight, taskRunnerWeightGrams)
                 + scrapParts * actualPartWeight + scrapRunners,
             MaterialMass.ForQuantity(quantity, entry.Cavities, taskPartWeightGrams, taskRunnerWeightGrams)
-                + scrapParts * taskPartWeightGrams + scrapRunners);
+                + scrapParts * taskPartWeightGrams + scrapRunners,
+            scrapParts);
     }
 }

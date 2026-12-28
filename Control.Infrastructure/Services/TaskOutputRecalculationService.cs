@@ -31,9 +31,8 @@ public class TaskOutputRecalculationService : ITaskOutputRecalculationService
                 && c.Entries.Any(e => e.ShiftTaskId == taskId))
             .Select(c => new { c.ShiftPlanItem.StartAtUtc, c.ShiftPlanItem.EndAtUtc, ClosedAt = c.ClosedAt!.Value })
             .ToListAsync(ct);
-        // Граница факта рапорта — как при закрытии смены: min(ClosedAt, EndAtUtc).
         return closures
-            .Select(c => new ClosedShiftWindow(c.StartAtUtc, c.ClosedAt < c.EndAtUtc ? c.ClosedAt : c.EndAtUtc))
+            .Select(c => ClosedShiftWindow.Of(c.StartAtUtc, c.EndAtUtc, c.ClosedAt))
             .ToList();
     }
 
@@ -60,9 +59,7 @@ public class TaskOutputRecalculationService : ITaskOutputRecalculationService
         TaskOutputRecalculationPlan? plan = null;
 
         // Те же счётчики пишет конвейер MQTT: порядок захвата, как в SetupService, —
-        // ImmCycleGate → транзакция → ShiftScheduleLock. Всё записываемое читается уже внутри.
-        using var gate = await ImmCycleGate.AcquireAsync(task.ImmId, ct);
-
+        // ImmCycleGate (держит вызывающий) → транзакция → ShiftScheduleLock.
         var strategy = _context.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {

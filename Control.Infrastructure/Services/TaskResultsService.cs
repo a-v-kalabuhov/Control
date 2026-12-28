@@ -32,6 +32,7 @@ public class TaskResultsService : ITaskResultsService
         return new TaskResultsDto
         {
             ReleaseStarted = true,
+            SetupDefectQuantity = task.SetupDefectQuantity,
             ReleaseFrom = window.Start,
             ReleaseTo = window.End,
             InProgress = task.CompletedAt == null && task.ClosedAt == null,

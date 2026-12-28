@@ -44,7 +44,10 @@ public class TaskDto
     /// <summary>Дата коммерческого заказа (необязательна у заказа).</summary>
     public DateTime? OrderDate { get; set; }
     public int DefectQuantity { get; set; }
-    /// <summary>BL-21: брак при наладке.</summary>
+    /// <summary>
+    /// BL-21: брак при завершённых и отменённых наладках, без текущей незавершённой. В выпуск не входит и из
+    /// годных не вычитается.
+    /// </summary>
     public int SetupDefectQuantity { get; set; }
     // Рабочий режим и эталоны цикла (спека 2026-08-01)
     public Enums.WorkMode WorkMode { get; set; }

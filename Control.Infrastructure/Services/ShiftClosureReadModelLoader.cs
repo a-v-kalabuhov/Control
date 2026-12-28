@@ -354,7 +354,7 @@ public sealed class ShiftClosureReadModelLoader
             };
         }).OrderBy(t => t.ImmName).ThenBy(t => t.ImmId).ToList();
 
-        // BL-21: наладка не переходит через границу смены — Setup здесь значит «забыли завершить».
+        // BL-21: незавершённые наладки, начатые до конца факта, — и идущая сейчас, и забытая с прошлых смен.
         var unfinishedSetups = selectedTasks
             .Where(t => t.Entity.Status == TaskStatus.Setup && t.Entity.SetupStartedAt < factEnd)
             .Select(t => new ShiftClosureUnfinishedSetupDto(

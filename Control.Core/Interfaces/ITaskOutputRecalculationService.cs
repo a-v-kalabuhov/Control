@@ -12,6 +12,7 @@ public interface ITaskOutputRecalculationService
     /// <summary>
     /// Одной транзакцией сохраняет изменения контекста, снапшоты циклов, выпуск и расход задания.
     /// Выпуск меньше внесённого брака — <c>DomainException</c>.
+    /// Вызывающий держит <c>ImmCycleGate</c> ТПА задания и читает задание уже внутри него (BL-21).
     /// </summary>
     Task SaveWithRecalculationAsync(
         ShiftTask task, int previousCavities, string? userId, CancellationToken ct = default);

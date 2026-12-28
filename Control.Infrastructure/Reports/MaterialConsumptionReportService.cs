@@ -62,8 +62,7 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
             .Where(d => d.ShiftDate <= dateTo)
             .SelectMany(d => d.Items)
             .Where(i => i.Closure is { State: ShiftClosureState.Closed })
-            .Select(i => new ClosedShiftWindow(i.StartAtUtc,
-                i.Closure!.ClosedAt < i.EndAtUtc ? i.Closure.ClosedAt.Value : i.EndAtUtc))
+            .Select(i => ClosedShiftWindow.Of(i.StartAtUtc, i.EndAtUtc, i.Closure!.ClosedAt!.Value))
             .ToList();
 
         var closedByTask = closedRows.ToLookup(r => r.Entry.ShiftTaskId);
@@ -83,21 +82,42 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
             reportTasks, materials);
     }
 
+    /// <summary>Строка закрытого рапорта с окном факта её смены.</summary>
+    private sealed class ClosedEntry
+    {
+        public ShiftClosureEntry Entry { get; init; } = null!;
+        public DateOnly ShiftDate { get; init; }
+        public int ShiftNumber { get; init; }
+        public DateTime Start { get; init; }
+        public DateTime FactEnd { get; init; }
+    }
+
+    /// <summary>Окно <c>[Start, FactEnd)</c> — правило <see cref="ClosedShiftWindow.Of"/> для запросов к БД.</summary>
+    private IQueryable<ClosedEntry> ClosedEntries() =>
+        _context.ShiftClosureEntries.AsNoTracking()
+            .Where(e => e.ShiftClosure.State == ShiftClosureState.Closed && e.ShiftClosure.ClosedAt != null)
+            .Select(e => new ClosedEntry
+            {
+                Entry = e,
+                ShiftDate = e.ShiftClosure.ShiftPlanItem.Day.ShiftDate,
+                ShiftNumber = e.ShiftClosure.ShiftPlanItem.Position,
+                Start = e.ShiftClosure.ShiftPlanItem.StartAtUtc,
+                FactEnd = e.ShiftClosure.ClosedAt!.Value < e.ShiftClosure.ShiftPlanItem.EndAtUtc
+                    ? e.ShiftClosure.ClosedAt!.Value
+                    : e.ShiftClosure.ShiftPlanItem.EndAtUtc
+            });
+
     private async Task<List<ClosedRow>> LoadClosedRowsAsync(DateOnly dateFrom, DateOnly dateTo,
         CancellationToken ct) =>
-        await _context.ShiftClosureEntries.AsNoTracking()
-            .Where(e => e.ShiftClosure.State == ShiftClosureState.Closed
-                        && e.ShiftClosure.ShiftPlanItem.Day.ShiftDate >= dateFrom
-                        && e.ShiftClosure.ShiftPlanItem.Day.ShiftDate <= dateTo)
-            .Select(e => new ClosedRow(
-                e,
-                e.ShiftClosure.ShiftPlanItem.Day.ShiftDate,
-                e.ShiftClosure.ShiftPlanItem.Position,
+        await ClosedEntries()
+            .Where(x => x.ShiftDate >= dateFrom && x.ShiftDate <= dateTo)
+            .Select(x => new ClosedRow(
+                x.Entry,
+                x.ShiftDate,
+                x.ShiftNumber,
                 _context.ImmCycles
-                    .Where(c => c.TaskId == e.ShiftTaskId && c.IsSuccessful && c.EndTime != null
-                                && c.EndTime >= e.ShiftClosure.ShiftPlanItem.StartAtUtc
-                                && c.EndTime < e.ShiftClosure.ShiftPlanItem.EndAtUtc
-                                && c.EndTime < e.ShiftClosure.ClosedAt)
+                    .Where(c => c.TaskId == x.Entry.ShiftTaskId && c.IsSuccessful && c.EndTime != null
+                                && c.EndTime >= x.Start && c.EndTime < x.FactEnd)
                     .Select(CycleOutput.QuantityQuery)
                     .Sum(q => (int?)q) ?? 0))
             .ToListAsync(ct);
@@ -110,18 +130,14 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
         CancellationToken ct)
     {
         var cycles =
-            from e in _context.ShiftClosureEntries
-            join c in _context.ImmCycles on (Guid?)e.ShiftTaskId equals c.TaskId
-            where e.ShiftClosure.State == ShiftClosureState.Closed
-                  && e.ShiftClosure.ShiftPlanItem.Day.ShiftDate >= dateFrom
-                  && e.ShiftClosure.ShiftPlanItem.Day.ShiftDate <= dateTo
+            from x in ClosedEntries()
+            join c in _context.ImmCycles on (Guid?)x.Entry.ShiftTaskId equals c.TaskId
+            where x.ShiftDate >= dateFrom && x.ShiftDate <= dateTo
                   && c.SetupGoodQuantity != null && c.IsSuccessful && c.EndTime != null
-                  && c.EndTime >= e.ShiftClosure.ShiftPlanItem.StartAtUtc
-                  && c.EndTime < e.ShiftClosure.ShiftPlanItem.EndAtUtc
-                  && c.EndTime < e.ShiftClosure.ClosedAt
+                  && c.EndTime >= x.Start && c.EndTime < x.FactEnd
             select new
             {
-                EntryId = e.Id,
+                EntryId = x.Entry.Id,
                 Parts = (long)(c.Cavities > 0 ? c.Cavities : c.Mold!.Cavities),
                 Good = (long)c.SetupGoodQuantity!.Value
             };
@@ -148,16 +164,14 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
     {
         var start = period.StartUtc;
         var end = period.EndUtc;
+        var closed = ClosedEntries();
 
         var cycles =
             from t in _context.ShiftTasks
             join c in _context.ImmCycles on (Guid?)t.Id equals c.TaskId
             where c.IsSuccessful && c.EndTime != null && c.EndTime >= start && c.EndTime < end
-                  && !_context.ShiftClosureEntries.Any(e => e.ShiftTaskId == t.Id
-                      && e.ShiftClosure.State == ShiftClosureState.Closed
-                      && c.EndTime >= e.ShiftClosure.ShiftPlanItem.StartAtUtc
-                      && c.EndTime < e.ShiftClosure.ShiftPlanItem.EndAtUtc
-                      && c.EndTime < e.ShiftClosure.ClosedAt)
+                  && !closed.Any(x => x.Entry.ShiftTaskId == t.Id
+                      && c.EndTime >= x.Start && c.EndTime < x.FactEnd)
             select new { TaskId = t.Id, Quantity = (long)(c.Cavities > 0 ? c.Cavities : c.Mold!.Cavities) };
 
         var rows = await cycles

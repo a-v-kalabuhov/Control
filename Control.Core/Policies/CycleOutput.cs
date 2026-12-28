@@ -10,7 +10,10 @@ namespace Control.Core.Policies;
 /// </summary>
 public static class CycleOutput
 {
-    /// <summary>Отлито деталей: снапшот гнёзд, для старых записей (= 0) — максимум ПФ.</summary>
+    /// <summary>
+    /// Отлито деталей: снапшот гнёзд, для старых записей (= 0) — максимум ПФ. Без загруженной
+    /// <see cref="ImmCycle.Mold"/> (нужен Include) такая запись даёт 0.
+    /// </summary>
     public static int Parts(ImmCycle c) => c.Cavities > 0 ? c.Cavities : c.Mold?.Cavities ?? 0;
 
     /// <summary>Засчитано в выпуск.</summary>

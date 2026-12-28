@@ -9,6 +9,7 @@ using Control.Core.Enums;
 using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.Services;
 using Control.Shared.Constants;
 
 namespace Control.API.Controllers;
@@ -355,6 +356,8 @@ public class TasksController : ControllerBase
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
     public async Task<IActionResult> UpdateTask(Guid id, [FromBody] UpdateTaskRequestDto request)
     {
+        // Вес, изделие и гнёзда меняют выпуск и расход — под очередью ТПА (BL-21).
+        using var gate = await AcquireImmGateAsync(id);
         var task = await _context.ShiftTasks.Include(t => t.Mold)
             .Include(t => t.Product)
             .Include(t => t.RecipeIngredients)
@@ -630,6 +633,17 @@ public class TasksController : ControllerBase
         return Ok(new { message = "Наладка начата" });
     }
 
+    /// <summary>
+    /// <see cref="ImmCycleGate"/> ТПА задания; <c>null</c> — задания нет. Само задание читать только после
+    /// захвата: отслеживаемая до него сущность устаревает.
+    /// </summary>
+    private async Task<IDisposable?> AcquireImmGateAsync(Guid taskId)
+    {
+        var immId = await _context.ShiftTasks.Where(t => t.Id == taskId)
+            .Select(t => (Guid?)t.ImmId).FirstOrDefaultAsync();
+        return immId is { } value ? await ImmCycleGate.AcquireAsync(value, HttpContext.RequestAborted) : null;
+    }
+
     private static bool IsActiveTaskPerImmViolation(DbUpdateException exception) =>
         exception.InnerException is PostgresException
         {
@@ -711,6 +725,7 @@ public class TasksController : ControllerBase
     [Authorize(Roles = $"{Roles.Adjuster},{Roles.Manager}")]
     public async Task<IActionResult> CompleteTask(Guid id, [FromBody] CompleteTaskRequestDto request)
     {
+        using var gate = await AcquireImmGateAsync(id);
         var task = await _context.ShiftTasks.FindAsync(id);
         if (task == null)
             return NotFound();

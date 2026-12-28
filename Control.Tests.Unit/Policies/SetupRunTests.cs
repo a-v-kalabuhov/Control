@@ -72,4 +72,13 @@ public class SetupRunTests
         SetupRun.DefectQuantity(cycles, T0.AddMinutes(10)).Should().Be(3);
         SetupRun.DefectQuantity(cycles, null).Should().Be(7);
     }
+
+    [Fact]
+    public void Quantity_without_mold_and_cavities_is_zero()
+    {
+        var cycle = new ImmCycle { Cavities = 0 };
+
+        CycleOutput.Parts(cycle).Should().Be(0);
+        CycleOutput.QuantityQuery.Compile()(cycle).Should().Be(0);
+    }
 }

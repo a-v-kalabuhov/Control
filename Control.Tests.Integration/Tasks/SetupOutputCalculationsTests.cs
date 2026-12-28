@@ -258,4 +258,27 @@ public class SetupOutputCalculationsTests : IClassFixture<IntegrationTestFactory
         cycle.SetupGoodQuantity.Should().Be(3);
         (await checkDb.ShiftTasks.SingleAsync(t => t.Id == taskA)).ActualQuantity.Should().Be(0);
     }
+
+    [Fact]
+    public async Task AveragePause_ignores_setup_cycles()
+    {
+        var seed = await SeedAsync(extraProductionCycles: 1);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            await db.ImmCycles.Where(c => c.TaskId == seed.TaskId)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.PauseDurationMs,
+                    c => c.SetupGoodQuantity != null ? 600_000 : 10_000));
+        }
+        var client = await ClientAsync();
+
+        var result = (await client.GetFromJsonAsync<TaskResultsDto>($"/api/tasks/{seed.TaskId}/results"))!;
+        result.Cycles!.AvgFullCycleSeconds.Should().Be(40); // 30 с цикл + 10 с пауза
+        result.SetupDefectQuantity.Should().Be(7); // и при начатом выпуске
+
+        using var forecastScope = _factory.Services.CreateScope();
+        var forecasts = await forecastScope.ServiceProvider.GetRequiredService<IReleaseForecastService>()
+            .CalculateAsync(new[] { seed.TaskId }, DateTime.UtcNow);
+        forecasts[seed.TaskId].RatePerHour.Should().Be(360); // 4 гнезда за 40 с
+    }
 }

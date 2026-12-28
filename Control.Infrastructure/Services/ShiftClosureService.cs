@@ -174,7 +174,9 @@ public sealed class ShiftClosureService : IShiftClosureService
                 if (readModel.UnfinishedSetups.Count > 0)
                 {
                     var setups = string.Join(", ", readModel.UnfinishedSetups
-                        .Select(s => $"ТПА «{s.ImmName}» ({s.ProductName})"));
+                        .Select(s => string.IsNullOrWhiteSpace(s.ProductName)
+                            ? $"ТПА «{s.ImmName}»"
+                            : $"ТПА «{s.ImmName}» ({s.ProductName})"));
                     throw new ShiftClosureValidationException("unfinishedSetup",
                         $"Нельзя закрыть смену: не завершена наладка на {setups}. Наладчик должен завершить наладку.",
                         []);

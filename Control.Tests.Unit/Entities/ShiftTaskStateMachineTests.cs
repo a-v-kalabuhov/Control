@@ -311,4 +311,37 @@ public class ShiftTaskStateMachineTests
 
         task.StartedAt.Should().Be(Now);
     }
+
+    [Theory]
+    [InlineData(60)]   // ровно минута после начала
+    [InlineData(600)]  // ровно «сейчас»
+    public void CompleteSetup_AcceptsBoundaryTime(int seconds)
+    {
+        var start = new DateTime(2026, 12, 28, 8, 0, 0, DateTimeKind.Utc);
+        var task = new Control.Core.Entities.ShiftTask
+        {
+            Status = Control.Core.Enums.TaskStatus.Setup, SetupStartedAt = start
+        };
+
+        task.CompleteSetup(start.AddSeconds(seconds), start.AddSeconds(600));
+
+        task.StartedAt.Should().Be(start.AddSeconds(seconds));
+    }
+
+    [Theory]
+    [InlineData(59)]
+    [InlineData(601)]
+    public void CompleteSetup_RejectsTimeOutsideBounds(int seconds)
+    {
+        var start = new DateTime(2026, 12, 28, 8, 0, 0, DateTimeKind.Utc);
+        var task = new Control.Core.Entities.ShiftTask
+        {
+            Status = Control.Core.Enums.TaskStatus.Setup, SetupStartedAt = start
+        };
+
+        var act = () => task.CompleteSetup(start.AddSeconds(seconds), start.AddSeconds(600));
+
+        act.Should().Throw<Control.Core.Exceptions.DomainException>();
+        task.Status.Should().Be(Control.Core.Enums.TaskStatus.Setup);
+    }
 }

@@ -5,12 +5,20 @@ public sealed record TaskCycleSnapshot(
     Guid Id, DateTime? EndTime, bool IsSuccessful, int Cavities, int? SetupGoodQuantity = null);
 
 /// <summary>Окно закрытого рапорта <c>[Start, FactEnd)</c>, в который вошло задание.</summary>
-public sealed record ClosedShiftWindow(DateTime Start, DateTime FactEnd);
+public sealed record ClosedShiftWindow(DateTime Start, DateTime FactEnd)
+{
+    /// <summary>Окно по плану смены и моменту закрытия: факт кончается в <c>min(closedAt, end)</c>.</summary>
+    public static ClosedShiftWindow Of(DateTime start, DateTime end, DateTime closedAt) =>
+        new(start, closedAt < end ? closedAt : end);
+}
 
 /// <param name="CycleIds">Циклы, у которых меняется снапшот гнёздности.</param>
 /// <param name="OutputQuantity">Выпуск задания после пересчёта.</param>
 /// <param name="SuccessfulCycles">Успешные закрытые циклы задания — для расхода литника.</param>
-/// <param name="HasChanges">Есть успешный закрытый цикл, выпуск которого меняется.</param>
+/// <param name="HasChanges">
+/// Есть незащищённый успешный закрытый цикл с другой гнёздностью: меняются отлитые детали и расход, а выпуск
+/// (у наладочного цикла — годные) может и не измениться (ADR-0044).
+/// </param>
 /// <param name="HasProtectedCycles">Есть циклы закрытых смен, сохранившие прежнюю гнёздность.</param>
 /// <param name="PartsQuantity">Отлито деталей успешными закрытыми циклами, с наладочным браком, — для расхода.</param>
 /// <param name="SetupDefectQuantity">Наладочный брак задания после пересчёта, без текущей наладки.</param>

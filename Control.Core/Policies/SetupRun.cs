@@ -20,6 +20,9 @@ public static class SetupRun
     /// Распределить годные одной наладки: успешные циклы заполняются с последних по <c>EndTime</c>,
     /// остальные получают 0.
     /// </summary>
+    /// <param name="run">
+    /// Только закрытые циклы этой наладки: открытый (<c>EndTime = null</c>) получил бы годные раньше, чем отлит.
+    /// </param>
     public static void DistributeGood(IReadOnlyCollection<ImmCycle> run, int good)
     {
         var successful = run.Where(c => c.IsSuccessful).ToList();

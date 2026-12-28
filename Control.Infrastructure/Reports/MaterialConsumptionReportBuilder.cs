@@ -33,10 +33,10 @@ public static class MaterialConsumptionReportBuilder
         IReadOnlyList<MaterialReportTask> tasks, IReadOnlyDictionary<Guid, MaterialInfo> materials)
     {
         // Наличие плана и факта определяется по штукам: задание с нулевыми весами тоже попадает в отчёт.
-        // Масса без штук — наладка без годных деталей (BL-21).
+        // Наладочный брак и литники без штук — тоже расход: задание только с ними попадает в отчёт при любых весах (BL-21).
         var reported = tasks
             .Where(t => t.Plan.Quantity > 0 || t.PreliminaryQuantity > 0 || ClosedQuantity(t) > 0
-                        || t.ClosedShifts.Any(s => s.Output.FactGrams > 0))
+                        || t.ClosedShifts.Any(s => s.Output.SetupScrapParts > 0 || s.Output.FactGrams > 0))
             .ToList();
 
         return new MaterialConsumptionReportDto

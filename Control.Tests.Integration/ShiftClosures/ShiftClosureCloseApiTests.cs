@@ -886,6 +886,45 @@ public class ShiftClosureCloseApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Close_TwoUnfinishedSetupsIncludingPreviousShift_AreBothListed()
+    {
+        var now = PastAnchor();
+        var start = Utc(now.AddHours(-4));
+        var end = Utc(now.AddHours(-2));
+        var lead = await SeedUserAsync(UserRole.ShiftLead);
+        var (_, productId) = await _factory.CreateProductTypeAsync();
+        await SetProductSnapshotSourceAsync(productId, "", runnerWeight: 2);
+        var item = (await SeedDayAsync(Item(lead.Id, start, end))).Items.Single();
+        // Одна наладка начата в эту смену, другая — в прошлую и до сих пор не завершена.
+        var current = await SeedTaskAsync(await SeedImmAsync(), start.AddMinutes(10), end,
+            status: TaskStatus.Setup, productId: productId);
+        var previous = await SeedTaskAsync(await SeedImmAsync(), start.AddHours(-9), end,
+            status: TaskStatus.Setup, productId: productId);
+        try
+        {
+            var client = await ClientAsync(lead);
+
+            var draft = await RequiredJsonAsync(await client.GetAsync($"/api/shift-closures/items/{item.Id}"));
+            var unfinished = draft.GetProperty("unfinishedSetups").EnumerateArray().ToList();
+            unfinished.Select(u => u.GetProperty("taskId").GetGuid()).Should()
+                .BeEquivalentTo(new[] { current.Id, previous.Id });
+
+            var response = await CloseAsync(client, item.Id);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var message = (await JsonAsync(response)).GetProperty("message").GetString();
+            foreach (var immName in unfinished.Select(u => u.GetProperty("immName").GetString()))
+                message.Should().Contain($"ТПА «{immName}»");
+            message.Should().NotContain("()");
+        }
+        finally
+        {
+            await MakeUnstartedTaskDisappearAsync(current.Id);
+            await MakeUnstartedTaskDisappearAsync(previous.Id);
+        }
+    }
+
+    [Fact]
     public async Task Close_SetupStartedAfterShiftEndDoesNotBlock()
     {
         var now = PastAnchor();

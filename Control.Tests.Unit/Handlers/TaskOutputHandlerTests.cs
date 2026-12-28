@@ -150,4 +150,28 @@ public class TaskOutputHandlerTests
         reloaded.ActualMaterialWeightGrams.Should().Be(125m);
         reloaded.SetupDefectQuantity.Should().Be(2);
     }
+
+    [Fact]
+    public async SystemTask Old_setup_cycle_goes_to_its_task_while_another_is_active()
+    {
+        using var db = CreateDb();
+        var (old, cycle) = await SeedSetupCycleAsync(db, EntityTaskStatus.Issued);
+        var active = new EntityTask
+        {
+            ImmId = old.ImmId, Status = EntityTaskStatus.Setup, PartWeightGrams = 10m,
+            SetupStartedAt = cycle.EndTime!.Value.AddMinutes(-1)
+        };
+        db.ShiftTasks.Add(active);
+        await db.SaveChangesAsync();
+
+        await new TaskOutputHandler(db).HandleAsync(new CompletedCycle(cycle, active, "manual"));
+
+        var reloaded = await db.ShiftTasks.SingleAsync(t => t.Id == old.Id);
+        reloaded.ActualMaterialWeightGrams.Should().Be(25m);
+        reloaded.SetupDefectQuantity.Should().Be(2);
+        reloaded.ActualQuantity.Should().Be(0);
+        var other = await db.ShiftTasks.SingleAsync(t => t.Id == active.Id);
+        other.ActualMaterialWeightGrams.Should().Be(0);
+        other.SetupDefectQuantity.Should().Be(0);
+    }
 }

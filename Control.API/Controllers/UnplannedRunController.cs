@@ -7,6 +7,7 @@ using Control.Core.Entities;
 using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.Services;
 using Control.Shared.Constants;
 
 namespace Control.API.Controllers;
@@ -158,6 +159,14 @@ public class UnplannedRunController : ControllerBase
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager}")]
     public async Task<IActionResult> Assign(Guid id, [FromBody] AssignTaskRequestDto request)
     {
+        var immId = await _context.UnplannedRuns.Where(r => r.Id == id)
+            .Select(r => (Guid?)r.ImmId).FirstOrDefaultAsync();
+        if (immId == null) return NotFound("Эпизод не найден");
+
+        // Привязка и откат прежней меняют выпуск и расход заданий — под очередью ТПА (BL-21). Задание эпизода
+        // и прежнее всегда на ТПА эпизода, поэтому очередь одна. Всё записываемое читается уже внутри.
+        using var gate = await ImmCycleGate.AcquireAsync(immId.Value, HttpContext.RequestAborted);
+
         var run = await _context.UnplannedRuns.FirstOrDefaultAsync(r => r.Id == id);
         if (run == null) return NotFound("Эпизод не найден");
 

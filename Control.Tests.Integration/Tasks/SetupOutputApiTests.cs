@@ -423,4 +423,105 @@ public class SetupOutputApiTests : IClassFixture<IntegrationTestFactory>
         (await manager.GetAsync($"/api/tasks/{seed.TaskId}/setup-summary")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await SetGoodAsync(manager, seed.TaskId, 1)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    /// <summary>Запрос не проходит, пока занят <c>ImmCycleGate</c>; изменения, сделанные за это время, он видит.</summary>
+    private static async Task<HttpResponseMessage> WhileGateHeldAsync(Guid immId,
+        Func<Task<HttpResponseMessage>> send, Func<Task>? meanwhile = null)
+    {
+        var gate = await Control.Infrastructure.Services.ImmCycleGate.AcquireAsync(immId);
+        Task<HttpResponseMessage> request;
+        try
+        {
+            request = send();
+            (await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(3)))).Should().NotBeSameAs(request);
+            if (meanwhile != null)
+                await meanwhile();
+        }
+        finally
+        {
+            gate.Dispose();
+        }
+        return await request;
+    }
+
+    private async Task UpdateTaskRowAsync(Guid taskId, Action<ShiftTask> change)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+        change(await db.ShiftTasks.SingleAsync(t => t.Id == taskId));
+        await db.SaveChangesAsync();
+    }
+
+    [Theory]
+    [InlineData("complete-setup")]
+    [InlineData("cancel-setup")]
+    [InlineData("close")]
+    [InlineData("setup-good")]
+    public async Task Setup_operations_wait_for_imm_cycle_gate(string operation)
+    {
+        var seed = await SeedSetupAsync();
+        var client = operation == "close" ? await ManagerAsync() : await ClientAsync();
+        if (operation == "setup-good")
+            (await CompleteAsync(client, seed.TaskId)).EnsureSuccessStatusCode();
+
+        var response = await WhileGateHeldAsync(seed.ImmId, () => operation == "setup-good"
+            ? SetGoodAsync(client, seed.TaskId, 11)
+            : client.PostAsync($"/api/tasks/{seed.TaskId}/{operation}", null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Complete_task_waits_for_gate_and_keeps_output_counted_meanwhile()
+    {
+        var seed = await SeedSetupAsync();
+        var client = await ClientAsync();
+        (await CompleteAsync(client, seed.TaskId)).EnsureSuccessStatusCode();
+
+        var response = await WhileGateHeldAsync(seed.ImmId,
+            () => client.PostAsJsonAsync($"/api/tasks/{seed.TaskId}/complete", new CompleteTaskRequestDto { DefectQuantity = 22 }),
+            () => UpdateTaskRowAsync(seed.TaskId, t => t.ActualQuantity += 4));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var task = await TaskAsync(seed.TaskId);
+        task.ActualQuantity.Should().Be(24);
+        task.DefectQuantity.Should().Be(22);
+    }
+
+    [Fact]
+    public async Task Weight_change_waits_for_gate_and_counts_cycles_added_meanwhile()
+    {
+        var seed = await SeedSetupAsync();
+        var client = await ManagerAsync();
+
+        var response = await WhileGateHeldAsync(seed.ImmId,
+            () => client.PutAsJsonAsync($"/api/tasks/{seed.TaskId}", new UpdateTaskRequestDto { PartWeightGrams = 20 }),
+            async () => await AddCycleAsync(seed.TaskId, Now(), 6));
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+        (await TaskAsync(seed.TaskId)).ActualMaterialWeightGrams.Should().Be(6 * 4 * 20);
+    }
+
+    [Fact]
+    public async Task Cavities_recalculation_during_setup_leaves_current_setup_unrated()
+    {
+        var seed = await SeedSetupAsync();
+        await UpdateTaskRowAsync(seed.TaskId, t => t.SetupDefectQuantity = 7);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            await db.Molds.Where(m => m.Id == seed.MoldId).ExecuteUpdateAsync(s => s.SetProperty(m => m.Cavities, 4));
+        }
+        var client = await ManagerAsync();
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{seed.TaskId}",
+            new UpdateTaskRequestDto { Cavities = 2, RecalculateOutput = true });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+        var task = await TaskAsync(seed.TaskId);
+        task.ActualQuantity.Should().Be(0);
+        task.SetupDefectQuantity.Should().Be(0); // циклы прошлых наладок отсутствуют, текущая не оценена
+        task.ActualMaterialWeightGrams.Should().Be(5 * 2 * 10);
+        (await CyclesAsync(seed.TaskId)).Should().OnlyContain(c => c.Cavities == 2);
+    }
 }

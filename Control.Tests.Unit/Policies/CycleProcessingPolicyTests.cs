@@ -7,7 +7,7 @@ namespace Control.Tests.Unit.Policies;
 
 public class CycleProcessingPolicyTests
 {
-    // Строки из docs/details/Состояния_ТПА.xlsx.
+    // Матрица обработки циклов и выпуска; правила — docs/invariants/telemetry.md.
     // command → (task, hasOpenDowntime): Наладка→Setup; Работа→InProgress,false;
     // Простой(ручной)→InProgress,true; "-"→None,false.
     [Theory]

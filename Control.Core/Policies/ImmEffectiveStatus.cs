@@ -4,8 +4,8 @@ using Control.Core.Enums;
 namespace Control.Core.Policies;
 
 /// <summary>
-/// Чистая функция вычисления эффективного состояния ТПА по матрице
-/// docs/details/Состояния_ТПА.xlsx. Переиспользуется live-эндпоинтом дашборда и
+/// Чистая функция вычисления эффективного состояния ТПА (правила —
+/// docs/invariants/telemetry.md, «Статусы ТПА»). Переиспользуется live-эндпоинтом дашборда и
 /// реконструкцией исторического таймлайна (EffectiveStatusTimeline).
 /// </summary>
 public static class ImmEffectiveStatus
