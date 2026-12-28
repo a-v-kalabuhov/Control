@@ -51,6 +51,7 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
         var period = MaterialReportPeriod.Resolve(dateFrom, dateTo, savedDays, shifts, now);
 
         var closedRows = await LoadClosedRowsAsync(dateFrom, dateTo, ct);
+        var setupScrap = await LoadSetupScrapAsync(dateFrom, dateTo, ct);
         var preliminary = await LoadPreliminaryAsync(period, ct);
         var tasks = await LoadTasksAsync(period,
             closedRows.Select(r => r.Entry.ShiftTaskId).Concat(preliminary.Select(p => p.TaskId)), ct);
@@ -69,7 +70,7 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
         var preliminaryByTask = preliminary.ToDictionary(p => p.TaskId);
         var reportTasks = tasks
             .Select(t => ToReportTask(t, period, now, closedWindows, closedByTask[t.Id],
-                preliminaryByTask.GetValueOrDefault(t.Id)))
+                preliminaryByTask.GetValueOrDefault(t.Id), setupScrap))
             .ToList();
 
         var materials = tasks
@@ -97,8 +98,47 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
                                 && c.EndTime >= e.ShiftClosure.ShiftPlanItem.StartAtUtc
                                 && c.EndTime < e.ShiftClosure.ShiftPlanItem.EndAtUtc
                                 && c.EndTime < e.ShiftClosure.ClosedAt)
-                    .Sum(c => (int?)(c.Cavities > 0 ? c.Cavities : c.Mold!.Cavities)) ?? 0))
+                    .Select(CycleOutput.QuantityQuery)
+                    .Sum(q => (int?)q) ?? 0))
             .ToListAsync(ct);
+
+    /// <summary>
+    /// Наладочные смыкания в окнах строк закрытых рапортов — по Id строки. Брак в выпуск строки не входит,
+    /// но материал на него потрачен (BL-21).
+    /// </summary>
+    private async Task<Dictionary<Guid, SetupScrap>> LoadSetupScrapAsync(DateOnly dateFrom, DateOnly dateTo,
+        CancellationToken ct)
+    {
+        var cycles =
+            from e in _context.ShiftClosureEntries
+            join c in _context.ImmCycles on (Guid?)e.ShiftTaskId equals c.TaskId
+            where e.ShiftClosure.State == ShiftClosureState.Closed
+                  && e.ShiftClosure.ShiftPlanItem.Day.ShiftDate >= dateFrom
+                  && e.ShiftClosure.ShiftPlanItem.Day.ShiftDate <= dateTo
+                  && c.SetupGoodQuantity != null && c.IsSuccessful && c.EndTime != null
+                  && c.EndTime >= e.ShiftClosure.ShiftPlanItem.StartAtUtc
+                  && c.EndTime < e.ShiftClosure.ShiftPlanItem.EndAtUtc
+                  && c.EndTime < e.ShiftClosure.ClosedAt
+            select new
+            {
+                EntryId = e.Id,
+                Parts = (long)(c.Cavities > 0 ? c.Cavities : c.Mold!.Cavities),
+                Good = (long)c.SetupGoodQuantity!.Value
+            };
+
+        var rows = await cycles
+            .GroupBy(x => x.EntryId)
+            .Select(g => new
+            {
+                EntryId = g.Key,
+                Cycles = g.Count(),
+                Parts = g.Sum(x => x.Parts),
+                Good = g.Sum(x => x.Good)
+            })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.EntryId, r => new SetupScrap(r.Parts - r.Good, r.Cycles, r.Good));
+    }
 
     /// <summary>
     /// Успешные циклы периода, не вошедшие ни в один закрытый рапорт, — агрегатом по заданиям.
@@ -149,7 +189,8 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
     }
 
     private static MaterialReportTask ToReportTask(ShiftTask task, MaterialReportPeriod period, DateTime now,
-        IReadOnlyList<ClosedShiftWindow> closedWindows, IEnumerable<ClosedRow> closedRows, Preliminary? preliminary)
+        IReadOnlyList<ClosedShiftWindow> closedWindows, IEnumerable<ClosedRow> closedRows, Preliminary? preliminary,
+        IReadOnlyDictionary<Guid, SetupScrap> setupScrap)
     {
         var release = TaskActivityWindow.Release(task, now);
 
@@ -164,7 +205,8 @@ public class MaterialConsumptionReportService : IMaterialConsumptionReportServic
 
         var closedShifts = closedRows
             .Select(r => new ClosedTaskShift(r.ShiftDate, r.ShiftNumber,
-                ShiftClosureMaterialFact.Calculate(r.Entry, task.PartWeightGrams, task.RunnerWeightGrams),
+                ShiftClosureMaterialFact.Calculate(r.Entry, task.PartWeightGrams, task.RunnerWeightGrams,
+                    setupScrap.GetValueOrDefault(r.Entry.Id)),
                 r.CyclesQuantity))
             .ToList();
 

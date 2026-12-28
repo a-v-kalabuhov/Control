@@ -162,14 +162,8 @@ public class SetupService : ISetupService
     /// <summary>Хотя бы один цикл входит в факт закрытого рапорта, где у задания есть строка.</summary>
     private async Task<bool> IsInClosedShiftAsync(Guid taskId, IReadOnlyCollection<ImmCycle> cycles, CancellationToken ct)
     {
-        var closures = await _context.ShiftClosures.AsNoTracking()
-            .Where(c => c.State == ShiftClosureState.Closed && c.ClosedAt != null
-                && c.Entries.Any(e => e.ShiftTaskId == taskId))
-            .Select(c => new { c.ShiftPlanItem.StartAtUtc, c.ShiftPlanItem.EndAtUtc, ClosedAt = c.ClosedAt!.Value })
-            .ToListAsync(ct);
-        // Граница факта рапорта — как при закрытии смены: min(ClosedAt, EndAtUtc).
-        return closures.Any(w => cycles.Any(c =>
-            c.EndTime >= w.StartAtUtc && c.EndTime < (w.ClosedAt < w.EndAtUtc ? w.ClosedAt : w.EndAtUtc)));
+        var windows = await TaskOutputRecalculationService.LoadClosedWindowsAsync(_context, taskId, ct);
+        return windows.Any(w => cycles.Any(c => c.EndTime >= w.Start && c.EndTime < w.FactEnd));
     }
 
     // Время из запроса: со смещением приходит как Local, без пояса — считается UTC.

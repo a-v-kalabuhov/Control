@@ -245,6 +245,49 @@ public class TaskCavitiesApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task UpdateTask_RecalculateOutput_CapsSetupGoodAndKeepsMaterialForAllParts()
+    {
+        var (immId, moldId, productId, _) = await SeedAsync(moldCavities: 4);
+        var client = await ClientAsync();
+        var created = await client.PostAsJsonAsync("/api/tasks", CreateRequest(immId, moldId, productId));
+        using var createdTask = await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync());
+        var taskId = createdTask.RootElement.GetProperty("id").GetGuid();
+        var end = DateTime.UtcNow.AddHours(-1);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            var task = await db.ShiftTasks.FindAsync(taskId);
+            task!.PartWeightGrams = 10;
+            task.RunnerWeightGrams = 5;
+            task.ActualQuantity = 8;
+            task.SetupDefectQuantity = 4;
+            // Два наладочных цикла (годных 3 и 1) и один производственный.
+            foreach (var (good, minute) in new (int?, int)[] { (3, 0), (1, 1), (null, 2) })
+                db.ImmCycles.Add(new ImmCycle
+                {
+                    ImmId = immId, TaskId = taskId, MoldId = moldId, Cavities = 4, IsSuccessful = true,
+                    StartTime = end.AddMinutes(minute - 1), EndTime = end.AddMinutes(minute),
+                    SetupGoodQuantity = good
+                });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{taskId}",
+            new { Cavities = 2, RecalculateOutput = true });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+        using var check = _factory.Services.CreateScope();
+        var context = check.ServiceProvider.GetRequiredService<ControlDbContext>();
+        var cycles = context.ImmCycles.Where(c => c.TaskId == taskId).OrderBy(c => c.EndTime).ToList();
+        cycles.Select(c => c.Cavities).Should().Equal(2, 2, 2);
+        cycles.Select(c => c.SetupGoodQuantity).Should().Equal(2, 1, null);
+        var updated = await context.ShiftTasks.FindAsync(taskId);
+        updated!.ActualQuantity.Should().Be(5);
+        updated.SetupDefectQuantity.Should().Be(1);
+        updated.ActualMaterialWeightGrams.Should().Be(6 * 10 + 3 * 5);
+    }
+
+    [Fact]
     public async Task UpdateTask_ChangeProduct_RefreshesCavitiesDefault()
     {
         var (immId, moldId, productId, typeId) = await SeedAsync(moldCavities: 4);
