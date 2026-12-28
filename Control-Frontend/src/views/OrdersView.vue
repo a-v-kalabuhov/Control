@@ -31,7 +31,13 @@
       </template>
     </PageToolbar>
 
-    <OrderDetailModal v-model="showDetail" :order-id="selectedOrderId" @updated="loadOrders" />
+    <OrderDetailModal
+      v-model="showDetail"
+      :order-id="selectedOrderId"
+      gantt-link
+      @updated="loadOrders"
+      @show-on-gantt="showOnGantt"
+    />
 
     <el-table :data="sortedOrders" stripe style="width: 100%" v-loading="loading">
       <el-table-column prop="number" label="Номер" width="140">
@@ -44,6 +50,18 @@
       <el-table-column label="Завершить до" width="130">
         <template #header><SortableColumnHeader label="Завершить до" field="dueDate" :sort="sort" @sort="handleSort" /></template>
         <template #default="{ row }">{{ formatDate(row.dueDate) }}</template>
+      </el-table-column>
+      <el-table-column label="Прогноз" width="120">
+        <template #header><SortableColumnHeader label="Прогноз" field="forecastDate" :sort="sort" @sort="handleSort" /></template>
+        <template #default="{ row }">
+          <!-- Дата по календарю завода, как на план-графике; нет прогноза — пусто -->
+          <span
+            v-if="row.forecastDate"
+            :class="row.forecastIsLate && 'text-orange-700 font-semibold'"
+            :title="row.forecastIsLate ? 'Прогноз позже срока' : undefined"
+            data-test="forecast"
+          >{{ dateLabel(row.forecastDate) }}</span>
+        </template>
       </el-table-column>
       <el-table-column prop="productFullArticle" label="Изделие" min-width="180">
         <template #header><SortableColumnHeader label="Изделие" field="productFullArticle" :sort="sort" @sort="handleSort" /></template>
@@ -200,10 +218,12 @@ import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { ordersApi } from '@/api/orders'
+import { useRouter } from 'vue-router'
 import { productTypesApi } from '@/api/productTypes'
 import { ORDER_STATUS_KEYS, getOrderStatusMeta } from '@/constants/orderStatus'
 import OrderDetailModal from '@/components/orders/OrderDetailModal.vue'
 import { apiErrorMessage } from '@/utils/apiError'
+import { dateLabel } from '@/utils/ordersBoard'
 import { activeProducts, productSecondary } from '@/utils/productLabel'
 import SuggestInput from '@/components/common/SuggestInput.vue'
 import SortableColumnHeader from '@/components/common/SortableColumnHeader.vue'
@@ -211,6 +231,7 @@ import { useTableSort } from '@/utils/tableSort'
 import CustomerFilterSelect from '@/components/common/CustomerFilterSelect.vue'
 
 const authStore = useAuthStore()
+const router = useRouter()
 // Observer — только чтение (PZP-07a); запись защищена на бэкенде
 const canEdit = computed(() => authStore.isManager || authStore.isAdmin)
 
@@ -417,6 +438,10 @@ async function save() {
 function openOrder(row) {
   selectedOrderId.value = row.id
   showDetail.value = true
+}
+
+function showOnGantt(orderId) {
+  router.push({ name: 'PlanningGantt', query: { order: orderId } })
 }
 
 async function completeOrder(row) {

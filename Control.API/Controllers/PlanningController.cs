@@ -55,18 +55,19 @@ public class PlanningController : ControllerBase
 
     /// <summary>
     /// План-график по заказам (PZP-07e): та же доска и заказы с покрытием, сроком и предупреждениями. Предупреждения —
-    /// по всем активным заказам, не только по заданиям окна.
+    /// по всем активным заказам, не только по заданиям окна. <paramref name="orderId"/> — заказ, который нужен в ответе
+    /// при любом статусе и без заданий в окне (переход из карточки заказа).
     /// </summary>
     [HttpGet("orders-board")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<ActionResult<OrdersBoardDto>> GetOrdersBoard([FromQuery] DateTime from, [FromQuery] DateTime to,
-                                                                   CancellationToken ct)
+                                                                   [FromQuery] Guid? orderId, CancellationToken ct)
     {
         var (fromUtc, toUtc) = (ToUtc(from), ToUtc(to));
         if (PeriodError(fromUtc, toUtc) is { } error)
             return BadRequest(error);
 
-        return Ok(await _board.GetOrdersBoardAsync(fromUtc, toUtc, DateTime.UtcNow, ct));
+        return Ok(await _board.GetOrdersBoardAsync(fromUtc, toUtc, DateTime.UtcNow, orderId, ct));
     }
 
     /// <summary>

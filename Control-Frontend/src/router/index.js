@@ -60,6 +60,8 @@ const routes = [
         path: 'planning/gantt',
         name: 'PlanningGantt',
         component: () => import('@/views/planning/PlanningGanttView.vue'),
+        // ?order=<id> — открыть «По заказам» на этом заказе (кнопка в карточке заказа)
+        props: (route) => ({ orderId: route.query.order ?? null }),
         meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'План-график цеха' }
       },
       {

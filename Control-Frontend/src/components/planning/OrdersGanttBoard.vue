@@ -4,6 +4,7 @@
       <div class="gantt__name"></div>
       <div ref="axis" class="gantt__axis">
         <span v-for="t in ticks" :key="t.at.getTime()" class="tick" :style="{ left: t.pct + '%' }">{{ t.label }}</span>
+        <div v-if="nowPct != null" class="line now-mark" :style="{ left: nowPct + '%' }" data-test="axis-now"></div>
       </div>
     </div>
     <section
@@ -16,11 +17,19 @@
         <div class="bundle__title">
           <template v-if="group.order">
             <div class="bundle__number">
-              {{ orderTitle(group.order) }}
+              <button
+                type="button" class="bundle__link" title="Открыть карточку заказа" data-test="open-order"
+                @click="$emit('open-order', group.order.id)"
+              >{{ orderTitle(group.order) }}</button>
               <el-tag v-if="group.order.status !== 'Active'" size="small" type="info">{{ STATUS_LABELS[group.order.status] }}</el-tag>
             </div>
             <div>{{ [group.order.productArticle, group.order.customer].filter(Boolean).join(' · ') }}</div>
             <div>Срок {{ dateLabel(group.order.dueDate) }}</div>
+            <div
+              v-if="group.order.forecastDate"
+              :class="{ 'bundle__warn': new Date(group.order.forecastAt) > new Date(group.order.dueAt) }"
+              title="Прогнозная дата завершения заказа" data-test="forecast"
+            >Прогноз {{ dateLabel(group.order.forecastDate) }}</div>
             <div :class="{ 'bundle__warn': group.order.shortageQuantity > 0 }" data-test="coverage">{{ coverageLabel(group.order) }}</div>
           </template>
           <div v-else class="bundle__number">Без заказа</div>
@@ -73,14 +82,16 @@
       </div>
     </section>
     <el-empty v-if="groups.length === 0" description="Нет заказов" />
+    <GanttCursor :from="from" :to="to" :axis="axis" />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import GanttCursor from './GanttCursor.vue'
 import GanttTaskPair from './GanttTaskPair.vue'
 import { rowLanes } from '@/utils/planningBoard'
-import { coverageLabel, dateLabel, orderGroups, orderMarks, orderTitle, placeLabels } from '@/utils/ordersBoard'
+import { coverageLabel, dateLabel, filterGroups, orderGroups, orderMarks, orderTitle, placeLabels } from '@/utils/ordersBoard'
 
 const LANE_HEIGHT = 44
 const LABEL_HEIGHT = 16
@@ -94,10 +105,11 @@ const props = defineProps({
   now: { type: Date, required: true },
   ticks: { type: Array, default: () => [] },
   highlightIds: { type: Array, default: () => [] },
+  filter: { type: String, default: 'all' }, // ORDER_FILTERS
   activeOrderId: { type: String, default: null },
   onlyTaskIds: { type: Array, default: null } // фокус на конфликте: только заказы его заданий; null — все
 })
-defineEmits(['select'])
+defineEmits(['select', 'open-order'])
 
 // Ширина дорожки нужна, чтобы развести подписи по уровням; до измерения — типичная
 const axis = ref(null)
@@ -117,7 +129,8 @@ const rows = computed(() => new Map(props.board.rows.map(r => {
   return [r.imm.id, { ...r, lanes, laneCount: lanes.length ? Math.max(...lanes) + 1 : 1 }]
 })))
 
-const groups = computed(() => orderGroups(props.board, props.orders)
+// Фокус на конфликте важнее фильтра: его задания могут быть в скрытых заказах
+const groups = computed(() => filterGroups(orderGroups(props.board, props.orders), props.onlyTaskIds ? 'all' : props.filter)
   .filter(g => !props.onlyTaskIds || g.rows.some(r => r.tasks.some(t =>
     (t.task.orderId ?? null) === g.orderId && props.onlyTaskIds.includes(t.task.id))))
   .map(g => {
@@ -142,12 +155,15 @@ const nowPct = computed(() => {
 <style scoped src="./ganttMarks.css"></style>
 <style scoped src="./ganttGrid.css"></style>
 <style scoped>
+.gantt { position: relative; }
 .bundle { position: relative; border-top: 2px solid #909399; }
 .bundle--active { background: #f5f3ff; }
 .bundle__head { display: flex; background: #f5f7fa; }
 .bundle--active .bundle__head { background: #ede9fe; }
 .bundle__title { box-sizing: border-box; flex: 0 0 200px; padding: 4px 8px; font-size: 11px; line-height: 15px; color: #606266; overflow-wrap: anywhere; }
 .bundle__number { font-size: 13px; font-weight: 600; color: #303133; }
+.bundle__link { padding: 0; border: 0; background: none; font: inherit; color: var(--el-color-primary); text-align: left; cursor: pointer; }
+.bundle__link:hover { text-decoration: underline; }
 .bundle__warn { color: #c2410c; font-weight: 600; }
 .bundle__labels { position: relative; flex: 1; }
 .bundle__empty { padding: 6px 8px 6px 208px; border-top: 1px solid #ebeef5; font-size: 12px; color: #606266; }

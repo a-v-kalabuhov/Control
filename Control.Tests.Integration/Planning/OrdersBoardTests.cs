@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Control.Core.DTOs.Order;
 using Control.Core.DTOs.Planning;
 using Control.Core.Entities;
 using Control.Core.Enums;
@@ -40,10 +41,11 @@ public class OrdersBoardTests : IClassFixture<IntegrationTestFactory>
     private static string Url(DateTime from, DateTime to) =>
         $"/api/planning/orders-board?from={Uri.EscapeDataString(from.ToString("O"))}&to={Uri.EscapeDataString(to.ToString("O"))}";
 
-    private async Task<OrdersBoardDto> GetAsync()
+    private async Task<OrdersBoardDto> GetAsync(Guid? orderId = null)
     {
         var client = await ClientAsync();
-        var response = await client.GetAsync(Url(DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(6)));
+        var response = await client.GetAsync(Url(DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(6))
+            + (orderId == null ? "" : $"&orderId={orderId}"));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         return (await response.Content.ReadFromJsonAsync<OrdersBoardDto>(JsonOptions))!;
     }
@@ -111,6 +113,7 @@ public class OrdersBoardTests : IClassFixture<IntegrationTestFactory>
         var order = data.Orders.Single(o => o.Id == orderId);
         order.CoveredQuantity.Should().Be(100);
         order.ShortageQuantity.Should().Be(300);
+        order.ForecastAt.Should().BeNull();
         order.LateSeconds.Should().BeNull();
         var item = data.Board.Rows.Single(r => r.Imm.Id == immId).Tasks.Single();
         item.Task.OrderId.Should().Be(orderId);
@@ -145,6 +148,8 @@ public class OrdersBoardTests : IClassFixture<IntegrationTestFactory>
         // 10:00 + наладка 30 мин + выпуск 50 мин от начала даты срока
         order.LateSeconds.Should().Be((long)TimeSpan.FromMinutes(11 * 60 + 20).TotalSeconds);
         order.Tasks.Single().IsLate.Should().BeTrue();
+        order.ForecastAt.Should().Be(order.Tasks.Single().EndAt);
+        order.ForecastDate.Should().Be(order.DueDate);
     }
 
     [Fact]
@@ -166,8 +171,47 @@ public class OrdersBoardTests : IClassFixture<IntegrationTestFactory>
         var cancelled = orders.Single(o => o.Id == withTask);
         (cancelled.ShortageQuantity, cancelled.LateSeconds).Should().Be((0, (long?)null));
         cancelled.Tasks.Single().IsLate.Should().BeFalse();
+        cancelled.ForecastAt.Should().BeNull();
         orders.Single(o => o.Id == activeEmpty).ShortageQuantity.Should().Be(500);
         orders.Select(o => o.DueAt).Should().BeInAscendingOrder();
+    }
+
+    [Fact]
+    public async Task Requested_order_is_listed_even_when_inactive_and_without_tasks_on_board()
+    {
+        var requested = await SeedOrderAsync(500, DateTime.UtcNow.Date.AddDays(-30), OrderStatus.Completed);
+        var other = await SeedOrderAsync(500, DateTime.UtcNow.Date.AddDays(-30), OrderStatus.Completed);
+
+        var orders = (await GetAsync(requested)).Orders;
+
+        orders.Should().ContainSingle(o => o.Id == requested);
+        orders.Should().NotContain(o => o.Id == other);
+    }
+
+    [Fact]
+    public async Task Orders_list_and_details_show_the_same_forecast_as_the_board()
+    {
+        var late = await SeedOrderAsync(100, DateTime.UtcNow.Date.AddDays(-2));
+        var short_ = await SeedOrderAsync(101, DateTime.UtcNow.Date.AddDays(30));
+        var cancelled = await SeedOrderAsync(100, DateTime.UtcNow.Date.AddDays(30), OrderStatus.Cancelled);
+        foreach (var orderId in new[] { late, short_, cancelled })
+            await SeedTaskAsync(await _factory.CreateFreshImmAsync(), await SeedMoldAsync(), t =>
+            {
+                t.PlannedDate = Today.AddDays(1);
+                t.OrderId = orderId;
+            });
+
+        var board = (await GetAsync()).Orders;
+        var client = await ClientAsync();
+        var list = (await client.GetFromJsonAsync<List<OrderDto>>("/api/orders", JsonOptions))!;
+        var details = (await client.GetFromJsonAsync<OrderDetailsDto>($"/api/orders/{late}", JsonOptions))!;
+
+        var row = list.Single(o => o.Id == late);
+        row.ForecastDate.Should().NotBeNull().And.Be(board.Single(o => o.Id == late).ForecastDate);
+        row.ForecastIsLate.Should().BeTrue();
+        details.ForecastDate.Should().Be(row.ForecastDate);
+        list.Single(o => o.Id == short_).ForecastDate.Should().BeNull();
+        list.Single(o => o.Id == cancelled).ForecastDate.Should().BeNull();
     }
 
     [Fact]
