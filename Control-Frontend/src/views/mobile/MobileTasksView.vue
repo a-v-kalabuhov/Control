@@ -125,6 +125,14 @@
       @complete="completeTask"
       @add-quantity="continueProduction"
       @close="closeTask"
+      @setup-good-changed="refreshSelectedTask"
+    />
+
+    <!-- Диалог завершения наладки -->
+    <CompleteSetupDialog
+      v-model="setupDialogVisible"
+      :task="setupDialogTask"
+      @done="onSetupCompleted"
     />
 
     <!-- Диалог завершения задания -->
@@ -225,6 +233,7 @@ import { useMobileStore } from '@/stores/mobile'
 import { mobileApi } from '@/api/mobile'
 import { apiErrorMessage } from '@/utils/apiError'
 import MobileTaskCard from '@/components/mobile/MobileTaskCard.vue'
+import CompleteSetupDialog from '@/components/mobile/CompleteSetupDialog.vue'
 import MobileTaskDetailView from './MobileTaskDetailView.vue'
 import QrScanner from '@/components/mobile/QrScanner.vue'
 
@@ -234,6 +243,9 @@ const detailVisible = ref(false)
 const scannerVisible = ref(false)
 const selectedTask = ref(null)
 const scanResult = ref(null)
+
+const setupDialogVisible = ref(false)
+const setupDialogTask = ref(null)
 
 const completeVisible = ref(false)
 const completingTask = ref(null)
@@ -299,14 +311,27 @@ const completeSetup = async (task) => {
       )
     }
 
-    await mobileApi.completeSetup(task.id)
-    ElMessage.success('Наладка завершена, задание в работе')
-    await loadTasks()
-    detailVisible.value = false
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('Ошибка завершения наладки')
-    }
+    setupDialogTask.value = task
+    setupDialogVisible.value = true
+  } catch {
+    // наладчик отменил подтверждение
+  }
+}
+
+const onSetupCompleted = async () => {
+  await loadTasks()
+  detailVisible.value = false
+}
+
+// После правки годных обновляем факт в списке и в открытой карточке
+const refreshSelectedTask = async () => {
+  const id = selectedTask.value?.id
+  await loadTasks()
+  try {
+    const { data } = await mobileApi.getTaskById(id)
+    if (selectedTask.value?.id === id) selectedTask.value = data
+  } catch {
+    // нет связи — карточка обновится при следующем открытии
   }
 }
 

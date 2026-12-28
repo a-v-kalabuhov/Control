@@ -28,9 +28,11 @@ vi.mock('@/api/mobile', () => ({
     completeTask: vi.fn(() => Promise.resolve({ data: {} })),
     startSetup: vi.fn(() => Promise.resolve({ data: {} })),
     completeSetup: vi.fn(() => Promise.resolve({ data: {} })),
+    getSetupSummary: vi.fn(() => Promise.resolve({ data: { cycles: 0, parts: 0, goodQuantity: 0, editable: true } })),
     cancelSetup: vi.fn(() => Promise.resolve({ data: {} })),
     addQuantity: vi.fn(() => Promise.resolve({ data: {} })),
     closeTask: vi.fn(() => Promise.resolve({ data: {} })),
+    setSetupGood: vi.fn(),
     getTaskById: vi.fn(() => Promise.resolve({ data: task }))
   }
 }))
@@ -219,6 +221,67 @@ describe('MobileTasksView — пресс-форма занята на друго
     await flushPromises()
 
     expect(mobileApi.startSetup).toHaveBeenCalledTimes(1)
+    confirm.mockRestore()
+  })
+})
+
+describe('MobileTasksView — завершение наладки (BL-21)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+  })
+
+  const setupTask = { ...task, status: 'Setup', moldVerifiedAt: null }
+
+  async function clickCompleteSetup() {
+    const wrapper = mount(MobileTasksView, {
+      global: { plugins: [createPinia(), ElementPlus], stubs: { QrScanner: true } }
+    })
+    await flushPromises()
+    await wrapper.vm.completeSetup(setupTask)
+    await flushPromises()
+    return wrapper
+  }
+
+  it('после подтверждения неотсканированной ПФ открывает диалог, не завершая наладку', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
+
+    const wrapper = await clickCompleteSetup()
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('Наладка завершена')
+    expect(mobileApi.getSetupSummary).toHaveBeenCalledWith('t1', undefined)
+    expect(mobileApi.completeSetup).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('правка годных в карточке задания в работе перечитывает задание', async () => {
+    mobileApi.getSetupSummary.mockResolvedValue({ data: { cycles: 5, parts: 20, goodQuantity: 11, editable: true } })
+    mobileApi.setSetupGood.mockResolvedValue({ data: {} })
+    const prompt = vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue({ value: '15' })
+    const wrapper = mount(MobileTasksView, {
+      global: { plugins: [createPinia(), ElementPlus], stubs: { QrScanner: true } }
+    })
+    await flushPromises()
+
+    await wrapper.findComponent({ name: 'MobileTaskCard' }).trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Наладка: годных 11 из 20')
+    await wrapper.findAll('button').find(b => b.text().includes('Изменить')).trigger('click')
+    await flushPromises()
+
+    expect(mobileApi.setSetupGood).toHaveBeenCalledWith('t1', 15)
+    expect(mobileApi.getTaskById).toHaveBeenCalledWith('t1')
+    expect(mobileApi.getMyTasks).toHaveBeenCalledTimes(2)
+    prompt.mockRestore()
+  })
+
+  it('отказ от подтверждения — диалог не открывается', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+
+    await clickCompleteSetup()
+
+    expect(mobileApi.getSetupSummary).not.toHaveBeenCalled()
     confirm.mockRestore()
   })
 })
