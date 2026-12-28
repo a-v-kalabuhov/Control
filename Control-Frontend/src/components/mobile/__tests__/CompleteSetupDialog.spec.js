@@ -109,6 +109,16 @@ describe('CompleteSetupDialog', () => {
     expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', {})
   })
 
+  it('стёртое поле времени не меняет время и не перезапрашивает сводку', async () => {
+    await openDialog()
+
+    await setTime(null)
+    await submit()
+
+    expect(mobileApi.getSetupSummary).toHaveBeenCalledTimes(1)
+    expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', {})
+  })
+
   it('опоздавший ответ на прежнее время не затирает новый', async () => {
     await openDialog()
     let resolveSlow

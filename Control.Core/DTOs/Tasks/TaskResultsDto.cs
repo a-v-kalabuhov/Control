@@ -8,6 +8,11 @@ public class TaskResultsDto
 {
     /// <summary>false — выпуск не начинался; остальные блоки null.</summary>
     public bool ReleaseStarted { get; set; }
+    /// <summary>
+    /// Брак при наладке, пока выпуска нет (задание закрыто из наладки, BL-21). При начатом выпуске —
+    /// в <see cref="TaskOutputResultsDto.SetupDefectQuantity"/>, здесь 0.
+    /// </summary>
+    public int SetupDefectQuantity { get; set; }
     public DateTime? ReleaseFrom { get; set; }
     public DateTime? ReleaseTo { get; set; }
     /// <summary>Окно открыто (задание не завершено и не закрыто) — правый край = «сейчас».</summary>

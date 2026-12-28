@@ -59,6 +59,10 @@ public class TaskOutputRecalculationService : ITaskOutputRecalculationService
         var previousQuantity = task.ActualQuantity;
         TaskOutputRecalculationPlan? plan = null;
 
+        // Те же счётчики пишет конвейер MQTT: порядок захвата, как в SetupService, —
+        // ImmCycleGate → транзакция → ShiftScheduleLock. Всё записываемое читается уже внутри.
+        using var gate = await ImmCycleGate.AcquireAsync(task.ImmId, ct);
+
         var strategy = _context.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {

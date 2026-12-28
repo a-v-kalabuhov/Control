@@ -184,6 +184,22 @@ public class SetupOutputApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Complete_backdated_clears_pause_of_first_closed_cycle_behind_never_closed_one()
+    {
+        var seed = await SeedSetupAsync();
+        var completedAt = seed.Cycles[2].EndTime!.Value;
+        // Строка, которая так и не закрылась, начата раньше первого производственного цикла.
+        var open = await AddCycleAsync(seed.TaskId, completedAt.AddMinutes(3), 6, open: true);
+        var client = await ClientAsync();
+
+        (await CompleteAsync(client, seed.TaskId, new { completedAt })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var cycles = await CyclesAsync(seed.TaskId);
+        cycles[3].Id.Should().Be(open.Id);
+        cycles.Select(c => c.PauseDurationMs).Should().Equal(5000, 5000, 5000, null, null, 5000);
+    }
+
+    [Fact]
     public async Task Complete_twice_returns_400_and_keeps_counters()
     {
         var seed = await SeedSetupAsync();
@@ -330,6 +346,19 @@ public class SetupOutputApiTests : IClassFixture<IntegrationTestFactory>
         task.SetupDefectQuantity.Should().Be(5);
         (await CyclesAsync(seed.TaskId)).Select(c => c.SetupGoodQuantity).Should().Equal(0, 3, 4, 4, 4);
         (await SetGoodAsync(client, seed.TaskId, 21)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task SetGood_without_value_returns_400_and_keeps_counters()
+    {
+        var seed = await SeedSetupAsync();
+        var client = await ClientAsync();
+        (await CompleteAsync(client, seed.TaskId)).EnsureSuccessStatusCode();
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{seed.TaskId}/setup-good", new { });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await TaskAsync(seed.TaskId)).ActualQuantity.Should().Be(20);
     }
 
     [Fact]

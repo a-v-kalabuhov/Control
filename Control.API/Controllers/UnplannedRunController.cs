@@ -98,7 +98,7 @@ public class UnplannedRunController : ControllerBase
             .ToListAsync();
 
         var cycleAgg = await _context.ImmCycles
-            .Where(c => c.ImmId == run.ImmId && c.TaskId != null && c.EndTime != null)
+            .Where(c => c.ImmId == run.ImmId && c.TaskId != null && c.EndTime != null && c.SetupGoodQuantity == null)
             .GroupBy(c => c.TaskId!.Value)
             .Select(g => new { TaskId = g.Key, First = g.Min(c => c.StartTime), Last = g.Max(c => c.EndTime!.Value), Count = g.Count() })
             .ToListAsync();
@@ -216,7 +216,7 @@ public class UnplannedRunController : ControllerBase
     {
         var avg = avgCycleDuration > 0 ? avgCycleDuration : 1;
         var cyc = await _context.ImmCycles
-            .Where(c => c.TaskId == task.Id && c.EndTime != null)
+            .Where(c => c.TaskId == task.Id && c.EndTime != null && c.SetupGoodQuantity == null)
             .GroupBy(c => c.TaskId)
             .Select(g => new { First = g.Min(c => c.StartTime), Last = g.Max(c => c.EndTime!.Value), Count = g.Count() })
             .FirstOrDefaultAsync();
@@ -292,7 +292,9 @@ public class UnplannedRunController : ControllerBase
     private async Task<Aggregates> ComputeAggregatesAsync(
         Guid immId, DateTime startTime, DateTime? closedAt, Guid? assignedTaskId)
     {
-        var q = _context.ImmCycles.Where(c => c.ImmId == immId && c.EndTime != null && c.EndTime >= startTime);
+        // Наладочные циклы эпизоду и смежности не принадлежат (BL-21).
+        var q = _context.ImmCycles.Where(c => c.ImmId == immId && c.SetupGoodQuantity == null
+            && c.EndTime != null && c.EndTime >= startTime);
         if (closedAt.HasValue)
             q = q.Where(c => c.EndTime <= closedAt.Value);
         // сироты + (после назначения) циклы назначенного задания
@@ -300,12 +302,11 @@ public class UnplannedRunController : ControllerBase
             ? q.Where(c => c.TaskId == null || c.TaskId == assignedTaskId.Value)
             : q.Where(c => c.TaskId == null);
 
-        var list = await q.Select(c => new { c.EndTime, c.DurationSeconds, c.IsSuccessful, c.SetupGoodQuantity }).ToListAsync();
+        var list = await q.Select(c => new { c.EndTime, c.DurationSeconds, c.IsSuccessful }).ToListAsync();
         if (list.Count == 0)
             return new Aggregates(0, null, 0);
         // Количество и конец эпизода — по всем закрытым циклам, среднее — только по успешным (ADR-0041)
-        // производственным (BL-21)
-        var average = list.Where(c => c.IsSuccessful && c.SetupGoodQuantity == null).Select(c => (double)c.DurationSeconds).DefaultIfEmpty(0).Average();
+        var average = list.Where(c => c.IsSuccessful).Select(c => (double)c.DurationSeconds).DefaultIfEmpty(0).Average();
         return new Aggregates(list.Count, list.Max(c => c.EndTime), average);
     }
 }

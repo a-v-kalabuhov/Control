@@ -86,6 +86,33 @@ public class SetupOutputCalculationsTests : IClassFixture<IntegrationTestFactory
     }
 
     [Fact]
+    public async Task Cavities_recalculation_waits_for_imm_cycle_gate()
+    {
+        var seed = await SeedAsync();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            await db.Molds.Where(m => m.Id == seed.MoldId)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.Cavities, 4));
+        }
+        var client = await ClientAsync();
+        var gate = await Control.Infrastructure.Services.ImmCycleGate.AcquireAsync(seed.ImmId);
+        Task<HttpResponseMessage> request;
+        try
+        {
+            request = client.PutAsJsonAsync($"/api/tasks/{seed.TaskId}",
+                new UpdateTaskRequestDto { Cavities = 2, RecalculateOutput = true });
+            (await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(3)))).Should().NotBeSameAs(request);
+        }
+        finally
+        {
+            gate.Dispose();
+        }
+
+        (await request).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task DailyReport_counts_good_setup_parts_and_charges_all_parts()
     {
         var seed = await SeedAsync();

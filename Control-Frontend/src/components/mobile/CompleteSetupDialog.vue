@@ -116,6 +116,7 @@ const loadSummary = async () => {
 }
 
 const changeTime = (value) => {
+  if (!value) return // стёртое поле Element Plus отдаёт как null
   // Календарь запрещает будущие дни, но не будущие часы сегодняшнего.
   timeEdited.value = value.getTime() <= Date.now()
   completedAt.value = timeEdited.value ? value : new Date()

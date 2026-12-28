@@ -67,9 +67,12 @@ public class SetupService : ISetupService
                 if (cycle.EndTime != null && cycle.IsSuccessful)
                     task.ActualQuantity += CycleOutput.Parts(cycle);
             }
-            // Паузы между наладкой и производством нет.
+            // Паузы между наладкой и производством нет: ни у первой строки, ни у первого закрытого цикла
+            // (перед ним может быть строка, которая так и не закрылась).
             if (later.Count > 0)
                 later[0].PauseDurationMs = null;
+            if (later.FirstOrDefault(c => c.EndTime != null) is { } firstClosed)
+                firstClosed.PauseDurationMs = null;
 
             task.SetupDefectQuantity = SetupRun.DefectQuantity(cycles, null);
             return Task.CompletedTask;

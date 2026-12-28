@@ -27,7 +27,7 @@ public class TaskResultsService : ITaskResultsService
 
         var now = DateTime.UtcNow;
         if (TaskActivityWindow.Release(task, now) is not Interval window)
-            return new TaskResultsDto { ReleaseStarted = false };
+            return new TaskResultsDto { ReleaseStarted = false, SetupDefectQuantity = task.SetupDefectQuantity };
 
         return new TaskResultsDto
         {

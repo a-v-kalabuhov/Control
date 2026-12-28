@@ -58,6 +58,19 @@ describe('TaskResultsTab', () => {
     expect(w.find('[data-test="output"]').exists()).toBe(false)
   })
 
+  it.each([[20, true], [0, false]])('выпуск не начат, брак при наладке %i — подпись видна: %s', async (value, shown) => {
+    tasksApi.getResults.mockResolvedValue({
+      data: { releaseStarted: false, inProgress: false, setupDefectQuantity: value }
+    })
+    const w = mountTab()
+    await flushPromises()
+
+    expect(w.text()).toContain('Выпуск ещё не начат')
+    const line = w.find('[data-test="setup-defect"]')
+    expect(line.exists()).toBe(shown)
+    if (shown) expect(line.text()).toBe('Брак при наладке: 20')
+  })
+
   it('выпуск: план, выпущено, брак, годных, перевыпуск, причина', async () => {
     tasksApi.getResults.mockResolvedValue({ data: completed() })
     const w = mountTab()
