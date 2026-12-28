@@ -1,10 +1,6 @@
 <template>
   <div>
-    <!-- Заголовок -->
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-800">Отчёты</h2>
-      <p class="text-gray-600 mt-1">Аналитические отчёты по производству с экспортом в Excel</p>
-    </div>
+    <p class="mb-4 text-gray-600">Аналитические отчёты по производству с экспортом в Excel</p>
 
     <!-- Выбор типа отчёта -->
     <el-card class="mb-6">

@@ -1,113 +1,111 @@
 <template>
-  <el-card class="mb-4">
-    <el-form :inline="true" class="task-filters">
-      <el-form-item label="Поиск">
-        <el-input 
-          v-model="localFilters.search" 
-          placeholder="ТПА, ПФ, наладчик"
-          clearable
-          prefix-icon="Search"
-          class="w-64"
-          @keyup.enter="applyFilters"
+  <el-form :inline="true">
+    <el-form-item label="Поиск">
+      <el-input 
+        v-model="localFilters.search" 
+        placeholder="ТПА, ПФ, наладчик"
+        clearable
+        prefix-icon="Search"
+        class="w-64"
+        @keyup.enter="applyFilters"
+      />
+    </el-form-item>
+
+    <el-form-item label="Статус">
+      <el-select
+        v-model="localFilters.status"
+        placeholder="Активные"
+        clearable
+        class="w-52"
+      >
+        <el-option-group label="Активные">
+          <el-option label="Планируется" value="Planned" />
+          <el-option label="Выдано" value="Issued" />
+          <el-option label="Наладка" value="Setup" />
+          <el-option label="В работе" value="InProgress" />
+        </el-option-group>
+        <el-option-group label="Архив">
+          <el-option label="Выполнено" value="Completed" />
+          <el-option label="Закрыто" value="Closed" />
+        </el-option-group>
+      </el-select>
+    </el-form-item>
+
+    <el-form-item label="ТПА">
+      <el-select 
+        v-model="localFilters.immId" 
+        placeholder="Все" 
+        clearable
+        class="w-48"
+        @focus="loadImms"
+      >
+        <el-option
+          v-for="imm in imms"
+          :key="imm.id"
+          :label="imm.name"
+          :value="imm.id"
         />
-      </el-form-item>
+      </el-select>
+    </el-form-item>
 
-      <el-form-item label="Статус">
-        <el-select
-          v-model="localFilters.status"
-          placeholder="Активные"
-          clearable
-          class="w-52"
-        >
-          <el-option-group label="Активные">
-            <el-option label="Планируется" value="Planned" />
-            <el-option label="Выдано" value="Issued" />
-            <el-option label="Наладка" value="Setup" />
-            <el-option label="В работе" value="InProgress" />
-          </el-option-group>
-          <el-option-group label="Архив">
-            <el-option label="Выполнено" value="Completed" />
-            <el-option label="Закрыто" value="Closed" />
-          </el-option-group>
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="ТПА">
-        <el-select 
-          v-model="localFilters.immId" 
-          placeholder="Все" 
-          clearable
-          class="w-48"
-          @focus="loadImms"
-        >
-          <el-option
-            v-for="imm in imms"
-            :key="imm.id"
-            :label="imm.name"
-            :value="imm.id"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="Наладчик">
-        <el-select 
-          v-model="localFilters.personnelId" 
-          placeholder="Все" 
-          clearable
-          class="w-48"
-          @focus="loadPersonnel"
-        >
-          <el-option
-            v-for="person in personnel"
-            :key="person.id"
-            :label="person.fullName"
-            :value="person.id"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="Выдано">
-        <el-date-picker
-          v-model="issuedRange"
-          type="daterange"
-          range-separator="—"
-          start-placeholder="Начало"
-          end-placeholder="Окончание"
-          value-format="YYYY-MM-DD"
-          class="w-64"
+    <el-form-item label="Наладчик">
+      <el-select 
+        v-model="localFilters.personnelId" 
+        placeholder="Все" 
+        clearable
+        class="w-48"
+        @focus="loadPersonnel"
+      >
+        <el-option
+          v-for="person in personnel"
+          :key="person.id"
+          :label="person.fullName"
+          :value="person.id"
         />
-      </el-form-item>
+      </el-select>
+    </el-form-item>
 
-      <el-form-item label="Плановая дата">
-        <el-date-picker
-          v-model="plannedRange"
-          type="daterange"
-          range-separator="—"
-          start-placeholder="Начало"
-          end-placeholder="Окончание"
-          value-format="YYYY-MM-DD"
-          class="w-64"
-        />
-      </el-form-item>
+    <el-form-item label="Выдано">
+      <el-date-picker
+        v-model="issuedRange"
+        type="daterange"
+        range-separator="—"
+        start-placeholder="Начало"
+        end-placeholder="Окончание"
+        value-format="YYYY-MM-DD"
+        class="w-64"
+      />
+    </el-form-item>
 
-      <el-form-item label="В работе">
-        <el-date-picker
-          v-model="activeRange"
-          type="daterange"
-          range-separator="—"
-          start-placeholder="Начало"
-          end-placeholder="Окончание"
-          value-format="YYYY-MM-DD"
-          class="w-64"
-        />
-      </el-form-item>
+    <el-form-item label="Плановая дата">
+      <el-date-picker
+        v-model="plannedRange"
+        type="daterange"
+        range-separator="—"
+        start-placeholder="Начало"
+        end-placeholder="Окончание"
+        value-format="YYYY-MM-DD"
+        class="w-64"
+      />
+    </el-form-item>
 
-      <el-form-item>
-        <el-button type="primary" @click="applyFilters">Применить</el-button>
-        <el-button @click="resetFilters">Сбросить</el-button>
-      </el-form-item>
-    </el-form>
-  </el-card>
+    <el-form-item label="В работе">
+      <el-date-picker
+        v-model="activeRange"
+        type="daterange"
+        range-separator="—"
+        start-placeholder="Начало"
+        end-placeholder="Окончание"
+        value-format="YYYY-MM-DD"
+        class="w-64"
+      />
+    </el-form-item>
+
+    <el-form-item>
+      <el-button type="primary" @click="applyFilters">Применить</el-button>
+      <el-button @click="resetFilters">Сбросить</el-button>
+    </el-form-item>
+  </el-form>
 </template>
 
 <script setup>
@@ -188,8 +186,3 @@ const resetFilters = () => {
 }
 </script>
 
-<style scoped>
-.task-filters :deep(.el-form-item) {
-  @apply mb-2;
-}
-</style>

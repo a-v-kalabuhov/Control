@@ -146,7 +146,7 @@ const routes = [
             path: 'product-types',
             name: 'DictionaryProductTypes',
             component: () => import('@/views/dictionary/ProductTypeDictionary.vue'),
-            meta: { roles: ['Admin', 'Manager'], title: 'Типы изделий' }
+            meta: { roles: ['Admin', 'Manager'], title: 'Справочник типов изделий' }
           },
           {
             path: 'plastics',
@@ -178,7 +178,7 @@ const routes = [
             path: 'downtime-reasons',
             name: 'DictionaryDowntimeReasons',
             component: () => import('@/views/dictionary/DowntimeDictionary.vue'),
-            meta: { roles: ['Admin', 'Manager'], title: 'Причины простоев' }
+            meta: { roles: ['Admin', 'Manager'], title: 'Справочник причин простоев' }
           }
         ]
       },
@@ -196,7 +196,7 @@ const routes = [
             path: 'templates',
             name: 'AdminTemplates',
             component: () => import('@/views/admin/TemplatesView.vue'),
-            meta: { roles: ['Admin'], title: 'Шаблоны' }
+            meta: { roles: ['Admin'], title: 'Шаблоны оборудования' }
           },
           {
             path: 'telemetry',

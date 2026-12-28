@@ -1,15 +1,14 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Справочник причин простоев</h2>
-        <p class="text-gray-600 mt-1">Классификатор причин остановок оборудования</p>
-      </div>
-      <el-button type="primary" @click="showCreateModal">
-        <el-icon class="mr-1"><Plus /></el-icon>
-        Добавить причину
-      </el-button>
-    </div>
+    <PageToolbar>
+      <template #description>Классификатор причин остановок оборудования</template>
+      <template #actions>
+        <el-button type="primary" @click="showCreateModal">
+          <el-icon class="mr-1"><Plus /></el-icon>
+          Добавить причину
+        </el-button>
+      </template>
+    </PageToolbar>
 
     <!-- Таблица -->
     <el-table :data="reasons" stripe style="width: 100%" v-loading="loading">
@@ -71,6 +70,7 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { downtimeApi } from '@/api/downtime'
 

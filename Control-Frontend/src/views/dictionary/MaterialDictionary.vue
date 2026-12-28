@@ -1,17 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">{{ texts.title }}</h2>
-        <p class="text-gray-600 mt-1">{{ texts.subtitle }}</p>
-      </div>
-      <el-button type="primary" @click="showCreateModal">
-        <el-icon class="mr-1"><Plus /></el-icon>
-        {{ texts.add }}
-      </el-button>
-    </div>
-
-    <el-card class="mb-4">
+    <PageToolbar>
       <el-form :inline="true" :model="filters">
         <el-form-item label="Поиск">
           <el-input v-model="filters.search" placeholder="Артикул, наименование, производитель, цвет" clearable />
@@ -26,7 +15,14 @@
           <el-button type="primary" @click="loadItems">Применить</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>{{ texts.subtitle }}</template>
+      <template #actions>
+        <el-button type="primary" @click="showCreateModal">
+          <el-icon class="mr-1"><Plus /></el-icon>
+          {{ texts.add }}
+        </el-button>
+      </template>
+    </PageToolbar>
 
     <el-table :data="sortedMaterials" stripe style="width: 100%" v-loading="loading" row-key="id">
       <el-table-column prop="article" label="Артикул" width="160">
@@ -102,6 +98,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { materialsApi } from '@/api/materials'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -116,11 +113,11 @@ const props = defineProps({
 
 const TEXTS = {
   Plastic: {
-    title: 'Справочник пластиков', subtitle: 'Пластики — основа рецептов изделий', add: 'Добавить пластик',
+    subtitle: 'Пластики — основа рецептов изделий', add: 'Добавить пластик',
     createTitle: 'Новый пластик', editTitle: 'Редактирование пластика', one: 'Пластик'
   },
   Colorant: {
-    title: 'Справочник красителей', subtitle: 'Красители для рецептов изделий', add: 'Добавить краситель',
+    subtitle: 'Красители для рецептов изделий', add: 'Добавить краситель',
     createTitle: 'Новый краситель', editTitle: 'Редактирование красителя', one: 'Краситель'
   }
 }

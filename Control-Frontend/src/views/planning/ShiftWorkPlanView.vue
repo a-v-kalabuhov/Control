@@ -1,10 +1,6 @@
 <template>
   <div>
-    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">План работ на смену</h2>
-        <p class="mt-1 text-gray-600">Назначьте наладчиков и выдайте задания в работу</p>
-      </div>
+    <PageToolbar>
       <div class="flex flex-wrap items-center gap-2">
         <el-date-picker
           v-model="selectedDate"
@@ -21,6 +17,9 @@
             :label="shiftLabel(shift)"
           />
         </el-select>
+      </div>
+      <template #description>Назначьте наладчиков и выдайте задания в работу</template>
+      <template #actions>
         <el-button :icon="'Refresh'" :loading="loading || closureLoading" @click="refreshActive">Обновить</el-button>
         <el-button
           v-if="activeTab === 'assignments'"
@@ -32,8 +31,8 @@
         >
           Выдать все готовые ({{ readyTasks.length }})
         </el-button>
-      </div>
-    </div>
+      </template>
+    </PageToolbar>
 
     <el-alert
       v-if="!loading && dashboardStore.shifts.length === 0"
@@ -153,6 +152,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import TaskStatusBadge from '@/components/tasks/TaskStatusBadge.vue'

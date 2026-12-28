@@ -1,11 +1,7 @@
 <template>
   <div>
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">План-график цеха</h2>
-        <p class="text-gray-600 mt-1">{{ periodText }}</p>
-      </div>
-      <div class="flex items-center gap-2">
+    <PageToolbar>
+      <div class="flex flex-wrap items-center gap-2">
         <el-radio-group v-model="scale" size="small">
           <el-radio-button v-for="s in SCALES" :key="s" :value="s">{{ SCALE_LABELS[s] }}</el-radio-button>
         </el-radio-group>
@@ -15,7 +11,8 @@
           <el-button size="small" data-test="next" @click="step(1)">→</el-button>
         </el-button-group>
       </div>
-    </div>
+      <template #description>{{ periodText }}</template>
+    </PageToolbar>
 
     <PlanConflictsBanner
       :active-key="activeKey"
@@ -37,7 +34,7 @@
       </template>
     </div>
 
-    <el-card ref="boardCard" v-loading="loading && !board" class="overflow-x-auto">
+    <el-card ref="boardCard" v-loading="loading && !board" class="gantt-card">
       <GanttBoard
         v-if="board"
         :board="board"
@@ -70,6 +67,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage } from 'element-plus'
 import PlanConflictsBanner from '@/components/planning/PlanConflictsBanner.vue'
 import GanttBoard from '@/components/planning/GanttBoard.vue'

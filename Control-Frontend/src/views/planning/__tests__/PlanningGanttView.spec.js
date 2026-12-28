@@ -63,7 +63,7 @@ describe('PlanningGanttView', () => {
 
     const legend = w.findComponent(GanttLegend)
     expect(legend.exists()).toBe(true)
-    expect(legend.element.closest('.overflow-x-auto')).toBeNull()
+    expect(legend.element.closest('.gantt-card')).toBeNull()
   })
 
   it('«→» сдвигает на неделю вперёд', async () => {

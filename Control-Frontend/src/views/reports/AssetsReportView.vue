@@ -1,22 +1,6 @@
 <template>
   <div>
-    <!-- Заголовок -->
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Активы цеха</h2>
-        <p class="text-gray-600 mt-1">Учёт пресс-форм и работы наладчиков</p>
-      </div>
-      <div class="flex gap-2">
-        <el-button @click="goBack">Назад</el-button>
-        <el-button type="success" @click="exportExcel" :loading="exporting">
-          <el-icon class="mr-1"><Download /></el-icon>
-          Excel
-        </el-button>
-      </div>
-    </div>
-
-    <!-- Фильтры -->
-    <el-card class="mb-4">
+    <PageToolbar>
       <el-form :inline="true">
         <el-form-item label="Период">
           <el-date-picker
@@ -41,7 +25,17 @@
           <el-button type="primary" @click="loadReport">Сформировать</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>Учёт пресс-форм и работы наладчиков</template>
+      <template #actions>
+        <div class="flex gap-2">
+          <el-button @click="goBack">Назад</el-button>
+          <el-button type="success" @click="exportExcel" :loading="exporting">
+            <el-icon class="mr-1"><Download /></el-icon>
+            Excel
+          </el-button>
+        </div>
+      </template>
+    </PageToolbar>
 
     <!-- Таблица: Пресс-формы -->
     <el-card v-loading="loading" v-if="reportType === 'Molds'">
@@ -272,6 +266,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useReportsStore } from '@/stores/reports'

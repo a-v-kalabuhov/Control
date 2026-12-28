@@ -9,6 +9,54 @@
   }
 }
 
+/* Закреплённый верх страницы (основной интерфейс): шапка → PageToolbar → заголовок таблицы.
+   --page-toolbar-height пишет PageToolbar.vue; без панели — 0. */
+:root {
+  --app-header-height: 64px;
+  --page-sticky-top: calc(var(--app-header-height) + var(--page-toolbar-height, 0px));
+}
+
+@media (max-height: 560px) {
+  :root { --page-sticky-top: var(--app-header-height); }
+}
+
+/* position: sticky не работает внутри предка с overflow: hidden, а clip прокрутку не создаёт. */
+.page-content .el-card,
+.page-content .el-table,
+.page-content .el-tabs__content,
+.page-content .el-collapse-item__wrap {
+  overflow: clip;
+}
+
+/* Element Plus ставит телу карточки overflow: auto. На узком экране прокрутка внутри карточки
+   нужнее закрепления, поэтому там она остаётся. */
+@media (min-width: 1081px) {
+  .page-content .el-card__body {
+    overflow: clip;
+  }
+}
+
+.page-content .el-table__header-wrapper,
+.page-content .page-sticky-head thead th {
+  position: sticky;
+  top: var(--page-sticky-top);
+  z-index: 10;
+  background: #fff;
+}
+
+/* Окна прокручиваются сами по себе, отступ страницы к ним не относится. */
+.page-content .el-overlay .el-table__header-wrapper {
+  position: static;
+}
+
+.page-content [data-imm-id] {
+  scroll-margin-top: calc(var(--page-sticky-top) + 16px);
+}
+
+.page-toolbar .el-date-editor--daterange.el-input__wrapper {
+  width: 250px;
+}
+
 /* Кнопки Element Plus.
    ВАЖНО про то, ПОЧЕМУ так, а не через @layer / переменные EP:
    1) Правила НЕ в @layer base — Tailwind выкидывает из base-слоя правила для

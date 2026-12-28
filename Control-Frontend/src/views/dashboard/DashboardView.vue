@@ -1,31 +1,49 @@
 <template>
   <div>
-    <!-- Заголовок -->
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Мониторинг оборудования</h2>
-        <p class="text-gray-600 mt-1">
-          Текущее состояние всех ТПА в реальном времени
-          <span v-if="dashboardStore.lastUpdate" class="text-sm ml-2">
-            (Обновлено: {{ lastUpdateTime }})
-          </span>
-        </p>
-      </div>
-      <div class="flex items-center gap-2">
-        <el-button 
+    <PageToolbar>
+      <el-form :inline="true">
+        <el-form-item label="Поиск">
+          <el-input 
+            v-model="searchQuery" 
+            placeholder="Наименование, модель, ПФ"
+            clearable
+            prefix-icon="Search"
+            class="w-64"
+          />
+        </el-form-item>
+        <el-form-item label="Статус">
+          <el-select v-model="statusFilter" placeholder="Все" clearable class="w-52">
+            <el-option label="Работа" value="Production" />
+            <el-option label="Наладка" value="Setup" />
+            <el-option label="Простой" value="Downtime" />
+            <el-option label="Работа без задания" value="Unplanned" />
+            <el-option label="Без задания" value="NoTask" />
+            <el-option label="Нет связи" value="Offline" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button @click="clearFilters">Сбросить</el-button>
+        </el-form-item>
+      </el-form>
+      <template #description>
+        Текущее состояние всех ТПА в реальном времени
+        <span v-if="dashboardStore.lastUpdate" class="ml-2">(Обновлено: {{ lastUpdateTime }})</span>
+      </template>
+      <template #actions>
+        <el-button
           :icon="dashboardStore.autoRefresh ? 'VideoPause' : 'VideoPlay'"
           :type="dashboardStore.autoRefresh ? 'success' : 'info'"
           circle
           @click="toggleAutoRefresh"
         />
-        <el-button 
-          icon="Refresh" 
-          circle 
+        <el-button
+          icon="Refresh"
+          circle
           :loading="dashboardStore.loading"
           @click="refreshData"
         />
-      </div>
-    </div>
+      </template>
+    </PageToolbar>
 
     <!-- Статистика цеха -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-4 mb-6">
@@ -126,34 +144,6 @@
       </div>
     </div>
 
-    <!-- Фильтры -->
-    <el-card class="mb-4">
-      <el-form :inline="true">
-        <el-form-item label="Поиск">
-          <el-input 
-            v-model="searchQuery" 
-            placeholder="Наименование, модель, ПФ"
-            clearable
-            prefix-icon="Search"
-            class="w-64"
-          />
-        </el-form-item>
-        <el-form-item label="Статус">
-          <el-select v-model="statusFilter" placeholder="Все" clearable class="w-52">
-            <el-option label="Работа" value="Production" />
-            <el-option label="Наладка" value="Setup" />
-            <el-option label="Простой" value="Downtime" />
-            <el-option label="Работа без задания" value="Unplanned" />
-            <el-option label="Без задания" value="NoTask" />
-            <el-option label="Нет связи" value="Offline" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button @click="clearFilters">Сбросить</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
-
     <!-- Плитки ТПА -->
     <div 
       v-loading="dashboardStore.loading"
@@ -189,6 +179,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { dashboardQueryWithoutImm, isImmId } from '@/utils/monitoringNav'
 import { useDashboardStore } from '@/stores/dashboard'

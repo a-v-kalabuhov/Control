@@ -111,6 +111,7 @@ const nowPct = computed(() => {
 <style scoped>
 .gantt { min-width: 720px; }
 .gantt__head, .gantt__row { display: flex; }
+.gantt__head { position: sticky; top: var(--page-sticky-top); z-index: 3; background: #fff; }
 .gantt__row { border-top: 1px solid #ebeef5; }
 .gantt__name {
   display: flex;

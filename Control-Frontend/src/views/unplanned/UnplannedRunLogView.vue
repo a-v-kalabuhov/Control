@@ -1,9 +1,6 @@
 <template>
-  <div class="p-4">
-    <h2 class="text-xl font-semibold mb-4">Журнал работы без задания</h2>
-
-    <!-- Фильтры -->
-    <el-card class="mb-4">
+  <div>
+    <PageToolbar>
       <el-form :inline="true">
         <el-form-item label="Период">
           <el-date-picker
@@ -29,7 +26,7 @@
           <el-button type="primary" @click="load">Найти</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+    </PageToolbar>
 
     <el-table :data="runs" v-loading="loading" border empty-text="Эпизодов не найдено">
       <el-table-column label="ТПА" prop="immName" min-width="140" />
@@ -75,6 +72,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { unplannedRunsApi } from '@/api/unplannedRuns'

@@ -27,7 +27,7 @@
       </div>
 
       <!-- Обычная таблица: в группе бывают тысячи строк, el-table на них медленный -->
-      <table v-if="!collapsed.has(imm.immId)" class="w-full text-sm mt-1">
+      <table v-if="!collapsed.has(imm.immId)" class="page-sticky-head w-full text-sm mt-1">
         <thead>
           <tr class="text-left text-gray-500 border-b">
             <th class="py-1 pr-4 font-medium w-32">Начало</th>

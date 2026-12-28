@@ -1,18 +1,16 @@
 <template>
   <div>
-    <!-- Заголовок -->
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Расписание смен</h2>
-        <p class="text-gray-600 mt-1">Шаблон рабочих смен цеха, повторяется ежедневно</p>
-      </div>
-      <div v-if="canEdit">
-        <el-button type="primary" @click="openEditDialog">
-          <el-icon class="mr-1"><Edit /></el-icon>
-          Редактировать
-        </el-button>
-      </div>
-    </div>
+    <PageToolbar>
+      <template #description>Шаблон рабочих смен цеха, повторяется ежедневно</template>
+      <template #actions>
+        <div v-if="canEdit">
+          <el-button type="primary" @click="openEditDialog">
+            <el-icon class="mr-1"><Edit /></el-icon>
+            Редактировать
+          </el-button>
+        </div>
+      </template>
+    </PageToolbar>
 
     <!-- Часовой пояс (режим просмотра) -->
     <div v-if="shifts.length" class="mb-3 text-sm text-gray-500">
@@ -159,6 +157,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { shiftsApi } from '@/api/shifts'
 import { usePermissions } from '@/composables/usePermissions'

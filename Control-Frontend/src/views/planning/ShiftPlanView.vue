@@ -1,10 +1,6 @@
 <template>
   <div>
-    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">План смен</h2>
-        <p class="mt-1 text-gray-600">Назначьте старших на позиции заводского графика</p>
-      </div>
+    <PageToolbar>
       <div class="flex flex-wrap items-center gap-2">
         <el-date-picker
           v-model="dateRange"
@@ -15,12 +11,15 @@
           :clearable="false"
           style="width: 280px"
         />
+      </div>
+      <template #description>Назначьте старших на позиции заводского графика</template>
+      <template #actions>
         <el-button :icon="'Refresh'" :loading="loading" @click="load">Обновить</el-button>
         <el-button data-test="open-default-leads" @click="defaultLeadsDialogVisible = true">
           Настройка
         </el-button>
-      </div>
-    </div>
+      </template>
+    </PageToolbar>
 
     <el-card v-loading="loading">
       <el-table
@@ -109,6 +108,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'

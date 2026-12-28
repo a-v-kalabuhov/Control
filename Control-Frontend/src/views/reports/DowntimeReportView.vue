@@ -1,23 +1,7 @@
 <template>
   <div>
-    <!-- Заголовок -->
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Анализ простоев</h2>
-        <p class="text-gray-600 mt-1">Часы и число простоев за период</p>
-      </div>
-      <div class="flex gap-2">
-        <el-button @click="goBack">Назад</el-button>
-        <el-button type="success" @click="exportExcel" :loading="exporting" :disabled="!canLoad" data-test="export-excel">
-          <el-icon class="mr-1"><Download /></el-icon>
-          Excel
-        </el-button>
-      </div>
-    </div>
-
-    <!-- Фильтры -->
-    <el-card class="mb-4">
-      <el-form :inline="true" class="report-filters">
+    <PageToolbar>
+      <el-form :inline="true">
         <el-form-item label="Период">
           <el-date-picker
             v-model="dateRange"
@@ -82,7 +66,17 @@
           </el-tooltip>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>Часы и число простоев за период</template>
+      <template #actions>
+        <div class="flex gap-2">
+          <el-button @click="goBack">Назад</el-button>
+          <el-button type="success" @click="exportExcel" :loading="exporting" :disabled="!canLoad" data-test="export-excel">
+            <el-icon class="mr-1"><Download /></el-icon>
+            Excel
+          </el-button>
+        </div>
+      </template>
+    </PageToolbar>
 
     <!-- Отчёт сформирован с другими фильтрами -->
     <el-alert
@@ -132,6 +126,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useReportsStore } from '@/stores/reports'
@@ -332,14 +327,6 @@ const goBack = () => {
 </script>
 
 <style scoped>
-/* Отступ под полями = отступу над ними (padding карточки); при переносе строк — row-gap */
-.report-filters {
-  @apply flex flex-wrap gap-y-3;
-}
-.report-filters :deep(.el-form-item) {
-  @apply mb-0;
-}
-
 /* Показанный отчёт не соответствует текущим фильтрам */
 .stale-report {
   opacity: 0.5;

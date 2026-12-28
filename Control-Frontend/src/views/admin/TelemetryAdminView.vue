@@ -1,12 +1,11 @@
 <template>
   <div>
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-2xl font-bold text-gray-800">Телеметрия</h2>
-      <div class="flex gap-2">
+    <PageToolbar>
+      <template #actions>
         <el-button data-test="refresh" :loading="loading" :disabled="deleting" @click="loadStatistics">Обновить</el-button>
         <el-button data-test="open-cleanup" type="danger" :disabled="loading || controlsLocked" @click="openCleanup">Очистить</el-button>
-      </div>
-    </div>
+      </template>
+    </PageToolbar>
 
     <el-alert v-if="statisticsError" :title="statisticsError" type="error" :closable="false" class="mb-4" />
 
@@ -66,6 +65,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { telemetryAdminApi } from '@/api/telemetryAdmin'

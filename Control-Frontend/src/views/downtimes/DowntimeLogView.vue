@@ -1,14 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Журнал простоев</h2>
-        <p class="text-gray-600 mt-1">История остановок оборудования с разбивкой по причинам</p>
-      </div>
-    </div>
-
-    <!-- Фильтры -->
-    <el-card class="mb-4">
+    <PageToolbar>
       <el-form :inline="true">
         <el-form-item label="Период">
           <el-date-picker
@@ -37,7 +29,8 @@
           <el-button type="primary" @click="search">Найти</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>История остановок оборудования с разбивкой по причинам</template>
+    </PageToolbar>
 
     <!-- Таблица -->
     <el-card v-loading="loading">
@@ -119,6 +112,7 @@
 
 <script setup>
 import { ref, reactive, computed, nextTick, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { useRoute, onBeforeRouteUpdate } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'

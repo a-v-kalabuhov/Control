@@ -1,18 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Справочник пресс-форм</h2>
-        <p class="text-gray-600 mt-1">Управление оснасткой и учёт ресурса</p>
-      </div>
-      <el-button type="primary" @click="showCreateModal">
-        <el-icon class="mr-1"><Plus /></el-icon>
-        Добавить пресс-форму
-      </el-button>
-    </div>
-
-    <!-- Фильтры -->
-    <el-card class="mb-4">
+    <PageToolbar>
       <el-form :inline="true" :model="filters">
         <el-form-item label="Поиск">
           <el-input v-model="filters.search" placeholder="Наименование или артикул" clearable />
@@ -35,7 +23,14 @@
           <el-button type="primary" @click="loadMolds">Применить</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>Управление оснасткой и учёт ресурса</template>
+      <template #actions>
+        <el-button type="primary" @click="showCreateModal">
+          <el-icon class="mr-1"><Plus /></el-icon>
+          Добавить пресс-форму
+        </el-button>
+      </template>
+    </PageToolbar>
 
     <!-- Таблица пресс-форм -->
     <el-table :data="sortedMolds" stripe style="width: 100%" v-loading="loading">
@@ -258,6 +253,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Cpu, Rank, Van } from '@element-plus/icons-vue'
 import { moldsApi } from '@/api/molds'

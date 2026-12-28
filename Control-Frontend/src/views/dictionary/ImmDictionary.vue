@@ -1,30 +1,25 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Справочник ТПА</h2>
-        <p class="text-gray-600 mt-1">Управление термопластавтоматами</p>
-      </div>
-      <el-button type="primary" @click="showCreateModal">
-        <el-icon class="mr-1"><Plus /></el-icon>
-        Добавить ТПА
-      </el-button>
-    </div>
-
-    <!-- Фильтры -->
-    <el-card class="mb-4">
-        <el-form :inline="true" :model="filters">
-          <el-form-item label="Статус">
-            <el-select v-model="filters.isActive" placeholder="Все" clearable style="width: 160px;">
-              <el-option label="Активные" :value="true" />
-              <el-option label="Не активные" :value="false" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="loadImms">Применить</el-button>
-          </el-form-item>
-        </el-form>
-    </el-card>
+    <PageToolbar>
+      <el-form :inline="true" :model="filters">
+        <el-form-item label="Статус">
+          <el-select v-model="filters.isActive" placeholder="Все" clearable style="width: 160px;">
+            <el-option label="Активные" :value="true" />
+            <el-option label="Не активные" :value="false" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="loadImms">Применить</el-button>
+        </el-form-item>
+      </el-form>
+      <template #description>Управление термопластавтоматами</template>
+      <template #actions>
+        <el-button type="primary" @click="showCreateModal">
+          <el-icon class="mr-1"><Plus /></el-icon>
+          Добавить ТПА
+        </el-button>
+      </template>
+    </PageToolbar>
 
     <!-- Таблица ТПА -->
     <el-table :data="imms" stripe style="width: 100%" v-loading="loading">
@@ -136,6 +131,7 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { immApi } from '@/api/imm'
 import { templatesApi } from '@/api/templates'

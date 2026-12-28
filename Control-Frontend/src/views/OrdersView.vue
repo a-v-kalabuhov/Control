@@ -1,17 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Заказы</h2>
-        <p class="text-gray-600 mt-1">Учёт производственных заказов и прогресса их выполнения</p>
-      </div>
-      <el-button v-if="canEdit" type="primary" @click="showCreateModal">
-        <el-icon class="mr-1"><Plus /></el-icon>
-        Создать заказ
-      </el-button>
-    </div>
-
-    <el-card class="mb-4">
+    <PageToolbar>
       <el-form :inline="true" :model="filters">
         <el-form-item label="Поиск">
           <el-input v-model="filters.search" placeholder="Номер заказа" clearable @keyup.enter="loadOrders" />
@@ -33,7 +22,14 @@
           <el-button type="primary" @click="loadOrders">Применить</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>Учёт производственных заказов и прогресса их выполнения</template>
+      <template #actions>
+        <el-button v-if="canEdit" type="primary" @click="showCreateModal">
+          <el-icon class="mr-1"><Plus /></el-icon>
+          Создать заказ
+        </el-button>
+      </template>
+    </PageToolbar>
 
     <OrderDetailModal v-model="showDetail" :order-id="selectedOrderId" @updated="loadOrders" />
 
@@ -199,6 +195,7 @@
 
 <script setup>
 import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
