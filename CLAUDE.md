@@ -3,15 +3,13 @@
 ## Что это
 Control — веб-система управления производством для термопластавтоматов (ТПА):
 сбор телеметрии по MQTT, производственные задания, отчёты.
-Backend: ASP.NET Core 9 (`API` хостит SPA + `Core` + `Infrastructure` + `Shared`,
-`Emulator` — автономный MQTT-эмулятор оборудования). Frontend: Vue 3 + Vite
+Backend: ASP.NET Core 9 (`API` хостит SPA + `Core` + `Infrastructure` + `Shared`). Frontend: Vue 3 + Vite
 (в проде встроен в `wwwroot` API). БД: PostgreSQL 16 (EF Core 9 + Npgsql).
 
 ## Команды (только неочевидное)
 ```powershell
 dotnet run --project Control.Migrations  # применить миграции перед запуском API
 dotnet run --project Control.API        # API на https://localhost:7001 (схема не меняется)
-dotnet run --project Control.Emulator   # MQTT-эмулятор оборудования
 
 # Миграции — важны ОБА флага:
 dotnet ef migrations add <Name> --project Control.Infrastructure --startup-project Control.API
