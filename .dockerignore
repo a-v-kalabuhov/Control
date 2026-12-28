@@ -1,7 +1,5 @@
 Control-Frontend/node_modules/
 Control-Frontend/.vite/
-Control.Emulator/Web/node_modules/
-Control.Emulator/Web/.vite/
 */bin/
 */obj/
 Control.Tests.Unit/
