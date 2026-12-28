@@ -60,7 +60,6 @@ Control.sln
 ├── Control.Core         # Domain entities, DTOs, service interfaces
 ├── Control.Infrastructure  # EF Core, MQTT, JWT, PDF/Excel reports
 ├── Control.Shared       # Configuration POCOs, role constants
-├── Control.Emulator     # Standalone MQTT equipment emulator
 ├── Control.Tests.Unit   # xUnit unit tests
 ├── Control.Tests.Integration  # xUnit integration tests
 └── Control-Frontend     # Vue 3 + Vite SPA
@@ -193,15 +192,10 @@ dotnet run --project Control.Migrations
 
 # Start API (https://localhost:7001)
 dotnet run --project Control.API
-
-# Start MQTT emulator (optional)
-dotnet run --project Control.Emulator
 ```
 
-Task actions no longer switch `Control.Emulator`. For automatic simulation, start the API with
-`DemoMode=true` and `DemoTelemetry__Enabled=true` (do not run both on the same machines) /
-Действия с заданием больше не переключают `Control.Emulator`. Для автоматической имитации задайте
-`DemoTelemetry__Enabled=true` (вместе с `DemoMode=true`; обе эмуляции на одних ТПА не запускать).
+To simulate equipment telemetry, start the API with `DemoMode=true` and `DemoTelemetry__Enabled=true` /
+Для имитации телеметрии оборудования запустите API с `DemoMode=true` и `DemoTelemetry__Enabled=true`.
 
 ### 2. Frontend
 
