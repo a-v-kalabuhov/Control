@@ -20,6 +20,11 @@ export const reportsApi = {
     return apiClient.get('/reports/downtimes', { params, paramsSerializer: { indexes: null } })
   },
 
+  // Литейщики для фильтра «Анализа простоев», включая архивных
+  getDowntimeOperators() {
+    return apiClient.get('/reports/downtimes/operators')
+  },
+
   // Отчёт "Анализ простоев": простои одной причины
   getDowntimeDetails(params) {
     return apiClient.get('/reports/downtimes/details', { params, paramsSerializer: { indexes: null } })

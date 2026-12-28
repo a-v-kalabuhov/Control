@@ -9,6 +9,13 @@ export function formatHours(seconds) {
   return `${(seconds / 3600).toFixed(1).replace('.', ',')} ч`
 }
 
+// Доля причины от общего времени простоев отчёта
+export function formatShare(seconds, total) {
+  const percent = total > 0 ? seconds / total * 100 : 0
+  if (percent > 0 && percent < 0.05) return '< 0,1%'
+  return `${percent.toFixed(1).replace('.', ',')}%`
+}
+
 export function formatPeriodPart(seconds) {
   const minutes = Math.floor(seconds / 60)
   if (minutes < 1) return '< 1 мин'

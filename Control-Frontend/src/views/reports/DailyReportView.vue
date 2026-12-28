@@ -146,7 +146,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useReportsStore } from '@/stores/reports'
 import { immApi } from '@/api/imm'
@@ -155,6 +155,7 @@ import GanttChart from '@/components/reports/GanttChart.vue'
 import StatusTimelineTable from '@/components/reports/StatusTimelineTable.vue'
 import { buildStatusRows, findEpisodeIndex, NO_REASON_LABEL } from '@/utils/statusRows'
 import dayjs from 'dayjs'
+import { parseDateRange } from '@/utils/reportFilters'
 import { factoryTimeZone, factoryTimeNote } from '@/utils/factoryTime'
 import { toHours, formatEfficiency } from '@/utils/equipmentReport'
 import { EFFECTIVE_STATUS, EFFECTIVE_STATUS_KEYS } from '@/constants/effectiveStatus'
@@ -162,6 +163,7 @@ import { EFFECTIVE_STATUS, EFFECTIVE_STATUS_KEYS } from '@/constants/effectiveSt
 // Колонки часов — эффективные состояния (как в «Производительности»), «Нет данных» не показываем.
 const HOUR_KEYS = EFFECTIVE_STATUS_KEYS
 
+const route = useRoute()
 const router = useRouter()
 const reportsStore = useReportsStore()
 
@@ -177,7 +179,7 @@ const timeNote = computed(() => reportData.value
   ? factoryTimeNote(timeZone.value, reportData.value.periodStart, reportData.value.periodEnd)
   : '')
 
-const loadedFilters = ref({ date: null, shiftId: null })
+const loadedFilters = ref({ date: null, shiftId: null, immId: null })
 
 // Вкладка сохраняется между «Сформировать»; по умолчанию — диаграмма.
 const activeTab = ref('chart')
@@ -185,6 +187,7 @@ const ganttRef = ref(null)
 
 // Пока вкладка скрыта, ширина диаграммы могла измениться (resize окна) — пересчитать при показе.
 const onTabChange = (name) => {
+  saveAddress()
   if (name === 'chart') nextTick(() => ganttRef.value?.resize?.())
 }
 
@@ -201,8 +204,16 @@ const onSegmentClick = async ({ immId, start, end }) => {
     return
   }
   activeTab.value = 'table'
+  saveAddress()
   await nextTick() // ленивая панель монтируется после переключения
   await statusTableRef.value?.focusEpisode(immId, start, end)
+}
+
+// Сформированный отчёт — в адресе: из журнала простоев «Назад» возвращает к нему же
+const saveAddress = () => {
+  if (!loadedFilters.value.date) return
+  const { date, shiftId, immId } = loadedFilters.value
+  router.replace({ query: { date, ...(shiftId && { shiftId }), ...(immId && { immId }), ...(activeTab.value === 'table' && { tab: 'table' }) } })
 }
 
 const browserToday = dayjs().format('YYYY-MM-DD')
@@ -214,6 +225,13 @@ const filters = reactive({
 
 onMounted(async () => {
   await Promise.all([loadImms(), loadShifts()])
+  const { date, shiftId, immId, tab } = route.query
+  if (!parseDateRange({ dateFrom: date, dateTo: date })) return
+  filters.date = date
+  filters.shiftId = shifts.value.some(s => s.id === shiftId) ? shiftId : null
+  filters.immId = imms.value.some(i => i.id === immId) ? immId : null
+  if (tab === 'table') activeTab.value = 'table'
+  await loadReport()
 })
 
 const loadImms = async () => {
@@ -246,7 +264,8 @@ const loadReport = async () => {
       immId: filters.immId || undefined
     })
     reportData.value = reportsStore.dailyReport
-    loadedFilters.value = { date: filters.date, shiftId: filters.shiftId }
+    loadedFilters.value = { date: filters.date, shiftId: filters.shiftId, immId: filters.immId }
+    saveAddress()
   } catch {
     ElMessage.error('Ошибка формирования отчёта')
   } finally {

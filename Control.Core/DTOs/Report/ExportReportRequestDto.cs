@@ -11,4 +11,6 @@ public class ExportReportRequestDto
     public List<Guid>? ImmIds { get; set; }
     public Guid? ShiftId { get; set; }
     public ArchiveFilter Archive { get; set; } = ArchiveFilter.Exclude; // для Equipment и Downtimes
+    public List<string>? OperatorIds { get; set; }         // для Downtimes
+    public bool WithoutOperator { get; set; }              // для Downtimes: время без назначенного литейщика
 }

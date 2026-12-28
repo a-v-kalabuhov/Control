@@ -35,25 +35,38 @@ public class DowntimeReportExcelTests
     }
 
     [Fact]
+    public void OperatorFilter_IsWrittenInHeader()
+    {
+        using var filtered = Open(Export() with { Operators = "Иванов И. И., Не назначен" });
+        filtered.Worksheet("Простои").Cell(5, 1).GetString().Should().Be("Литейщики: Иванов И. И., Не назначен");
+
+        using var all = Open(Export());
+        all.Worksheet("Простои").Cell(5, 1).IsEmpty().Should().BeTrue();
+    }
+
+    [Fact]
     public void Reasons_RowsAndTotal()
     {
         using var book = Open(Export());
         var sheet = book.Worksheet("По причинам");
 
-        Texts(sheet, HeaderRow, 3).Should().Equal("Причина", "Часы", "Простоев");
+        Texts(sheet, HeaderRow, 4).Should().Equal("Причина", "Часы", "Доля", "Простоев");
 
         sheet.Cell(7, 1).GetString().Should().Be("Нет материала");
         sheet.Cell(7, 2).DataType.Should().Be(XLDataType.Number);
         sheet.Cell(7, 2).GetDouble().Should().Be(14.2);
         sheet.Cell(7, 2).Style.NumberFormat.Format.Should().Be("#,##0.00");
-        sheet.Cell(7, 3).GetDouble().Should().Be(2);
+        sheet.Cell(7, 3).GetDouble().Should().BeApproximately(51120 / 54720.0, 1e-12);
+        sheet.Cell(7, 3).Style.NumberFormat.Format.Should().Be("0.0%");
+        sheet.Cell(7, 4).GetDouble().Should().Be(2);
 
         sheet.Cell(8, 1).GetString().Should().Be("Причина не указана");
 
         sheet.Cell(9, 1).GetString().Should().Be("Итого");
         sheet.Cell(9, 2).GetDouble().Should().Be(54720 / 3600.0);
         sheet.Cell(9, 2).Style.NumberFormat.Format.Should().Be("#,##0.00");
-        sheet.Cell(9, 3).GetDouble().Should().Be(3);
+        sheet.Cell(9, 3).GetDouble().Should().Be(1);
+        sheet.Cell(9, 4).GetDouble().Should().Be(3);
         sheet.LastRowUsed()!.RowNumber().Should().Be(9);
     }
 
@@ -102,10 +115,11 @@ public class DowntimeReportExcelTests
         using var book = Open(new DowntimeReportExport(summary, [], Moscow));
 
         var reasons = book.Worksheet("По причинам");
-        Texts(reasons, HeaderRow, 3).Should().Equal("Причина", "Часы", "Простоев");
+        Texts(reasons, HeaderRow, 4).Should().Equal("Причина", "Часы", "Доля", "Простоев");
         reasons.Cell(7, 1).GetString().Should().Be("Итого");
         reasons.Cell(7, 2).GetDouble().Should().Be(0);
         reasons.Cell(7, 3).GetDouble().Should().Be(0);
+        reasons.Cell(7, 4).GetDouble().Should().Be(0);
 
         var downtimes = book.Worksheet("Простои");
         Texts(downtimes, HeaderRow, 6).Should().Equal(

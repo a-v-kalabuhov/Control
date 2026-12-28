@@ -8,9 +8,6 @@
       </div>
       <div class="flex gap-2">
         <el-button @click="goBack">Назад</el-button>
-        <el-button @click="openDowntimes" :disabled="!canLoad" data-test="open-downtimes">
-          Анализ простоев
-        </el-button>
         <el-button type="success" @click="exportExcel" :loading="exporting" :disabled="!canLoad" data-test="export-excel">
           <el-icon class="mr-1"><Download /></el-icon>
           Excel
@@ -180,7 +177,7 @@ import { immApi } from '@/api/imm'
 import EquipmentImmRow from '@/components/reports/EquipmentImmRow.vue'
 import { REPORT_STATUS, REPORT_STATUS_KEYS } from '@/constants/effectiveStatus'
 import { toHours, formatEfficiency, efficiencyClass, sumSeconds, selectedIdsParam } from '@/utils/equipmentReport'
-import { immOptionsFor, reportFiltersQuery } from '@/utils/reportFilters'
+import { immOptionsFor } from '@/utils/reportFilters'
 
 const router = useRouter()
 const reportsStore = useReportsStore()
@@ -274,11 +271,6 @@ const exportExcel = async () => {
   } finally {
     exporting.value = false
   }
-}
-
-// Фильтры берутся из формы, даже если отчёт ещё не переформирован.
-const openDowntimes = () => {
-  router.push({ path: '/reports/downtimes', query: reportFiltersQuery(requestParams()) })
 }
 
 const goBack = () => {

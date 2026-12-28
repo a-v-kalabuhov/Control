@@ -16,7 +16,7 @@ vi.mock('vue-router', () => ({
 }))
 vi.mock('@/api/imm', () => ({ immApi: { getList: vi.fn() } }))
 vi.mock('@/api/reports', () => ({
-  reportsApi: { getDowntimes: vi.fn(), getDowntimeDetails: vi.fn(), exportExcel: vi.fn() }
+  reportsApi: { getDowntimes: vi.fn(), getDowntimeDetails: vi.fn(), getDowntimeOperators: vi.fn(), exportExcel: vi.fn() }
 }))
 
 const { immApi } = await import('@/api/imm')
@@ -84,6 +84,7 @@ describe('DowntimeReportView', () => {
     route.query = {}
     immApi.getList.mockResolvedValue({ data: imms })
     reportsApi.getDowntimes.mockResolvedValue({ data: summary() })
+    reportsApi.getDowntimeOperators.mockResolvedValue({ data: [{ id: 'o1', fullName: 'Петров', isActive: true }, { id: 'o2', fullName: 'Юдин', isActive: false }] })
     reportsApi.getDowntimeDetails.mockImplementation(async p =>
       ({ data: details(p.reasonId ?? null, p.reasonId ? 'ТПА-материал' : 'ТПА-без') }))
     reportsApi.exportExcel.mockResolvedValue({ data: '' })
@@ -186,6 +187,7 @@ describe('DowntimeReportView', () => {
     await click(w, 'load-report')
     expect(w.text()).not.toContain('ТПА-материал')
     expect(router.replace).toHaveBeenCalledTimes(1)
+    expect(router.replace).toHaveBeenCalledWith({ query: defaults() })
     expect(router.push).not.toHaveBeenCalled()
   })
 
@@ -246,6 +248,40 @@ describe('DowntimeReportView', () => {
     await flushPromises()
     expect(router.replace).not.toHaveBeenCalled()
     expect(reportsApi.getDowntimes).not.toHaveBeenCalled()
+  })
+
+  it('фильтр по литейщикам: запросы, адрес и пояснение', async () => {
+    const w = await open()
+    expect(w.find('[data-test="operator-note"]').exists()).toBe(false)
+    w.vm.selectedOperators = ['none', 'o2']
+    await nextTick()
+    expect(w.find('[data-test="stale-hint"]').exists()).toBe(true)
+    await click(w, 'load-report')
+
+    const operators = { operatorIds: ['o2'], withoutOperator: true }
+    expect(reportsApi.getDowntimes).toHaveBeenLastCalledWith({ ...defaults(), ...operators })
+    expect(router.replace).toHaveBeenLastCalledWith({ query: { ...defaults(), operatorIds: ['o2'], withoutOperator: 'true' } })
+    expect(w.find('[data-test="operator-note"]').exists()).toBe(true)
+    await clickReason(w, 'Нет материала')
+    expect(reportsApi.getDowntimeDetails).toHaveBeenLastCalledWith({ ...defaults(), ...operators, asOf: ASOF, reasonId: 'r1' })
+  })
+
+  it('литейщики и раскрытая причина берутся из адреса; закрытие причины убирает её из адреса', async () => {
+    route.query = { operatorIds: ['o1', 'чужой'], withoutOperator: 'true', reason: 'r1' }
+    const w = await open()
+    expect(w.vm.selectedOperators).toEqual(['none', 'o1'])
+    expect(w.text()).toContain('ТПА-материал')
+    const query = { ...defaults(), operatorIds: ['o1'], withoutOperator: 'true' }
+    expect(router.replace.mock.calls).toEqual([[{ query: { ...query, reason: 'r1' } }]])
+
+    await clickReason(w, 'Нет материала')
+    expect(router.replace).toHaveBeenLastCalledWith({ query })
+  })
+
+  it('причины из адреса в отчёте больше нет — она убирается из адреса', async () => {
+    route.query = { reason: 'нет такой' }
+    await open()
+    expect(router.replace.mock.calls).toEqual([[{ query: defaults() }]])
   })
 
   it('«Excel» выгружает с фильтрами формы', async () => {

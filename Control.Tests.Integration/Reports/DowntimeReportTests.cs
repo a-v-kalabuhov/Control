@@ -306,6 +306,64 @@ public class DowntimeReportTests : IClassFixture<IntegrationTestFactory>
         json.Should().NotContain(login);
     }
 
+    /// <summary>Простой 09:00–12:00: первый литейщик до 10:00, оба до 11:00, дальше никого.</summary>
+    [Fact]
+    public async Task Filters_Operators()
+    {
+        var tz = await FactoryZoneAsync();
+        var day = Day.AddDays(-1);
+        var imm = await SeedImmAsync();
+        await SeedDowntimeAsync(imm, At(tz, day, 9), At(tz, day, 12));
+        var suffix = Guid.NewGuid().ToString("N");
+        var first = new User { FullName = "Первый " + suffix, UserName = "f-" + suffix, Role = UserRole.Operator, IsActive = false };
+        var second = new User { FullName = "Второй " + suffix, UserName = "s-" + suffix, Role = UserRole.Operator };
+        await WithDbAsync(async db =>
+        {
+            db.Users.AddRange(first, second);
+            var item = new ShiftPlanItem { Position = 1, StartAtUtc = At(tz, day, 8), EndAtUtc = At(tz, day, 20) };
+            item.OperatorAssignments.Add(new ShiftImmOperatorAssignment
+            {
+                ImmId = imm, OperatorId = first.Id, Slot = 1, AssignedAt = At(tz, day, 8), UnassignedAt = At(tz, day, 11),
+                CreatedById = _factory.TestAdjusterId
+            });
+            item.OperatorAssignments.Add(new ShiftImmOperatorAssignment
+            {
+                ImmId = imm, OperatorId = second.Id, Slot = 2, AssignedAt = At(tz, day, 10), UnassignedAt = At(tz, day, 11),
+                CreatedById = _factory.TestAdjusterId
+            });
+            db.ShiftPlanDays.Add(new ShiftPlanDay { ShiftDate = DateOnly.FromDateTime(day), Items = [item] });
+            return await db.SaveChangesAsync();
+        });
+        var client = await ClientAsync();
+        var query = Query(day, day, new[] { imm });
+        async Task<long> Seconds(string operators) => (await SummaryAsync(client, query + operators)).Seconds;
+
+        (await Seconds("")).Should().Be(3 * 3600);
+        (await Seconds($"&operatorIds={first.Id}")).Should().Be(2 * 3600);
+        (await Seconds($"&operatorIds={second.Id}")).Should().Be(3600);
+        (await Seconds($"&operatorIds={first.Id}&operatorIds={second.Id}")).Should().Be(2 * 3600);
+        (await Seconds("&withoutOperator=true")).Should().Be(3600);
+        (await Seconds($"&operatorIds={second.Id}&withoutOperator=true")).Should().Be(2 * 3600);
+        (await Seconds("&operatorIds=unknown")).Should().Be(0);
+
+        var bySecond = query + $"&operatorIds={second.Id}";
+        var summary = await SummaryAsync(client, bySecond);
+        var details = await DetailsAsync(client, bySecond, summary.AsOf, null);
+        details.Imms.Single().Events.Single().Seconds.Should().Be(3600);
+
+        var operators = await client.GetFromJsonAsync<List<DowntimeReportOperatorDto>>("/api/reports/downtimes/operators");
+        operators!.Single(o => o.Id == first.Id).IsActive.Should().BeFalse();
+        operators!.Single(o => o.Id == second.Id).FullName.Should().Be(second.FullName);
+
+        var export = await client.PostAsJsonAsync("/api/reports/export/excel", new
+        {
+            reportType = "downtimes", dateFrom = day, dateTo = day, immIds = new[] { imm }, operatorIds = new[] { second.Id }
+        });
+        using var book = new XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
+        book.Worksheet("По причинам").LastRowUsed()!.Cell(2).GetDouble().Should().Be(1);
+        book.Worksheet("По причинам").Cell(5, 1).GetString().Should().Be("Литейщики: " + second.FullName);
+    }
+
     [Theory]
     [InlineData(null,      true,  false)]
     [InlineData("include", true,  true)]
@@ -383,6 +441,7 @@ public class DowntimeReportTests : IClassFixture<IntegrationTestFactory>
     [Theory]
     [InlineData("downtimes?dateFrom=2026-01-01&dateTo=2026-01-01")]
     [InlineData("downtimes/details?dateFrom=2026-01-01&dateTo=2026-01-01&asOf=2026-01-02T00:00:00Z&withoutReason=true")]
+    [InlineData("downtimes/operators")]
     public async Task Adjuster_Gets403(string path)
     {
         var client = await ClientAsync("test_adjuster", "Adjuster123!");
@@ -420,7 +479,7 @@ public class DowntimeReportTests : IClassFixture<IntegrationTestFactory>
         var total = reasons.LastRowUsed()!;
         total.Cell(1).GetString().Should().Be("Итого");
         total.Cell(2).GetDouble().Should().BeApproximately(summary.Seconds / 3600.0, 1e-9);
-        total.Cell(3).GetDouble().Should().Be(summary.EventCount);
+        total.Cell(4).GetDouble().Should().Be(summary.EventCount);
 
         var downtimes = book.Worksheet("Простои");
         Enumerable.Range(7, downtimes.LastRowUsed()!.RowNumber() - 6)

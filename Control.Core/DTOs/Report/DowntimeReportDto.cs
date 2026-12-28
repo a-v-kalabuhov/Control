@@ -58,3 +58,11 @@ public class DowntimeReportEventDto
     /// <summary>ФИО литейщиков.</summary>
     public List<string> Operators { get; set; } = new();
 }
+
+/// <summary>Литейщик в фильтре отчёта.</summary>
+public class DowntimeReportOperatorDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+}

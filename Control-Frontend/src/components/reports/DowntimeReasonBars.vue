@@ -18,6 +18,7 @@
           :data-test="row.reason.reasonId === null ? 'bar-none' : 'bar'"
         />
       </span>
+      <span class="w-16 shrink-0 text-right tabular-nums" data-test="reason-share">{{ row.share }}</span>
       <span class="w-48 shrink-0 tabular-nums">{{ row.value }}</span>
     </button>
   </div>
@@ -25,7 +26,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { formatHours, formatDowntimeCount, reasonKey, reasonLabel } from '@/utils/downtimeReport'
+import { formatHours, formatShare, formatDowntimeCount, reasonKey, reasonLabel } from '@/utils/downtimeReport'
 
 // Горизонтальные полосы причин простоев — разметкой: высота растёт сама, клик и клавиатура без обвязки.
 const props = defineProps({
@@ -38,10 +39,12 @@ defineEmits(['select'])
 
 const rows = computed(() => {
   const max = Math.max(...props.reasons.map(r => r.seconds), 1)
+  const total = props.reasons.reduce((sum, r) => sum + r.seconds, 0)
   return props.reasons.map(reason => ({
     reason,
     key: reasonKey(reason),
     label: reasonLabel(reason),
+    share: formatShare(reason.seconds, total),
     width: `${(reason.seconds / max) * 100}%`,
     value: `${formatHours(reason.seconds)} · ${formatDowntimeCount(reason.eventCount)}`
   }))

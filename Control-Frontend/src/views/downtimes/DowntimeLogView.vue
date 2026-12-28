@@ -34,14 +34,14 @@
           <el-checkbox v-model="filters.withoutReason">Без причины</el-checkbox>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="loadEvents">Найти</el-button>
+          <el-button type="primary" @click="search">Найти</el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
     <!-- Таблица -->
     <el-card v-loading="loading">
-      <el-table :data="events" stripe style="width: 100%" empty-text="Простоев не найдено">
+      <el-table ref="tableRef" :data="events" :row-class-name="rowClass" stripe style="width: 100%" empty-text="Простоев не найдено">
         <el-table-column prop="immName" label="ТПА" width="160" />
         <el-table-column label="Начало" width="170">
           <template #default="{ row }">
@@ -118,13 +118,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted } from 'vue'
 import { useRoute, onBeforeRouteUpdate } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { downtimeApi } from '@/api/downtime'
 import { immApi } from '@/api/imm'
 import { usePermissions } from '@/composables/usePermissions'
+import { journalTarget } from '@/utils/journalLink'
 import { parseDateRange } from '@/utils/reportFilters'
 
 const route = useRoute()
@@ -149,6 +150,21 @@ const filters = reactive({
 // Архивный ТПА попадает в список, только если на него ведёт адрес
 const addressImmId = ref(null)
 const immOptions = computed(() => allImms.value.filter(i => i.isActive || i.id === addressImmId.value))
+
+// Записи, к которым вёл адрес (из отчёта): подсвечены, первая прокручена в видимую область
+const tableRef = ref(null)
+const target = ref(null)
+const rowClass = ({ row }) => (target.value?.(row) ? 'journal-target' : '')
+
+const showTarget = async () => {
+  if (!target.value) return
+  if (!events.value.some(target.value)) {
+    ElMessage.info('В журнале нет записи об этом простое')
+    return
+  }
+  await nextTick()
+  tableRef.value?.$el.querySelector('.journal-target')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
 
 const editDialog = reactive({
   visible: false,
@@ -184,7 +200,14 @@ const applyQuery = async (query) => {
   filters.immId = addressImmId.value
   filters.dateRange = parseDateRange(query) ?? [today(), today()]
   filters.withoutReason = query.withoutReason === 'true'
-  await loadEvents()
+  target.value = journalTarget(query)
+  if (await loadEvents()) await showTarget()
+}
+
+// Новый поиск — уже не про запись из отчёта
+const search = () => {
+  target.value = null
+  return loadEvents()
 }
 
 onMounted(() => {
@@ -214,6 +237,7 @@ let eventsRequest = 0
 // «Без причины» того поиска, чей результат в таблице: флажок могли изменить и не нажать «Найти»
 let shownWithoutReason = false
 
+// true — показан ответ этого запроса
 const loadEvents = async () => {
   const request = ++eventsRequest
   const { withoutReason } = filters
@@ -233,6 +257,7 @@ const loadEvents = async () => {
     if (request !== eventsRequest) return
     events.value = response.data
     shownWithoutReason = withoutReason
+    return true
   } catch {
     if (request === eventsRequest) ElMessage.error('Ошибка загрузки журнала простоев')
   } finally {
@@ -281,3 +306,10 @@ const formatDuration = (seconds) => {
   return `${m} мин`
 }
 </script>
+
+<style scoped>
+/* !important: полоса stripe красит ячейки более точным селектором */
+:deep(.journal-target > td.el-table__cell) {
+  background-color: #fef3c7 !important;
+}
+</style>
