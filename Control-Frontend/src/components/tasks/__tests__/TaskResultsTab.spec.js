@@ -262,4 +262,19 @@ describe('TaskResultsTab', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(shiftStaffingApi.task).toHaveBeenCalledTimes(2)
   })
+
+  it.each([[9, true], [0, false]])('брак при наладке %i — подпись видна: %s', async (value, shown) => {
+    const data = completed()
+    data.output.setupDefectQuantity = value
+    tasksApi.getResults.mockResolvedValue({ data })
+    const w = mountTab()
+    await flushPromises()
+
+    const line = w.find('[data-test="setup-defect"]')
+    expect(line.exists()).toBe(shown)
+    expect(w.text().includes('Брак при наладке')).toBe(shown)
+    if (shown) expect(line.text()).toBe('Брак при наладке: 9')
+    // обычный брак не меняется
+    expect(rowText(w, 'output')).toMatch(/Брак\s*4/)
+  })
 })

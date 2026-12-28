@@ -182,4 +182,18 @@ describe('OrderDetailModal', () => {
     expect(findButton(wrapper, 'Привязать существующее')).toBeUndefined()
     expect(findButton(wrapper, 'Отвязать')).toBeUndefined()
   })
+
+  it.each([[9, true], [0, false]])('брак при наладке %i — подпись видна: %s', async (value, shown) => {
+    const { data } = await ordersApi.getById()
+    ordersApi.getById.mockResolvedValueOnce({ data: { ...data, setupDefectQuantity: value } })
+    const w = mountModal()
+    await flushPromises()
+
+    const line = w.find('[data-test="setup-defect"]')
+    expect(line.exists()).toBe(shown)
+    expect(w.text().includes('Брак при наладке')).toBe(shown)
+    if (shown) expect(line.text()).toBe('Брак при наладке: 9')
+    // обычный брак не меняется
+    expect(w.text()).toMatch(/Брак\s*10/)
+  })
 })

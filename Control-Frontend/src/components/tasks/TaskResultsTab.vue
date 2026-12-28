@@ -27,6 +27,9 @@
             <div data-test="overrun" class="tabular-nums">{{ results.output.overrunQuantity > 0 ? results.output.overrunQuantity : '—' }}</div>
           </div>
         </div>
+        <p v-if="results.output.setupDefectQuantity > 0" data-test="setup-defect" class="text-sm mt-3">
+          <span class="text-gray-500">Брак при наладке:</span> {{ results.output.setupDefectQuantity }}
+        </p>
         <p v-if="results.output.deviationReason" data-test="deviation-reason" class="text-sm mt-3">
           <span class="text-gray-500">Причина отклонения от плана:</span> {{ results.output.deviationReason }}
         </p>

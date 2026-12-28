@@ -166,4 +166,20 @@ describe('ShiftStaffingTaskView', () => {
     expect(shiftStaffingApi.task).toHaveBeenCalledWith('item-1', 'task-2')
     expect(wrapper.text()).toContain('ТИП.002')
   })
+
+  it.each([[9, true], [0, false]])('брак при наладке %i — подпись видна: %s', async (value, shown) => {
+    const withSetup = { ...task, setupDefectQuantity: value }
+    shiftStaffingApi.item.mockResolvedValue({
+      data: { ...detail, imms: [{ ...detail.imms[0], tasks: [withSetup] }] }
+    })
+    wrapper = mount(ShiftStaffingTaskView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    const line = wrapper.find('[data-test="setup-defect"]')
+    expect(line.exists()).toBe(shown)
+    expect(wrapper.text().includes('Брак при наладке')).toBe(shown)
+    if (shown) expect(line.text()).toMatch(/^Брак при наладке\s*9 шт\.$/)
+    // обычный брак не меняется
+    expect(wrapper.text()).toMatch(/Брак\s*2 шт\./)
+  })
 })
