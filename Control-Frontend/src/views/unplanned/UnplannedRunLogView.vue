@@ -29,18 +29,18 @@
     </PageToolbar>
 
     <el-table :data="runs" v-loading="loading" border stripe empty-text="Эпизодов не найдено">
-      <el-table-column label="ТПА" prop="immName" min-width="140" />
-      <el-table-column label="Начало" min-width="160">
+      <el-table-column label="ТПА" prop="immName" min-width="140" sortable :sort-method="sortBy.imm" />
+      <el-table-column label="Начало" min-width="160" sortable :sort-method="sortBy.start">
         <template #default="{ row }">{{ formatDt(row.startTime) }}</template>
       </el-table-column>
-      <el-table-column label="Конец" min-width="160">
+      <el-table-column label="Конец" min-width="160" sortable :sort-method="sortBy.end">
         <template #default="{ row }">{{ row.endTime ? formatDt(row.endTime) : '—' }}</template>
       </el-table-column>
-      <el-table-column label="Циклов" prop="cycleCount" width="90" align="center" />
-      <el-table-column label="Статус" min-width="200">
+      <el-table-column label="Циклов" prop="cycleCount" width="120" align="center" sortable />
+      <el-table-column label="Статус" min-width="200" sortable :sort-method="sortBy.status">
         <template #default="{ row }">{{ formatRunStatus(row) }}</template>
       </el-table-column>
-      <el-table-column label="Наладчик" prop="personnelName" min-width="160">
+      <el-table-column label="Наладчик" prop="personnelName" min-width="160" sortable :sort-method="sortBy.personnel">
         <template #default="{ row }">{{ row.personnelName ?? '—' }}</template>
       </el-table-column>
       <el-table-column v-if="canEdit" label="Действие" width="160">
@@ -79,6 +79,7 @@ import { unplannedRunsApi } from '@/api/unplannedRuns'
 import { immApi } from '@/api/imm'
 import { usePermissions } from '@/composables/usePermissions'
 import { formatRunStatus } from './unplannedRunFormat'
+import { sortText } from '@/utils/sortText'
 
 // Observer — только чтение (BL-43); запись защищена на бэкенде
 const { canAccess } = usePermissions()
@@ -97,6 +98,16 @@ const selectedTaskId = ref(null)
 const currentRun = ref(null)
 
 const recommendedLabel = computed(() => candidates.value.find(c => c.recommended)?.label ?? '')
+
+// Незаконченный эпизод в «Конец» считается самым поздним
+const endOf = (row) => (row.endTime ? Date.parse(row.endTime) : Number.MAX_SAFE_INTEGER)
+const sortBy = {
+  imm: (a, b) => sortText(a.immName, b.immName),
+  start: (a, b) => Date.parse(a.startTime) - Date.parse(b.startTime),
+  end: (a, b) => endOf(a) - endOf(b),
+  status: (a, b) => sortText(formatRunStatus(a), formatRunStatus(b)),
+  personnel: (a, b) => sortText(a.personnelName, b.personnelName)
+}
 
 function formatDt(v) {
   return new Date(v).toLocaleString('ru-RU')

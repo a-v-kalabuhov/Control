@@ -12,7 +12,6 @@
           <el-button type="primary" @click="loadImms">Применить</el-button>
         </el-form-item>
       </el-form>
-      <template #description>Управление термопластавтоматами</template>
       <template #actions>
         <el-button type="primary" @click="showCreateModal">
           <el-icon class="mr-1"><Plus /></el-icon>
@@ -23,23 +22,23 @@
 
     <!-- Таблица ТПА -->
     <el-table border :data="imms" stripe style="width: 100%" v-loading="loading">
-      <el-table-column prop="name" label="Наименование" />
-      <el-table-column prop="inventoryNumber" label="Инвентарный номер" width="150" />
-      <el-table-column prop="manufacturer" label="Производитель" width="150" />
-      <el-table-column prop="model" label="Модель" width="150" />
-      <el-table-column label="Статус" width="100" align="center">
+      <el-table-column prop="name" label="Наименование" sortable :sort-method="sortBy.name" />
+      <el-table-column prop="inventoryNumber" label="Инвентарный номер" width="190" sortable :sort-method="sortBy.inventoryNumber" />
+      <el-table-column prop="manufacturer" label="Производитель" width="170" sortable :sort-method="sortBy.manufacturer" />
+      <el-table-column prop="model" label="Модель" width="150" sortable :sort-method="sortBy.model" />
+      <el-table-column label="Статус" width="120" align="center" sortable :sort-method="sortBy.status">
         <template #default="{ row }">
           <el-tag :type="row.isActive ? 'success' : 'info'">
             {{ row.isActive ? 'Активен' : 'Не активен' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="Введён в эксплуатацию" width="180">
+      <el-table-column label="Введён в эксплуатацию" width="220" sortable :sort-method="sortBy.commissioned">
         <template #default="{ row }">
           {{ row.commissioningDate ? formatDate(row.commissioningDate, false) : '—' }}
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="Создан" width="180">
+      <el-table-column prop="createdAt" label="Создан" width="180" sortable :sort-method="sortBy.created">
         <template #default="{ row }">
           {{ formatDate(row.createdAt) }}
         </template>
@@ -137,6 +136,7 @@ import { immApi } from '@/api/imm'
 import { templatesApi } from '@/api/templates'
 import QrCodeDialog from '@/components/common/QrCodeDialog.vue'
 import { apiErrorMessage } from '@/utils/apiError'
+import { sortText } from '@/utils/sortText'
 import dayjs from 'dayjs'
 
 const loading = ref(false)
@@ -195,6 +195,17 @@ const rules = {
   }],
   name: [{ required: true, message: 'Введите наименование', trigger: 'blur' }],
   templateId: [{ required: true, message: 'Выберите шаблон', trigger: 'change' }]
+}
+
+// По возрастанию сначала действующие; без даты ввода в эксплуатацию — первыми
+const sortBy = {
+  name: (a, b) => sortText(a.name, b.name),
+  inventoryNumber: (a, b) => sortText(a.inventoryNumber, b.inventoryNumber),
+  manufacturer: (a, b) => sortText(a.manufacturer, b.manufacturer),
+  model: (a, b) => sortText(a.model, b.model),
+  status: (a, b) => Number(b.isActive) - Number(a.isActive),
+  commissioned: (a, b) => (Date.parse(a.commissioningDate) || 0) - (Date.parse(b.commissioningDate) || 0),
+  created: (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
 }
 
 onMounted(async () => {

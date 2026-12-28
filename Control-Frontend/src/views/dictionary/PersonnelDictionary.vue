@@ -37,31 +37,31 @@
 
     <!-- Таблица персонала -->
     <el-table border :data="personnelList" stripe style="width: 100%" v-loading="loading">
-      <el-table-column prop="employeeId" label="Таб. номер" width="120" />
-      <el-table-column prop="fullName" label="ФИО" />
-      <el-table-column prop="qualification" label="Квалификация" width="150" />
-      <el-table-column prop="role" label="Роль" width="140">
+      <el-table-column prop="employeeId" label="Таб. номер" width="140" sortable :sort-method="sortBy.employeeId" />
+      <el-table-column prop="fullName" label="ФИО" sortable :sort-method="sortBy.fullName" />
+      <el-table-column prop="qualification" label="Квалификация" width="170" sortable :sort-method="sortBy.qualification" />
+      <el-table-column prop="role" label="Роль" width="140" sortable :sort-method="sortBy.role">
         <template #default="{ row }">
           <el-tag :type="getRoleType(row.role)">
             {{ getRoleLabel(row.role) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="Вход в систему" width="140" align="center">
+      <el-table-column label="Вход в систему" width="170" align="center" sortable :sort-method="sortBy.login">
         <template #default="{ row }">
           <el-tag :type="row.login ? 'success' : 'info'">
             {{ row.login ? 'Есть' : 'Нет' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="Статус" width="100" align="center">
+      <el-table-column label="Статус" width="120" align="center" sortable :sort-method="sortBy.status">
         <template #default="{ row }">
           <el-tag :type="row.isActive ? 'success' : 'info'">
             {{ row.isActive ? 'Активен' : 'Не активен' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="Создан" width="160">
+      <el-table-column prop="createdAt" label="Создан" width="160" sortable :sort-method="sortBy.created">
         <template #default="{ row }">
           {{ formatDate(row.createdAt) }}
         </template>
@@ -143,6 +143,7 @@ import { ref, reactive, onMounted } from 'vue'
 import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { personnelApi } from '@/api/personnel'
+import { sortText } from '@/utils/sortText'
 import { usePermissions } from '@/composables/usePermissions'
 import dayjs from 'dayjs'
 
@@ -323,6 +324,17 @@ const getRoleType = (role) => {
   if (role === 'Admin' || role === 'Manager') return 'primary'
   if (role === 'Adjuster') return 'success'
   return 'info'
+}
+
+// Роль сортируется по подписи; по возрастанию сначала те, у кого вход есть, и активные
+const sortBy = {
+  employeeId: (a, b) => sortText(a.employeeId, b.employeeId),
+  fullName: (a, b) => sortText(a.fullName, b.fullName),
+  qualification: (a, b) => sortText(a.qualification, b.qualification),
+  role: (a, b) => sortText(getRoleLabel(a.role), getRoleLabel(b.role)),
+  login: (a, b) => Number(!!b.login) - Number(!!a.login),
+  status: (a, b) => Number(b.isActive) - Number(a.isActive),
+  created: (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
 }
 
 const formatDate = (date) => {
