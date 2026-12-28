@@ -109,6 +109,12 @@ const routes = [
         meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Производительность оборудования' }
       },
       {
+        path: 'reports/downtimes',
+        name: 'DowntimeReport',
+        component: () => import('@/views/reports/DowntimeReportView.vue'),
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Простои по причинам' }
+      },
+      {
         path: 'reports/assets',
         name: 'AssetsReport',
         component: () => import('@/views/reports/AssetsReportView.vue'),

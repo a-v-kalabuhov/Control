@@ -6,7 +6,8 @@ import ElementPlus from 'element-plus'
 import { nextTick } from 'vue'
 import dayjs from 'dayjs'
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.fn()
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 vi.mock('@/api/imm', () => ({ immApi: { getList: vi.fn() } }))
 vi.mock('@/api/reports', () => ({ reportsApi: { getEquipment: vi.fn(), exportExcel: vi.fn() } }))
 
@@ -153,5 +154,41 @@ describe('EquipmentReportView', () => {
     expect(kpi).toContain('50%')        // Σ 24 ч Работы / Σ 48 ч известного
     expect(kpi).toContain('< 70 %: 2')
     expect(kpi).toContain('< 50 %: 0')
+  })
+
+  const openDowntimes = (w) => w.find('[data-test="open-downtimes"]')
+
+  it('переход в «Простои по причинам» передаёт фильтры формы, даже без переформирования', async () => {
+    immApi.getList.mockResolvedValue({ data: [
+      { id: '1', name: 'A', isActive: true }, { id: '2', name: 'B', isActive: true }
+    ] })
+    const w = mountView()
+    await flushPromises()
+    const period = {
+      dateFrom: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
+      dateTo: dayjs().format('YYYY-MM-DD')
+    }
+
+    await openDowntimes(w).trigger('click')
+    expect(push).toHaveBeenLastCalledWith({ path: '/reports/downtimes', query: { ...period, archive: 'exclude' } })
+
+    w.vm.selectedImmIds = ['2']
+    await nextTick()
+    await openDowntimes(w).trigger('click')
+    expect(push).toHaveBeenLastCalledWith({
+      path: '/reports/downtimes', query: { ...period, archive: 'exclude', immIds: ['2'] }
+    })
+  })
+
+  it.each([
+    ['ТПА не выбраны', w => { w.vm.selectedImmIds = [] }],
+    ['период очищен', w => { w.vm.dateRange = null }]
+  ])('%s — переход к простоям недоступен', async (_, change) => {
+    immApi.getList.mockResolvedValue({ data: [{ id: '1', name: 'A', isActive: true }] })
+    const w = mountView()
+    await flushPromises()
+    change(w)
+    await nextTick()
+    expect(openDowntimes(w).element.disabled).toBe(true)
   })
 })

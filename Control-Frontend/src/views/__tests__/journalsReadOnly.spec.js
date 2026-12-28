@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
 
 vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), onBeforeRouteUpdate: vi.fn() }))
 vi.mock('@/api/imm', () => ({ immApi: { getList: vi.fn().mockResolvedValue({ data: [] }) } }))
 vi.mock('@/api/downtime', () => ({
   downtimeApi: {

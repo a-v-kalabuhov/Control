@@ -237,16 +237,7 @@ public class ReportService : IReportService
         var nowUtc = DateTime.UtcNow;
         var windowEnd = periodEnd < nowUtc ? periodEnd : nowUtc;
 
-        var immQuery = archive switch
-        {
-            ArchiveFilter.Include => _context.Imms.AsQueryable(),
-            ArchiveFilter.Only    => _context.Imms.Where(i => !i.IsActive),
-            _                     => _context.Imms.Where(i => i.IsActive)
-        };
-        if (immIds is { Count: > 0 })
-            immQuery = immQuery.Where(i => immIds.Contains(i.Id));
-
-        var imms = await immQuery.OrderBy(i => i.Name).ToListAsync(ct);
+        var imms = await _context.Imms.ForReport(archive, immIds).OrderBy(i => i.Name).ToListAsync(ct);
         var ids = imms.Select(i => i.Id).ToList();
 
         var inputs = await _effectiveStatusHistory.GatherAsync(ids, periodStart, periodEnd, windowEnd, ct);
@@ -594,9 +585,11 @@ public class ReportService : IReportService
     /// </summary>
     public async Task<byte[]> ExportToExcelAsync<T>(T data, string reportType, CancellationToken ct = default) where T : class
     {
-        // У расхода материалов своя книга из двух листов, общая шапка ему не нужна.
+        // У расхода материалов и простоев по причинам свои книги из двух листов, общая шапка им не нужна.
         if (data is MaterialConsumptionReportDto materialReport)
             return MaterialConsumptionExcel.Write(materialReport);
+        if (data is DowntimeReportExport downtimeExport)
+            return DowntimeReportExcel.Write(downtimeExport);
 
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add($"Report_{reportType}");

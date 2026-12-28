@@ -45,6 +45,22 @@
           </div>
         </div>
 
+        <div
+          class="card cursor-pointer hover:shadow-lg transition-all"
+          :class="selectedType === 'downtimes' ? 'ring-2 ring-primary-500' : ''"
+          @click="selectedType = 'downtimes'"
+        >
+          <div class="flex items-center gap-4">
+            <div class="p-3 bg-red-100 rounded-lg">
+              <el-icon class="text-red-600 text-2xl"><Timer /></el-icon>
+            </div>
+            <div>
+              <h3 class="font-semibold text-gray-800">Простои по причинам</h3>
+              <p class="text-sm text-gray-500">Часы и число простоев за период</p>
+            </div>
+          </div>
+        </div>
+
         <div 
           class="card cursor-pointer hover:shadow-lg transition-all"
           :class="selectedType === 'assets' ? 'ring-2 ring-primary-500' : ''"

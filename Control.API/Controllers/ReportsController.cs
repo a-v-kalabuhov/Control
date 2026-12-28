@@ -17,10 +17,12 @@ public class ReportsController : ControllerBase
     private readonly IReportService _reportService;
     private readonly IPdfReportService _pdfService;
     private readonly IMaterialConsumptionReportService _materialReportService;
+    private readonly IDowntimeReportService _downtimeReportService;
 
     public ReportsController(IReportService reportService, IPdfReportService pdfService,
-        IMaterialConsumptionReportService materialReportService)
+        IMaterialConsumptionReportService materialReportService, IDowntimeReportService downtimeReportService)
     {
+        _downtimeReportService = downtimeReportService;
         _materialReportService = materialReportService;
         _reportService = reportService;
         _pdfService = pdfService;
@@ -99,6 +101,66 @@ public class ReportsController : ControllerBase
     }
 
     /// <summary>
+    /// Отчёт "Простои по причинам" (BL-16): сводка
+    /// </summary>
+    [HttpGet("downtimes")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public async Task<ActionResult<DowntimeReportDto>> GetDowntimeReport(
+        [FromQuery, BindRequired] DateTime dateFrom,
+        [FromQuery, BindRequired] DateTime dateTo,
+        [FromQuery] List<Guid>? immIds = null,
+        [FromQuery] ArchiveFilter archive = ArchiveFilter.Exclude)
+    {
+        try
+        {
+            var report = await _downtimeReportService.GetSummaryAsync(
+                new DowntimeReportFilter(dateFrom, dateTo, immIds, archive), HttpContext.RequestAborted);
+            return Ok(report);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = "Некорректные параметры отчёта", message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { error = "Ошибка генерации отчёта", message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Отчёт "Простои по причинам" (BL-16): ТПА и простои одной причины
+    /// </summary>
+    [HttpGet("downtimes/details")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public async Task<ActionResult<DowntimeReportDetailsDto>> GetDowntimeReportDetails(
+        [FromQuery, BindRequired] DateTime dateFrom,
+        [FromQuery, BindRequired] DateTime dateTo,
+        [FromQuery, BindRequired] DateTime asOf,
+        [FromQuery] List<Guid>? immIds = null,
+        [FromQuery] ArchiveFilter archive = ArchiveFilter.Exclude,
+        [FromQuery] Guid? reasonId = null,
+        [FromQuery] bool withoutReason = false)
+    {
+        if (reasonId.HasValue == withoutReason)
+            return BadRequest(new { error = "Некорректные параметры отчёта", message = "Укажите либо reasonId, либо withoutReason=true" });
+
+        try
+        {
+            var details = await _downtimeReportService.GetDetailsAsync(
+                new DowntimeReportFilter(dateFrom, dateTo, immIds, archive), asOf, reasonId, HttpContext.RequestAborted);
+            return Ok(details);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = "Некорректные параметры отчёта", message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { error = "Ошибка генерации отчёта", message = ex.Message });
+        }
+    }
+
+    /// <summary>
     /// Отчёт "Активы цеха"
     /// </summary>
     [HttpGet("assets")]
@@ -135,6 +197,9 @@ public class ReportsController : ControllerBase
                 "assets" => await _reportService.GetAssetsReportAsync(request.DateFrom, request.DateTo, request.AssetSubType ?? "Molds"),
                 "materials" => await _materialReportService.GetAsync(
                     DateOnly.FromDateTime(request.DateFrom), DateOnly.FromDateTime(request.DateTo), HttpContext.RequestAborted),
+                "downtimes" => await _downtimeReportService.GetExportAsync(
+                    new DowntimeReportFilter(request.DateFrom, request.DateTo, request.ImmIds, request.Archive),
+                    HttpContext.RequestAborted),
                 _ => throw new ArgumentException("Неизвестный тип отчёта")
             };
 

@@ -182,6 +182,7 @@ builder.Services.AddSingleton<ITelemetryStreamResolver, TelemetryStreamResolver>
 // Report Service
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IMaterialConsumptionReportService, MaterialConsumptionReportService>();
+builder.Services.AddScoped<IDowntimeReportService, DowntimeReportService>();
 builder.Services.AddScoped<IMaterialDemandService, MaterialDemandService>();
 builder.Services.AddScoped<IPdfReportService, PdfReportService>();
 builder.Services.AddSingleton<NomenclatureWorkbookParser>();

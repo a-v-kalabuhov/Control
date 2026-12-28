@@ -15,6 +15,16 @@ export const reportsApi = {
     })
   },
 
+  // Отчёт "Простои по причинам": сводка
+  getDowntimes(params) {
+    return apiClient.get('/reports/downtimes', { params, paramsSerializer: { indexes: null } })
+  },
+
+  // Отчёт "Простои по причинам": простои одной причины
+  getDowntimeDetails(params) {
+    return apiClient.get('/reports/downtimes/details', { params, paramsSerializer: { indexes: null } })
+  },
+
   // Отчёт "Активы цеха"
   getAssets(params) {
     return apiClient.get('/reports/assets', { params })

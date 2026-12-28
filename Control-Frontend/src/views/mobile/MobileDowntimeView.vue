@@ -319,7 +319,9 @@ const stopDowntime = async (event) => {
 
 const formatTime = (dt) => {
   if (!dt) return '—'
-  return dayjs(dt).format('HH:mm')
+  const time = dayjs(dt)
+  // В списке есть простои, начатые раньше сегодняшнего дня: без даты они выглядят сегодняшними
+  return time.format(time.isSame(dayjs(), 'day') ? 'HH:mm' : 'DD.MM HH:mm')
 }
 
 const formatDuration = (seconds) => {
