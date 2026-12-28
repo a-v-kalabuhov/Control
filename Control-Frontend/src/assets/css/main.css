@@ -41,7 +41,23 @@
   position: sticky;
   top: var(--page-sticky-top);
   z-index: 10;
-  background: #fff;
+  background: var(--table-header-bg);
+}
+
+/* Заголовки таблиц — везде чёрным на сером: у Element Plus они белые, серые только у двухуровневых.
+   :root — чтобы перебить переменные .el-table, чей CSS может подключиться позже. */
+:root {
+  --table-header-bg: var(--el-fill-color-light, #f5f7fa);
+}
+
+:root .el-table {
+  --el-table-header-bg-color: var(--table-header-bg);
+  --el-table-header-text-color: theme('colors.gray.900');
+}
+
+table thead th {
+  background-color: var(--table-header-bg);
+  color: theme('colors.gray.900');
 }
 
 /* Окна прокручиваются сами по себе, отступ страницы к ним не относится. */
