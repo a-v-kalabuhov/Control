@@ -28,7 +28,7 @@
       </el-form>
     </PageToolbar>
 
-    <el-table :data="runs" v-loading="loading" border empty-text="Эпизодов не найдено">
+    <el-table :data="runs" v-loading="loading" border stripe empty-text="Эпизодов не найдено">
       <el-table-column label="ТПА" prop="immName" min-width="140" />
       <el-table-column label="Начало" min-width="160">
         <template #default="{ row }">{{ formatDt(row.startTime) }}</template>

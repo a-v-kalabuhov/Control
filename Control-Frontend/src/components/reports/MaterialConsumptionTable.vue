@@ -4,7 +4,7 @@
       <span class="font-semibold">Расход за период</span>
     </template>
 
-    <el-table :data="rows" row-key="key" :row-class-name="rowClass" style="width: 100%">
+    <el-table border stripe :data="rows" row-key="key" :row-class-name="rowClass" style="width: 100%">
       <el-table-column label="Материал" min-width="220">
         <template #default="{ row }">
           <div>{{ row.label }}</div>

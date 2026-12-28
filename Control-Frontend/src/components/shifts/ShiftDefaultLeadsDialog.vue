@@ -29,7 +29,7 @@
       </el-button>
     </el-alert>
 
-    <el-table v-loading="loading" :data="items" stripe style="width: 100%">
+    <el-table border v-loading="loading" :data="items" stripe style="width: 100%">
       <el-table-column prop="number" label="№" width="60" align="center" />
       <el-table-column label="Начало" width="90" align="center">
         <template #default="{ row }">{{ minutesToTime(row.startMinutes) }}</template>

@@ -24,7 +24,7 @@
       </template>
     </PageToolbar>
 
-    <el-table :data="sortedMaterials" stripe style="width: 100%" v-loading="loading" row-key="id">
+    <el-table border :data="sortedMaterials" stripe style="width: 100%" v-loading="loading" row-key="id">
       <el-table-column prop="article" label="Артикул" width="160">
         <template #header><SortableColumnHeader label="Артикул" field="article" :sort="sort" @sort="handleSort" /></template>
       </el-table-column>

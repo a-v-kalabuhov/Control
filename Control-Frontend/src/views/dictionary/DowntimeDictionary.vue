@@ -11,7 +11,7 @@
     </PageToolbar>
 
     <!-- Таблица -->
-    <el-table :data="reasons" stripe style="width: 100%" v-loading="loading">
+    <el-table border :data="reasons" stripe style="width: 100%" v-loading="loading">
       <el-table-column prop="name" label="Наименование" />
       <el-table-column prop="type" label="Тип" width="150">
         <template #default="{ row }">

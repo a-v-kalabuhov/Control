@@ -15,7 +15,7 @@
       <template #header>
         <span class="font-semibold">Последние сканирования</span>
       </template>
-      <el-table :data="scanHistory" stripe style="width: 100%">
+      <el-table border :data="scanHistory" stripe style="width: 100%">
         <el-table-column prop="timestamp" label="Время" width="110">
           <template #default="{ row }">
             {{ formatDate(row.timestamp) }}

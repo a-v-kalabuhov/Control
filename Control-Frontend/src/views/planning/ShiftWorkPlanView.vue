@@ -45,7 +45,7 @@
     <el-tabs v-model="activeTab">
       <el-tab-pane label="Назначение наладчиков" name="assignments">
     <el-card v-loading="loading">
-      <el-table :data="tasks" row-key="id" stripe style="width: 100%">
+      <el-table border :data="tasks" row-key="id" stripe style="width: 100%">
         <el-table-column label="Начало" width="90">
           <template #default="{ row }">{{ formatTime(row.plannedStartAt) }}</template>
         </el-table-column>

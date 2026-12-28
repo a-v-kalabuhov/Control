@@ -21,7 +21,7 @@
     </PageToolbar>
 
     <!-- Таблица шаблонов -->
-    <el-table :data="templates" stripe style="width: 100%" v-loading="loading">
+    <el-table border :data="templates" stripe style="width: 100%" v-loading="loading">
       <el-table-column prop="name" label="Наименование" />
       <el-table-column prop="manufacturer" label="Производитель" width="150" />
       <el-table-column prop="model" label="Модель" width="150" />

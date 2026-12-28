@@ -22,7 +22,7 @@
     </PageToolbar>
 
     <el-card v-loading="loading">
-      <el-table
+      <el-table border
         :data="days"
         row-key="shiftDate"
         :row-class-name="rowClassName"

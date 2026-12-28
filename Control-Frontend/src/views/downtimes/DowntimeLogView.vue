@@ -34,7 +34,7 @@
 
     <!-- Таблица -->
     <el-card v-loading="loading">
-      <el-table ref="tableRef" :data="events" :row-class-name="rowClass" stripe style="width: 100%" empty-text="Простоев не найдено">
+      <el-table border ref="tableRef" :data="events" :row-class-name="rowClass" stripe style="width: 100%" empty-text="Простоев не найдено">
         <el-table-column prop="immName" label="ТПА" width="160" sortable :sort-method="sortBy.imm" />
         <el-table-column label="Начало" width="170" sortable :sort-method="sortBy.start">
           <template #default="{ row }">

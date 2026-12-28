@@ -7,7 +7,7 @@
       </div>
     </template>
 
-    <el-table
+    <el-table border stripe
       :data="rows"
       row-key="key"
       :row-class-name="rowClass"

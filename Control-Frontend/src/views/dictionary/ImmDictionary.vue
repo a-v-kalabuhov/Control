@@ -22,7 +22,7 @@
     </PageToolbar>
 
     <!-- Таблица ТПА -->
-    <el-table :data="imms" stripe style="width: 100%" v-loading="loading">
+    <el-table border :data="imms" stripe style="width: 100%" v-loading="loading">
       <el-table-column prop="name" label="Наименование" />
       <el-table-column prop="inventoryNumber" label="Инвентарный номер" width="150" />
       <el-table-column prop="manufacturer" label="Производитель" width="150" />

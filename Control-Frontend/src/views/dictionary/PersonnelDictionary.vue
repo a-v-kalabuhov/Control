@@ -36,7 +36,7 @@
     </PageToolbar>
 
     <!-- Таблица персонала -->
-    <el-table :data="personnelList" stripe style="width: 100%" v-loading="loading">
+    <el-table border :data="personnelList" stripe style="width: 100%" v-loading="loading">
       <el-table-column prop="employeeId" label="Таб. номер" width="120" />
       <el-table-column prop="fullName" label="ФИО" />
       <el-table-column prop="qualification" label="Квалификация" width="150" />

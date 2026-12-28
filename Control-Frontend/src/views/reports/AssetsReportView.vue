@@ -39,7 +39,7 @@
 
     <!-- Таблица: Пресс-формы -->
     <el-card v-loading="loading" v-if="reportType === 'Molds'">
-      <el-table :data="reportData?.moldData || []" stripe style="width: 100%">
+      <el-table border :data="reportData?.moldData || []" stripe style="width: 100%">
         <el-table-column prop="moldName" label="Пресс-форма" min-width="200" />
         <el-table-column prop="totalCycles" label="Смыкания" width="120" align="center" />
         <el-table-column prop="workHours" label="Наработка (часы)" width="130" align="center">
@@ -110,7 +110,7 @@
 
     <!-- Таблица: Наладчики -->
     <el-card v-loading="loading" v-if="reportType === 'Personnel'">
-      <el-table :data="reportData?.personnelData || []" stripe style="width: 100%">
+      <el-table border :data="reportData?.personnelData || []" stripe style="width: 100%">
         <el-table-column prop="fullName" label="Наладчик" min-width="200" />
         <el-table-column prop="completedTasks" label="Выполнено заданий" width="140" align="center" />
         <el-table-column prop="completedSetups" label="Выполнено наладок" width="140" align="center" />
@@ -129,7 +129,7 @@
 
     <!-- Таблица: Наладчики по ТПА -->
     <el-card v-loading="loading" v-if="reportType === 'PersonnelByImm'">
-      <el-table
+      <el-table border
         :data="reportData?.personnelByImmData || []"
         row-key="personnelId"
         stripe
@@ -171,7 +171,7 @@
 
     <!-- Таблица: Пресс-формы по ТПА -->
     <el-card v-loading="loading" v-if="reportType === 'MoldsByImm'">
-      <el-table
+      <el-table border
         :data="reportData?.moldsByImmData || []"
         row-key="moldId"
         stripe
