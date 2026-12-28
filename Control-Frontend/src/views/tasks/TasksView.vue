@@ -1,16 +1,19 @@
 <template>
   <div>
-    <!-- Заголовок -->
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Диспетчерская</h2>
-        <p class="text-gray-600 mt-1">Управление сменно-суточными заданиями</p>
-      </div>
-      <el-button type="primary" @click="showCreateModal" v-if="canCreate">
-        <el-icon class="mr-1"><Plus /></el-icon>
-        Новое задание
-      </el-button>
-    </div>
+    <PageToolbar>
+      <TaskFilters 
+        :filters="tasksStore.filters"
+        @update:filters="(filters) => Object.keys(filters).forEach(k => tasksStore.setFilter(k, filters[k]))"
+        @apply="loadTasks"
+      />
+      <template #description>Управление сменно-суточными заданиями</template>
+      <template v-if="canCreate" #actions>
+        <el-button type="primary" @click="showCreateModal">
+          <el-icon class="mr-1"><Plus /></el-icon>
+          Новое задание
+        </el-button>
+      </template>
+    </PageToolbar>
 
     <!-- Статистика -->
     <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
@@ -82,13 +85,6 @@
         </div>
       </div>
     </div>
-
-    <!-- Фильтры -->
-    <TaskFilters 
-      :filters="tasksStore.filters"
-      @update:filters="(filters) => Object.keys(filters).forEach(k => tasksStore.setFilter(k, filters[k]))"
-      @apply="loadTasks"
-    />
 
     <!-- Таблица заданий -->
     <el-card>
@@ -262,6 +258,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useTasksStore } from '@/stores/tasks'
 import { useAuthStore } from '@/stores/auth'

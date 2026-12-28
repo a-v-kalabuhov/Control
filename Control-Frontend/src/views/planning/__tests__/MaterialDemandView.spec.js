@@ -131,6 +131,7 @@ describe('MaterialDemandView', () => {
     const w = await mountView()
     expect(w.text()).toContain('задание не выдано')
 
+    await find(w, 'warnings-toggle').trigger('click')
     await find(w, 'warning-item').trigger('click')
     await flushPromises()
 

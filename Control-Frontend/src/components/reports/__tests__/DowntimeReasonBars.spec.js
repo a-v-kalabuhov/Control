@@ -22,6 +22,10 @@ describe('DowntimeReasonBars', () => {
     expect(texts[2]).toContain('Поломка ПФ')
   })
 
+  it('доля причины — от общего времени простоев', () => {
+    expect(mountBars().findAll('[data-test="reason-share"]').map(s => s.text())).toEqual(['57,1%', '28,6%', '14,3%'])
+  })
+
   it('ширина полосы — относительно самой длинной причины', () => {
     const bars = mountBars().findAll('[data-test^="bar"]')
     expect(bars.map(b => b.element.style.width)).toEqual(['100%', '50%', '25%'])

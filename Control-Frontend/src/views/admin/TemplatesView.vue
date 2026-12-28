@@ -1,25 +1,24 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Шаблоны оборудования</h2>
-        <p class="text-gray-600 mt-1">Конфигурация датчиков и параметров для типов ТПА</p>
-      </div>
-      <div class="flex gap-2">
-        <el-button @click="openImportDialog">Импорт</el-button>
-        <el-button type="primary" @click="showCreateModal">
-          <el-icon class="mr-1"><Plus /></el-icon>
-          Новый шаблон
-        </el-button>
-        <input
-          ref="importInput"
-          type="file"
-          accept=".json,application/json"
-          class="hidden"
-          @change="onImportFileSelected"
-        />
-      </div>
-    </div>
+    <PageToolbar>
+      <template #description>Конфигурация датчиков и параметров для типов ТПА</template>
+      <template #actions>
+        <div class="flex gap-2">
+          <el-button @click="openImportDialog">Импорт</el-button>
+          <el-button type="primary" @click="showCreateModal">
+            <el-icon class="mr-1"><Plus /></el-icon>
+            Новый шаблон
+          </el-button>
+          <input
+            ref="importInput"
+            type="file"
+            accept=".json,application/json"
+            class="hidden"
+            @change="onImportFileSelected"
+          />
+        </div>
+      </template>
+    </PageToolbar>
 
     <!-- Таблица шаблонов -->
     <el-table :data="templates" stripe style="width: 100%" v-loading="loading">
@@ -109,6 +108,7 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { templatesApi } from '@/api/templates'
 import dayjs from 'dayjs'

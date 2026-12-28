@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
-import StatusTimelineTable from '../StatusTimelineTable.vue'
+
+const push = vi.fn()
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+const { default: StatusTimelineTable } = await import('../StatusTimelineTable.vue')
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -16,7 +19,7 @@ const seg = (type, from, to) => ({ type, start: iso(from), end: iso(to) })
 async function mountTable(data, periodStart = iso('08:00'), periodEnd = iso('16:00'), timeZone = dayjs.tz.guess()) {
   const w = mount(StatusTimelineTable, {
     props: { data, periodStart, periodEnd, timeZone },
-    global: { plugins: [ElementPlus] }
+    global: { plugins: [ElementPlus], stubs: { RouterLink: RouterLinkStub } }
   })
   await flushPromises()
   return w
@@ -74,6 +77,22 @@ describe('StatusTimelineTable', () => {
 
     expect(w.find('.el-table__header').text()).toContain('Причина')
     expect(w.findAll('[data-test="row-reason"]').map(c => c.text())).toEqual(['', 'Нет сырья', 'Причина не указана'])
+  })
+
+  it('строка простоя открывает журнал на его отрезке, остальные строки не кликабельны', async () => {
+    const w = await mountTable([
+      { immId: 'a', immName: 'ТПА-1', timeline: [seg('Production', '08:00', '09:00'), seg('Downtime', '09:00', '16:00')] }
+    ])
+    const link = {
+      path: '/downtimes',
+      query: { dateFrom: '2026-10-01', dateTo: '2026-10-01', immId: 'a', spanFrom: iso('09:00'), spanTo: iso('16:00') }
+    }
+    const rows = w.findAll('tr.el-table__row')
+    await rows[0].trigger('click')
+    expect(push).not.toHaveBeenCalled()
+    await rows[1].trigger('click')
+    expect(push).toHaveBeenCalledWith(link)
+    expect(w.findAllComponents(RouterLinkStub).map(l => l.props('to'))).toEqual([link])
   })
 
   it('идущий период: конец последнего сегмента — «сейчас»', async () => {

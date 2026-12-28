@@ -84,16 +84,6 @@ export function spanPct(start, end, from, to) {
   return { leftPct: pctOf(s, f, t - f), widthPct: (e - s) / (t - f) * 100 }
 }
 
-// Цвет пары баров — по статусу задания (оттенки Element Plus).
-export const GANTT_STATUS_COLORS = {
-  Planned: '#909399',
-  Issued: '#409eff',
-  Setup: '#e6a23c',
-  InProgress: '#67c23a',
-  Completed: '#529b2e',
-  Closed: '#a8abb2'
-}
-
 function seg(kind, start, end) {
   const s = ms(start)
   const e = ms(end)

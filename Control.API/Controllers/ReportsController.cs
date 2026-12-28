@@ -109,12 +109,14 @@ public class ReportsController : ControllerBase
         [FromQuery, BindRequired] DateTime dateFrom,
         [FromQuery, BindRequired] DateTime dateTo,
         [FromQuery] List<Guid>? immIds = null,
-        [FromQuery] ArchiveFilter archive = ArchiveFilter.Exclude)
+        [FromQuery] ArchiveFilter archive = ArchiveFilter.Exclude,
+        [FromQuery] List<string>? operatorIds = null,
+        [FromQuery] bool withoutOperator = false)
     {
         try
         {
             var report = await _downtimeReportService.GetSummaryAsync(
-                new DowntimeReportFilter(dateFrom, dateTo, immIds, archive), HttpContext.RequestAborted);
+                new DowntimeReportFilter(dateFrom, dateTo, immIds, archive, operatorIds, withoutOperator), HttpContext.RequestAborted);
             return Ok(report);
         }
         catch (ArgumentException ex)
@@ -139,7 +141,9 @@ public class ReportsController : ControllerBase
         [FromQuery] List<Guid>? immIds = null,
         [FromQuery] ArchiveFilter archive = ArchiveFilter.Exclude,
         [FromQuery] Guid? reasonId = null,
-        [FromQuery] bool withoutReason = false)
+        [FromQuery] bool withoutReason = false,
+        [FromQuery] List<string>? operatorIds = null,
+        [FromQuery] bool withoutOperator = false)
     {
         if (reasonId.HasValue == withoutReason)
             return BadRequest(new { error = "Некорректные параметры отчёта", message = "Укажите либо reasonId, либо withoutReason=true" });
@@ -147,7 +151,7 @@ public class ReportsController : ControllerBase
         try
         {
             var details = await _downtimeReportService.GetDetailsAsync(
-                new DowntimeReportFilter(dateFrom, dateTo, immIds, archive), asOf, reasonId, HttpContext.RequestAborted);
+                new DowntimeReportFilter(dateFrom, dateTo, immIds, archive, operatorIds, withoutOperator), asOf, reasonId, HttpContext.RequestAborted);
             return Ok(details);
         }
         catch (ArgumentException ex)
@@ -159,6 +163,14 @@ public class ReportsController : ControllerBase
             return StatusCode(500, new { error = "Ошибка генерации отчёта", message = ex.Message });
         }
     }
+
+    /// <summary>
+    /// Отчёт "Анализ простоев": литейщики для фильтра
+    /// </summary>
+    [HttpGet("downtimes/operators")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public async Task<ActionResult<IReadOnlyList<DowntimeReportOperatorDto>>> GetDowntimeReportOperators(CancellationToken ct) =>
+        Ok(await _downtimeReportService.GetOperatorsAsync(ct));
 
     /// <summary>
     /// Отчёт "Активы цеха"
@@ -198,7 +210,8 @@ public class ReportsController : ControllerBase
                 "materials" => await _materialReportService.GetAsync(
                     DateOnly.FromDateTime(request.DateFrom), DateOnly.FromDateTime(request.DateTo), HttpContext.RequestAborted),
                 "downtimes" => await _downtimeReportService.GetExportAsync(
-                    new DowntimeReportFilter(request.DateFrom, request.DateTo, request.ImmIds, request.Archive),
+                    new DowntimeReportFilter(request.DateFrom, request.DateTo, request.ImmIds, request.Archive,
+                        request.OperatorIds, request.WithoutOperator),
                     HttpContext.RequestAborted),
                 _ => throw new ArgumentException("Неизвестный тип отчёта")
             };

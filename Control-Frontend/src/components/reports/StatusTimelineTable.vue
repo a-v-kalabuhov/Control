@@ -21,6 +21,8 @@
         :ref="setTableRef(g.immId)"
         :data="g.rows"
         highlight-current-row
+        :row-class-name="({ row }) => (row.type === 'Downtime' ? 'cursor-pointer' : '')"
+        @row-click="(row) => openJournal(g.immId, row)"
         stripe
         size="small"
         style="width: 100%"
@@ -29,7 +31,15 @@
           <template #default="{ row }">
             <span class="flex items-center gap-2">
               <span class="inline-block w-3 h-3 rounded" :style="{ background: meta(row.type).hex }"></span>
-              {{ meta(row.type).label }}
+              <router-link
+                v-if="row.type === 'Downtime'"
+                :to="journalSpanLink(g.immId, row.start, row.end)"
+                title="Открыть в журнале простоев"
+                class="text-blue-600 hover:underline"
+                data-test="journal-link"
+                @click.stop
+              >{{ meta(row.type).label }}</router-link>
+              <template v-else>{{ meta(row.type).label }}</template>
             </span>
           </template>
         </el-table-column>
@@ -61,6 +71,8 @@
 
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
+import { journalSpanLink } from '@/utils/journalLink'
 import { REPORT_STATUS } from '@/constants/effectiveStatus'
 import { buildStatusRows, summarizeStatusRows, isCutAtNow, formatDuration, formatPoint, findEpisodeIndex, NO_REASON_LABEL } from '@/utils/statusRows'
 
@@ -72,6 +84,11 @@ const props = defineProps({
   periodEnd: { type: String, required: true },
   timeZone: { type: String, required: true } // пояс завода, как на диаграмме
 })
+
+const router = useRouter()
+const openJournal = (immId, row) => {
+  if (row.type === 'Downtime') router.push(journalSpanLink(immId, row.start, row.end))
+}
 
 const meta = (type) => REPORT_STATUS[type] ?? REPORT_STATUS.NoData
 

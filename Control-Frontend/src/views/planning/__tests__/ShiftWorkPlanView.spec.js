@@ -148,7 +148,6 @@ describe('ShiftWorkPlanView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('План работ на смену')
     expect(wrapper.text()).toContain('ТПА-1')
     expect(wrapper.text()).toContain('ТПА-2')
     expect(wrapper.text()).not.toContain('ТПА-ДРУГОЙ')

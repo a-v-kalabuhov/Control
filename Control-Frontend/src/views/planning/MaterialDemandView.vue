@@ -1,27 +1,7 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Потребность в сырье</h2>
-        <p class="text-gray-600 mt-1">Сколько пластиков и красителей понадобится по плану заданий, кг</p>
-      </div>
-      <div class="flex gap-2">
-        <el-button
-          v-for="format in EXPORTS"
-          :key="format.type"
-          :loading="exporting === format.type"
-          :disabled="!demand || isStale || !!exporting"
-          :data-test="`export-${format.type}`"
-          @click="exportFile(format)"
-        >
-          <el-icon class="mr-1"><Download /></el-icon>
-          {{ format.label }}
-        </el-button>
-      </div>
-    </div>
-
-    <el-card class="mb-4">
-      <el-form :inline="true" class="demand-filters">
+    <PageToolbar>
+      <el-form :inline="true">
         <el-form-item label="Период">
           <el-date-picker
             v-model="dateRange"
@@ -51,7 +31,23 @@
           </el-radio-group>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>Сколько пластиков и красителей понадобится по плану заданий, кг</template>
+      <template #actions>
+        <div class="flex gap-2">
+          <el-button
+            v-for="format in EXPORTS"
+            :key="format.type"
+            :loading="exporting === format.type"
+            :disabled="!demand || isStale || !!exporting"
+            :data-test="`export-${format.type}`"
+            @click="exportFile(format)"
+          >
+            <el-icon class="mr-1"><Download /></el-icon>
+            {{ format.label }}
+          </el-button>
+        </div>
+      </template>
+    </PageToolbar>
 
     <el-alert
       v-if="isStale"
@@ -74,7 +70,7 @@
         <el-empty v-else-if="!rows.length" description="На этот период потребности в сырье нет" />
         <el-card v-else>
           <!-- key: при смене вида столбцов el-table иначе смешивает старые и новые -->
-          <el-table :key="columnMode" :data="rows" row-key="key" :row-class-name="rowClass" style="width: 100%">
+          <el-table :key="columnMode" border :data="rows" row-key="key" :row-class-name="rowClass" style="width: 100%">
             <el-table-column label="Материал" min-width="220" fixed>
               <template #default="{ row }">
                 <div>{{ row.label }}</div>
@@ -124,6 +120,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { planningApi } from '@/api/planning'
@@ -208,12 +205,6 @@ const openTask = async (taskId) => {
 </script>
 
 <style scoped>
-.demand-filters {
-  @apply flex flex-wrap gap-y-3;
-}
-.demand-filters :deep(.el-form-item) {
-  @apply mb-0;
-}
 :deep(.demand-header) {
   --el-table-tr-bg-color: var(--el-fill-color-light);
 }

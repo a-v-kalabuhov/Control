@@ -14,6 +14,7 @@ public static class DowntimeReportExcel
     private const string NoReason = "Причина не указана";
     private const string NotAssigned = "Не назначен";
     private const string Running = "Идёт";
+    private const string PercentFormat = "0.0%";
     private const string HoursFormat = "#,##0.00";
     private const string DateTimeFormat = "dd.MM.yyyy HH:mm";
     private const int HeaderRow = 6;
@@ -32,23 +33,25 @@ public static class DowntimeReportExcel
     private static void WriteReasons(IXLWorksheet sheet, DowntimeReportExport export)
     {
         WriteTitle(sheet, export);
-        WriteHeader(sheet, "Причина", "Часы", "Простоев");
+        WriteHeader(sheet, "Причина", "Часы", "Доля", "Простоев");
 
         var row = HeaderRow + 1;
         foreach (var reason in export.Summary.Reasons)
         {
             sheet.Cell(row, 1).Value = reason.ReasonName ?? NoReason;
             WriteHours(sheet.Cell(row, 2), reason.Seconds);
-            sheet.Cell(row++, 3).Value = reason.EventCount;
+            WriteShare(sheet.Cell(row, 3), reason.Seconds, export.Summary.Seconds);
+            sheet.Cell(row++, 4).Value = reason.EventCount;
         }
 
         sheet.Cell(row, 1).Value = "Итого";
         WriteHours(sheet.Cell(row, 2), export.Summary.Seconds);
-        sheet.Cell(row, 3).Value = export.Summary.EventCount;
+        WriteShare(sheet.Cell(row, 3), export.Summary.Seconds, export.Summary.Seconds);
+        sheet.Cell(row, 4).Value = export.Summary.EventCount;
         sheet.Row(row).Style.Font.Bold = true;
 
         // Ширина — по таблице: строки шапки колонки не растягивают.
-        sheet.Columns(1, 3).AdjustToContents(HeaderRow, row);
+        sheet.Columns(1, 4).AdjustToContents(HeaderRow, row);
     }
 
     private static void WriteDowntimes(IXLWorksheet sheet, DowntimeReportExport export)
@@ -94,6 +97,8 @@ public static class DowntimeReportExcel
             $"Сформирован: {generated:dd.MM.yyyy HH:mm}");
         sheet.Cell(4, 1).Value = string.Create(CultureInfo.InvariantCulture,
             $"Время: {export.TimeZone.Id} (UTC{sign}{offset:hh\\:mm})");
+        if (export.Operators is { } operators)
+            sheet.Cell(5, 1).Value = $"Литейщики: {operators}";
     }
 
     private static void WriteHeader(IXLWorksheet sheet, params string[] titles)
@@ -109,6 +114,13 @@ public static class DowntimeReportExcel
     {
         cell.Value = seconds / 3600.0;
         cell.Style.NumberFormat.Format = HoursFormat;
+    }
+
+    /// <summary>Доля от общего времени простоев отчёта.</summary>
+    private static void WriteShare(IXLCell cell, long seconds, long total)
+    {
+        cell.Value = total == 0 ? 0 : (double)seconds / total;
+        cell.Style.NumberFormat.Format = PercentFormat;
     }
 
     private static void WriteTime(IXLCell cell, DateTime utc, TimeZoneInfo zone)

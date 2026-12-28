@@ -169,7 +169,7 @@
       </header>
 
       <!-- Контент страницы -->
-      <main class="p-6">
+      <main class="page-content p-6">
         <LicenseWarningBanner v-if="showsLicenseWarning" />
         <router-view />
       </main>

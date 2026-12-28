@@ -37,6 +37,11 @@ export function parseReportFilters(query, imms) {
 }
 
 // immIds — результат selectedIdsParam: undefined означает «все ТПА режима».
-export function reportFiltersQuery({ dateFrom, dateTo, archive, immIds }) {
-  return { dateFrom, dateTo, archive, ...(immIds && { immIds }) }
+export function reportFiltersQuery({ dateFrom, dateTo, archive, immIds, operatorIds, withoutOperator }) {
+  return {
+    dateFrom, dateTo, archive,
+    ...(immIds && { immIds }),
+    ...(operatorIds && { operatorIds }),
+    ...(withoutOperator && { withoutOperator: 'true' })
+  }
 }

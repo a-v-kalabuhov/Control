@@ -1,20 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Справочник типов изделий</h2>
-        <p class="text-gray-600 mt-1">Номенклатура: типы изделий и их изделия</p>
-      </div>
-      <div class="flex gap-2">
-        <el-button @click="importDialogVisible = true">Импорт Excel</el-button>
-        <el-button type="primary" @click="showCreateModal">
-          <el-icon class="mr-1"><Plus /></el-icon>
-          Добавить тип изделия
-        </el-button>
-      </div>
-    </div>
-
-    <el-card class="mb-4">
+    <PageToolbar>
       <el-form :inline="true" :model="filters">
         <el-form-item label="Поиск">
           <el-input v-model="filters.search" placeholder="Артикул или наименование" clearable />
@@ -75,7 +61,17 @@
           <el-button type="primary" @click="loadItems">Применить</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>Номенклатура: типы изделий и их изделия</template>
+      <template #actions>
+        <div class="flex gap-2">
+          <el-button @click="importDialogVisible = true">Импорт Excel</el-button>
+          <el-button type="primary" @click="showCreateModal">
+            <el-icon class="mr-1"><Plus /></el-icon>
+            Добавить тип изделия
+          </el-button>
+        </div>
+      </template>
+    </PageToolbar>
 
     <el-table :data="sortedTypes" stripe style="width: 100%" v-loading="loading" row-key="id">
       <el-table-column type="expand">
@@ -315,6 +311,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Box } from '@element-plus/icons-vue'
 import { productTypesApi } from '@/api/productTypes'

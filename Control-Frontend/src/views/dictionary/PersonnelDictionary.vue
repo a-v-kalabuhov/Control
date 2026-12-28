@@ -1,18 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Справочник персонала</h2>
-        <p class="text-gray-600 mt-1">Управление персоналом и доступом в систему</p>
-      </div>
-      <el-button type="primary" @click="showCreateModal">
-        <el-icon class="mr-1"><Plus /></el-icon>
-        Добавить сотрудника
-      </el-button>
-    </div>
-
-    <!-- Фильтры -->
-    <el-card class="mb-4">
+    <PageToolbar>
       <el-form :inline="true" :model="filters">
         <el-form-item label="Поиск">
           <el-input v-model="filters.search" placeholder="ФИО или табельный номер" clearable />
@@ -38,7 +26,14 @@
           <el-button type="primary" @click="loadPersonnel">Применить</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>Управление персоналом и доступом в систему</template>
+      <template #actions>
+        <el-button type="primary" @click="showCreateModal">
+          <el-icon class="mr-1"><Plus /></el-icon>
+          Добавить сотрудника
+        </el-button>
+      </template>
+    </PageToolbar>
 
     <!-- Таблица персонала -->
     <el-table :data="personnelList" stripe style="width: 100%" v-loading="loading">
@@ -145,6 +140,7 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { personnelApi } from '@/api/personnel'
 import { usePermissions } from '@/composables/usePermissions'

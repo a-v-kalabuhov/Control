@@ -27,20 +27,30 @@
       </div>
 
       <!-- Обычная таблица: в группе бывают тысячи строк, el-table на них медленный -->
-      <table v-if="!collapsed.has(imm.immId)" class="w-full text-sm mt-1">
+      <table v-if="!collapsed.has(imm.immId)" class="page-sticky-head w-full text-sm mt-1">
         <thead>
           <tr class="text-left text-gray-500 border-b">
             <th class="py-1 pr-4 font-medium w-32">Начало</th>
             <th class="py-1 pr-4 font-medium w-32">Конец</th>
             <th
               class="py-1 pr-4 font-medium w-32 cursor-help"
-              title="Часть простоя внутри периода. Время, занятое другой записью журнала, не повторяется"
+              :title="periodPartHint"
             >В периоде</th>
             <th class="py-1 font-medium">Литейщики</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="e in imm.events" :key="e.id" class="border-b border-gray-100">
+          <tr
+            v-for="e in imm.events"
+            :key="e.id"
+            class="border-b border-gray-100 cursor-pointer hover:bg-blue-50 focus:bg-blue-50"
+            role="link"
+            tabindex="0"
+            title="Открыть в журнале простоев"
+            data-test="downtime-row"
+            @click="openJournal(imm.immId, e)"
+            @keydown.enter="openJournal(imm.immId, e)"
+          >
             <td class="py-1 pr-4 tabular-nums">{{ formatTime(e.startTime) }}</td>
             <td class="py-1 pr-4 tabular-nums">{{ e.endTime ? formatTime(e.endTime) : 'Идёт' }}</td>
             <td class="py-1 pr-4 tabular-nums">{{ formatPeriodPart(e.seconds) }}</td>
@@ -53,8 +63,10 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
+import { journalEventLink } from '@/utils/journalLink'
 import { formatHours, formatPeriodPart, formatDowntimeCount, reasonLabel } from '@/utils/downtimeReport'
 
 const props = defineProps({
@@ -63,8 +75,17 @@ const props = defineProps({
   // ответ API деталей причины
   details: { type: Object, required: true },
   // { dateFrom, dateTo } сформированного отчёта
-  period: { type: Object, required: true }
+  period: { type: Object, required: true },
+  // отчёт отобран по литейщикам: время — только их
+  byOperator: { type: Boolean, default: false }
 })
+
+const router = useRouter()
+const openJournal = (immId, event) => router.push(journalEventLink(immId, event))
+
+const periodPartHint = computed(() =>
+  'Часть простоя внутри периода. Время, занятое другой записью журнала, не повторяется' +
+  (props.byOperator ? '. Засчитано только время выбранных литейщиков' : ''))
 
 // Все ТПА раскрыты, пока их не свернули
 const collapsed = ref(new Set())

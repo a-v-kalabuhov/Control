@@ -1,23 +1,7 @@
 <template>
   <div>
-    <!-- Заголовок -->
-    <div class="mb-6 flex items-center justify-between">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Анализ простоев</h2>
-        <p class="text-gray-600 mt-1">Часы и число простоев за период</p>
-      </div>
-      <div class="flex gap-2">
-        <el-button @click="goBack">Назад</el-button>
-        <el-button type="success" @click="exportExcel" :loading="exporting" :disabled="!canLoad" data-test="export-excel">
-          <el-icon class="mr-1"><Download /></el-icon>
-          Excel
-        </el-button>
-      </div>
-    </div>
-
-    <!-- Фильтры -->
-    <el-card class="mb-4">
-      <el-form :inline="true" class="report-filters">
+    <PageToolbar>
+      <el-form :inline="true">
         <el-form-item label="Период">
           <el-date-picker
             v-model="dateRange"
@@ -55,13 +39,44 @@
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="Литейщики">
+          <el-select
+            v-model="selectedOperators"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            filterable
+            clearable
+            placeholder="Все"
+            class="w-64"
+            data-test="operator-filter"
+          >
+            <el-option label="Не назначен" :value="NO_OPERATOR" />
+            <el-option
+              v-for="o in operators"
+              :key="o.id"
+              :label="o.isActive ? o.fullName : `${o.fullName} (архив)`"
+              :value="o.id"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-tooltip :disabled="selectedImmIds.length > 0" content="Выберите ТПА" placement="top">
-            <el-button type="primary" @click="loadReport" :disabled="!canLoad" data-test="load-report">Сформировать</el-button>
+            <el-button type="primary" @click="loadReport()" :disabled="!canLoad" data-test="load-report">Сформировать</el-button>
           </el-tooltip>
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #description>Часы и число простоев за период</template>
+      <template #actions>
+        <div class="flex gap-2">
+          <el-button @click="goBack">Назад</el-button>
+          <el-button type="success" @click="exportExcel" :loading="exporting" :disabled="!canLoad" data-test="export-excel">
+            <el-icon class="mr-1"><Download /></el-icon>
+            Excel
+          </el-button>
+        </div>
+      </template>
+    </PageToolbar>
 
     <!-- Отчёт сформирован с другими фильтрами -->
     <el-alert
@@ -82,6 +97,9 @@
           </p>
           <p class="text-sm text-gray-500 mb-3">
             Часы взяты из журнала простоев и могут отличаться от «Производительности оборудования»
+            <span v-if="byOperator" class="block" data-test="operator-note">
+              Засчитано только время, когда на ТПА были назначены выбранные литейщики
+            </span>
           </p>
           <el-empty v-if="summary.reasons.length === 0" description="Нет простоев за период" />
           <DowntimeReasonBars v-else :reasons="summary.reasons" :active-key="activeKey" @select="selectReason" />
@@ -98,6 +116,7 @@
             :reason="activeReason"
             :details="details"
             :period="period"
+            :by-operator="byOperator"
           />
         </el-card>
       </template>
@@ -107,6 +126,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useReportsStore } from '@/stores/reports'
@@ -128,6 +148,15 @@ const archiveMode = ref('exclude')
 const allImms = ref([])
 const selectedImmIds = ref([])
 
+// Литейщики: пусто — без отбора. «Не назначен» — время, когда на ТПА никого не было.
+const NO_OPERATOR = 'none'
+const operators = ref([])
+const selectedOperators = ref([])
+const operatorParams = () => ({
+  operatorIds: selectedOperators.value.filter(id => id !== NO_OPERATOR),
+  withoutOperator: selectedOperators.value.includes(NO_OPERATOR)
+})
+
 const hasArchived = computed(() => allImms.value.some(i => !i.isActive))
 const immOptions = computed(() => immOptionsFor(allImms.value, archiveMode.value))
 const selectAll = () => {
@@ -140,13 +169,16 @@ const requestParams = () => ({
   dateFrom: dateRange.value[0],
   dateTo: dateRange.value[1],
   immIds: selectedIdsParam(selectedImmIds.value, immOptions.value),
-  archive: archiveMode.value
+  archive: archiveMode.value,
+  ...(operatorParams().operatorIds.length && { operatorIds: operatorParams().operatorIds }),
+  ...(operatorParams().withoutOperator && { withoutOperator: true })
 })
 
 const filtersKey = () => JSON.stringify({
   dateRange: dateRange.value,
   archive: archiveMode.value,
-  immIds: [...selectedImmIds.value].sort()
+  immIds: [...selectedImmIds.value].sort(),
+  operators: [...selectedOperators.value].sort()
 })
 
 const loading = ref(false)
@@ -156,6 +188,8 @@ const appliedParams = ref(null)
 const appliedFiltersKey = ref(null)
 const isStale = computed(() => summary.value !== null && appliedFiltersKey.value !== filtersKey())
 const period = computed(() => ({ dateFrom: appliedParams.value.dateFrom, dateTo: appliedParams.value.dateTo }))
+
+const byOperator = computed(() => !!(appliedParams.value?.operatorIds || appliedParams.value?.withoutOperator))
 
 const activeReason = ref(null)
 const activeKey = computed(() => (activeReason.value ? reasonKey(activeReason.value) : null))
@@ -178,6 +212,11 @@ onUnmounted(() => {
   detailsRequest++
 })
 
+// Адрес повторяет отчёт и раскрытую причину: «Назад» из журнала возвращает их же
+const saveAddress = (params) => router.replace({
+  query: { ...reportFiltersQuery(params), ...(activeKey.value && { reason: activeKey.value }) }
+})
+
 const closeDetails = () => {
   detailsRequest++
   activeReason.value = null
@@ -186,13 +225,14 @@ const closeDetails = () => {
   detailsError.value = false
 }
 
-const loadReport = async () => {
+// openReason — ключ причины, которую раскрыть после загрузки (из адреса)
+const loadReport = async (openReason = null) => {
   if (!canLoad.value) return
   const request = ++reportRequest
   const params = requestParams()
   const key = filtersKey()
-  router.replace({ query: reportFiltersQuery(params) })
   closeDetails()
+  if (!openReason) saveAddress(params)
   summary.value = null
   loading.value = true
   try {
@@ -201,6 +241,9 @@ const loadReport = async () => {
     appliedParams.value = params
     appliedFiltersKey.value = key
     summary.value = data
+    const reason = openReason && data.reasons.find(r => reasonKey(r) === openReason)
+    if (reason) selectReason(reason)
+    else if (openReason) saveAddress(params)
   } catch {
     if (request === reportRequest) ElMessage.error('Ошибка загрузки отчёта')
   } finally {
@@ -230,12 +273,16 @@ const loadDetails = async () => {
 }
 
 const selectReason = (reason) => {
-  if (reasonKey(reason) === activeKey.value) return closeDetails()
-  activeReason.value = reason
-  loadDetails()
+  if (reasonKey(reason) === activeKey.value) closeDetails()
+  else {
+    activeReason.value = reason
+    loadDetails()
+  }
+  saveAddress(appliedParams.value)
 }
 
 onMounted(async () => {
+  const operatorsLoaded = reportsApi.getDowntimeOperators().then(r => r.data).catch(() => null)
   let imms
   try {
     const { data } = await immApi.getList()
@@ -244,6 +291,7 @@ onMounted(async () => {
     if (!left) ElMessage.error('Ошибка загрузки списка ТПА')
     return
   }
+  const loadedOperators = await operatorsLoaded
   // Пользователь ушёл, пока грузился список: запись адреса вернула бы его назад
   if (left) return
   allImms.value = imms
@@ -251,8 +299,16 @@ onMounted(async () => {
   dateRange.value = filters.dateRange
   archiveMode.value = filters.archive
   selectedImmIds.value = filters.immIds
-  await loadReport()
+  if (!loadedOperators) ElMessage.error('Ошибка загрузки списка литейщиков')
+  operators.value = loadedOperators ?? []
+  selectedOperators.value = parseOperators(route.query, operators.value)
+  await loadReport(typeof route.query.reason === 'string' ? route.query.reason : null)
 })
+
+const parseOperators = (query, list) => [
+  ...(query.withoutOperator === 'true' ? [NO_OPERATOR] : []),
+  ...[query.operatorIds].flat().filter(id => list.some(o => o.id === id))
+]
 
 const exporting = ref(false)
 
@@ -271,14 +327,6 @@ const goBack = () => {
 </script>
 
 <style scoped>
-/* Отступ под полями = отступу над ними (padding карточки); при переносе строк — row-gap */
-.report-filters {
-  @apply flex flex-wrap gap-y-3;
-}
-.report-filters :deep(.el-form-item) {
-  @apply mb-0;
-}
-
 /* Показанный отчёт не соответствует текущим фильтрам */
 .stale-report {
   opacity: 0.5;

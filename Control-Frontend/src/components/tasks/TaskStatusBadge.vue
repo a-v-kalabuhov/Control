@@ -1,16 +1,12 @@
 <template>
-  <el-tag 
-    :type="tagType" 
-    :effect="effect"
-    size="small"
-    class="font-medium"
-  >
+  <el-tag size="small" class="task-status font-medium" :style="{ '--c': taskStatusHex(status) }">
     {{ label }}
   </el-tag>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { TASK_STATUS_LABELS, taskStatusHex } from '@/constants/taskStatus'
 
 const props = defineProps({
   status: {
@@ -20,41 +16,13 @@ const props = defineProps({
   }
 })
 
-const statusConfig = {
-  Planned: {
-    label: 'Планируется',
-    type: 'info',
-    effect: 'plain'
-  },
-  Issued: {
-    label: 'Выдано',
-    type: 'primary',
-    effect: 'light'
-  },
-  Setup: {
-    label: 'Наладка',
-    type: 'warning',
-    effect: 'plain'
-  },
-  InProgress: {
-    label: 'В работе',
-    type: 'warning',
-    effect: 'light'
-  },
-  Completed: {
-    label: 'Выполнено',
-    type: 'success',
-    effect: 'light'
-  },
-  Closed: {
-    label: 'Закрыто',
-    type: 'info',
-    effect: 'plain'
-  }
-}
-
-const config = computed(() => statusConfig[props.status] || statusConfig.Planned)
-const tagType = computed(() => config.value.type)
-const effect = computed(() => config.value.effect)
-const label = computed(() => config.value.label)
+const label = computed(() => TASK_STATUS_LABELS[props.status] ?? props.status)
 </script>
+
+<style scoped>
+.task-status {
+  border-color: color-mix(in srgb, var(--c) 60%, white);
+  background: color-mix(in srgb, var(--c) 15%, white);
+  color: color-mix(in srgb, var(--c) 45%, black);
+}
+</style>

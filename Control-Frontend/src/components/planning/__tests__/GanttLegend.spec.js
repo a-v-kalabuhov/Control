@@ -1,16 +1,35 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import GanttLegend from '../GanttLegend.vue'
-import { GANTT_STATUS_COLORS } from '@/utils/planningBoard'
-import { TASK_STATUS_LABELS } from '@/constants/taskStatus'
+import { TASK_STATUS_LABELS, TASK_STATUS_HEX } from '@/constants/taskStatus'
 
 const items = (w) => w.findAll('[data-test="legend-item"]')
 
 describe('GanttLegend', () => {
+  afterEach(() => {
+    document.cookie = 'gantt_legend_collapsed_v1=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+  })
+
+  it('сворачивается и разворачивается, выбор сохраняется до следующего открытия', async () => {
+    const w = mount(GanttLegend)
+    const toggle = w.find('[data-test="legend-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+
+    await toggle.trigger('click')
+    expect(items(w)).toHaveLength(0)
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+
+    const reopened = mount(GanttLegend)
+    expect(items(reopened)).toHaveLength(0)
+    await reopened.find('[data-test="legend-toggle"]').trigger('click')
+    expect(items(reopened).length).toBeGreaterThan(0)
+    expect(items(mount(GanttLegend)).length).toBeGreaterThan(0)
+  })
+
   it('показывает каждый статус его цветом на диаграмме', () => {
     const w = mount(GanttLegend)
-    for (const [status, color] of Object.entries(GANTT_STATUS_COLORS)) {
+    for (const [status, color] of Object.entries(TASK_STATUS_HEX)) {
       const item = items(w).find(i => i.text() === TASK_STATUS_LABELS[status])
       expect(item, status).toBeTruthy()
       expect(item.find('.legend__swatch').element.style.getPropertyValue('--c')).toBe(color)

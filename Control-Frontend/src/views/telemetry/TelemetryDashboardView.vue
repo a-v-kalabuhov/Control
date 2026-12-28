@@ -1,7 +1,6 @@
 <template>
-  <div class="p-4 space-y-4">
-    <!-- Фильтры -->
-    <div class="bg-white rounded-lg shadow-sm border p-4 space-y-3">
+  <div class="space-y-4">
+    <PageToolbar>
       <div class="flex flex-wrap items-center gap-4">
         <el-button v-if="showBack" size="small" @click="goBack">
           <el-icon class="mr-1"><ArrowLeft /></el-icon>
@@ -64,9 +63,12 @@
           </div>
         </template>
       </div>
+    </PageToolbar>
 
+    <!-- Список сигналов бывает длинным, поэтому он не в закреплённой панели -->
+    <div v-if="immId" class="bg-white rounded-lg shadow-sm border p-4 space-y-3">
       <!-- Сигналы -->
-      <div v-if="immId" class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <span class="text-sm text-gray-600">Сигналы:</span>
         <el-checkbox-group v-model="selected" @change="onSelectionChange">
           <el-checkbox v-for="s in availableSignals" :key="s.parameterName" :value="s.parameterName">
@@ -75,7 +77,7 @@
         </el-checkbox-group>
       </div>
 
-      <div v-if="immId && truncated" class="text-sm text-amber-600">
+      <div v-if="truncated" class="text-sm text-amber-600">
         Показаны не все точки — сузьте период.
       </div>
     </div>
@@ -117,6 +119,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import PageToolbar from '@/components/common/PageToolbar.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'

@@ -1,8 +1,5 @@
 <template>
   <div>
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-800">Настройки</h2>
-    </div>
 
     <el-card class="mb-6">
       <template #header>

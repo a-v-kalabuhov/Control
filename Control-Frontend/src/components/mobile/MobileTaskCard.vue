@@ -1,7 +1,7 @@
 <template>
   <div 
-    class="mobile-task-card cursor-pointer active:scale-98 transition-transform"
-    :class="statusBorderClass"
+    class="mobile-task-card border-l-4 cursor-pointer active:scale-98 transition-transform"
+    :style="{ borderLeftColor: taskStatusHex(task.status) }"
     @click="$emit('click', task)"
   >
     <!-- Статус -->
@@ -117,6 +117,7 @@ import { computed } from 'vue'
 import MobileStatusBadge from './MobileStatusBadge.vue'
 import { formatPlannedStart, isPlannedStartOverdue, isPlannedStartToday } from '@/utils/plannedStart'
 import { formatDuration } from '@/utils/taskPlan'
+import { taskStatusHex } from '@/constants/taskStatus'
 import { productSecondary } from '@/utils/productLabel'
 
 const props = defineProps({
@@ -145,18 +146,6 @@ const progressColor = computed(() => {
   if (progressPercent.value >= 75) return 'text-blue-600'
   if (progressPercent.value >= 50) return 'text-yellow-600'
   return 'text-red-600'
-})
-
-const statusBorderClass = computed(() => {
-  const classes = {
-    Planned: 'border-l-4 border-gray-400',
-    Issued: 'border-l-4 border-blue-500',
-    Setup: 'border-l-4 border-orange-500',
-    InProgress: 'border-l-4 border-yellow-500',
-    Completed: 'border-l-4 border-green-500',
-    Closed: 'border-l-4 border-gray-400'
-  }
-  return classes[props.task.status] || 'border-l-4 border-gray-400'
 })
 
 const planQuantity = computed(() => props.task.planQuantity || 0)

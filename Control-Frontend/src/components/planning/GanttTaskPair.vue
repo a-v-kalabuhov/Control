@@ -1,7 +1,8 @@
 <template>
   <div
     v-if="layout"
-    :class="['pair', conflictKind && `pair--conflict-${conflictKind.toLowerCase()}`]"
+    :class="['pair', conflictKind && `pair--conflict-${conflictKind.toLowerCase()}`, highlighted && 'pair--highlighted']"
+    :data-task-id="item.task.id"
     :data-conflict="conflictKind || undefined"
     :style="{ left: layout.box.leftPct + '%', width: layout.box.widthPct + '%', '--c': color }"
     :title="title"
@@ -16,7 +17,7 @@
         :data-kind="`plan-${s.kind}`"
       ></div>
       <span class="label">
-        {{ label }}<span v-for="m in planMarks" :key="m.text" class="mark"> · {{ m.text }}</span>
+        {{ label }} <span v-for="m in planMarks" :key="m.text" class="mark">{{ m.text }}</span>
       </span>
     </div>
     <div class="row row--fact">
@@ -28,7 +29,7 @@
         :data-kind="`fact-${s.kind}`"
       ></div>
       <span v-if="factMarks.length" class="label">
-        <span v-for="m in factMarks" :key="m.text" class="mark">{{ m.text }} </span>
+        <span v-for="m in factMarks" :key="m.text" class="mark">{{ m.text }}</span>
       </span>
     </div>
   </div>
@@ -37,18 +38,20 @@
 <script setup>
 import { computed } from 'vue'
 import { worstKind } from '@/utils/planConflicts'
-import { pairLayout, boardMarks, planLabel, tooltipLines, GANTT_STATUS_COLORS } from '@/utils/planningBoard'
+import { pairLayout, boardMarks, planLabel, tooltipLines } from '@/utils/planningBoard'
+import { taskStatusHex } from '@/constants/taskStatus'
 
 const props = defineProps({
   item: { type: Object, required: true },
   from: { type: Date, required: true },
   to: { type: Date, required: true },
-  now: { type: Date, required: true }
+  now: { type: Date, required: true },
+  highlighted: { type: Boolean, default: false } // участник выбранного конфликта
 })
 defineEmits(['select'])
 
 const layout = computed(() => pairLayout(props.item, props.from, props.to, props.now))
-const color = computed(() => GANTT_STATUS_COLORS[props.item.task.status] ?? '#909399')
+const color = computed(() => taskStatusHex(props.item.task.status))
 const conflictKind = computed(() => worstKind(props.item.conflicts))
 const marks = computed(() => boardMarks(props.item))
 const planMarks = computed(() => marks.value.filter(m => m.row === 'plan'))
@@ -84,5 +87,12 @@ const title = computed(() => tooltipLines(props.item).join('\n'))
   color: #303133;
   pointer-events: none;
 }
-.mark { color: #f56c6c; font-weight: 600; }
+.mark {
+  margin-right: 4px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 90%);
+  color: #b91c1c;
+  font-weight: 600;
+}
 </style>

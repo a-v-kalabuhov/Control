@@ -3,6 +3,9 @@ namespace Control.Core.Policies;
 /// <summary>Запись журнала простоев с настоящими границами; <paramref name="End"/> — null, пока простой идёт.</summary>
 public sealed record DowntimeRecord(Guid Id, DateTime Start, DateTime? End, bool HasReason);
 
+/// <summary>Отрезок времени, доставшийся записи <paramref name="Id"/>.</summary>
+public readonly record struct DowntimeSegment(Guid Id, DateTime Start, DateTime End);
+
 /// <summary>Делит время окна между записями одного ТПА: каждый момент достаётся одной записи.</summary>
 public static class DowntimeAllocation
 {
@@ -12,6 +15,23 @@ public static class DowntimeAllocation
     /// окна, поэтому сумма по записям равна длине их объединения, округлённой так же (точно — при целых секундах).
     /// </summary>
     public static IReadOnlyDictionary<Guid, long> CountedSeconds(
+        IReadOnlyCollection<DowntimeRecord> records, DateTime fromUtc, DateTime toUtc)
+    {
+        var result = new Dictionary<Guid, long>();
+        foreach (var segment in Segments(records, fromUtc, toUtc))
+        {
+            var seconds = Offset(segment.End, fromUtc) - Offset(segment.Start, fromUtc);
+            if (seconds > 0)
+                result[segment.Id] = result.GetValueOrDefault(segment.Id) + seconds;
+        }
+        return result;
+    }
+
+    /// <summary>Целые секунды от начала окна — общее округление всех расчётов отчёта.</summary>
+    internal static long Offset(DateTime at, DateTime fromUtc) => (long)Math.Floor((at - fromUtc).TotalSeconds);
+
+    /// <summary>Непересекающиеся отрезки окна [fromUtc, toUtc) по порядку, каждый — у записи-победителя.</summary>
+    public static IReadOnlyList<DowntimeSegment> Segments(
         IReadOnlyCollection<DowntimeRecord> records, DateTime fromUtc, DateTime toUtc)
     {
         var bounds = new List<(DateTime At, bool IsStart, (DowntimePriority Priority, Guid Id) Key)>(records.Count * 2);
@@ -28,19 +48,13 @@ public static class DowntimeAllocation
         }
         bounds.Sort((a, b) => a.At.CompareTo(b.At));
 
-        long Offset(DateTime t) => (long)Math.Floor((t - fromUtc).TotalSeconds);
-
-        var result = new Dictionary<Guid, long>();
+        var result = new List<DowntimeSegment>();
         var active = new SortedSet<(DowntimePriority Priority, Guid Id)>();
         var previous = fromUtc;
         foreach (var (at, isStart, key) in bounds)
         {
             if (at > previous && active.Count > 0)
-            {
-                var seconds = Offset(at) - Offset(previous);
-                if (seconds > 0)
-                    result[active.Max.Id] = result.GetValueOrDefault(active.Max.Id) + seconds;
-            }
+                result.Add(new DowntimeSegment(active.Max.Id, previous, at));
             previous = at;
 
             if (isStart)

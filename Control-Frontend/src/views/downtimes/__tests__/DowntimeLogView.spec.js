@@ -77,6 +77,8 @@ describe('DowntimeLogView', () => {
     downtimeApi.updateEvent.mockResolvedValue({ data: event({ reasonId: 'r1', reasonName: 'Нет материала' }) })
     vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
+    vi.spyOn(ElMessage, 'info').mockImplementation(() => {})
+    Element.prototype.scrollIntoView = vi.fn()
   })
 
   it('без query: сегодня, все ТПА, причина любая', async () => {
@@ -91,6 +93,40 @@ describe('DowntimeLogView', () => {
     const w = await open()
     expect(w.vm.filters).toEqual({ dateRange: ['2026-12-01', '2026-12-05'], immId: '1', withoutReason: true })
     expect(lastParams()).toEqual({ ...bounds('2026-12-01', '2026-12-05'), immId: '1', withoutReason: true })
+  })
+
+  const highlighted = w => w.findAll('.journal-target').map(r => r.text().includes('02:00') ? 'e2' : 'e1')
+  const two = [
+    event({ startTime: '2026-12-21T01:00:00', endTime: '2026-12-21T01:30:00' }),
+    event({ id: 'e2', startTime: '2026-12-21T02:00:00', endTime: null })
+  ]
+
+  it('eventId из адреса: запись подсвечена и прокручена в видимую область; «Найти» снимает подсветку', async () => {
+    downtimeApi.getEvents.mockResolvedValue({ data: two })
+    route.query = { dateFrom: '2026-12-21', dateTo: '2026-12-21', immId: '1', eventId: 'e2' }
+    const w = await open()
+    expect(highlighted(w)).toEqual(['e2'])
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(ElMessage.info).not.toHaveBeenCalled()
+
+    await button(w, 'Найти').trigger('click')
+    await flushPromises()
+    expect(highlighted(w)).toEqual([])
+  })
+
+  it('отрезок из адреса: подсвечены все пересекающиеся записи, в том числе идущая', async () => {
+    downtimeApi.getEvents.mockResolvedValue({ data: two })
+    const span = (a, b) => ({ spanFrom: new Date(a).toISOString(), spanTo: new Date(b).toISOString() })
+    route.query = span('2026-12-21T01:10:00', '2026-12-21T03:00:00')
+    expect(highlighted(await open())).toEqual(['e1', 'e2'])
+    route.query = span('2026-12-21T02:30:00', '2026-12-21T03:00:00')
+    expect(highlighted(await open())).toEqual(['e2'])
+  })
+
+  it('записи нет — сообщение', async () => {
+    route.query = { eventId: 'нет такой' }
+    await open()
+    expect(ElMessage.info).toHaveBeenCalledWith('В журнале нет записи об этом простое')
   })
 
   it('неверные даты в адресе — сегодня', async () => {

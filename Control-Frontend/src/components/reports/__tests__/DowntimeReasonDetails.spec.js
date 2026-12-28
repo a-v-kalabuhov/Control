@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import dayjs from 'dayjs'
-import DowntimeReasonDetails from '../DowntimeReasonDetails.vue'
+
+const push = vi.fn()
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+const { default: DowntimeReasonDetails } = await import('../DowntimeReasonDetails.vue')
 
 const reason = { reasonId: 'r1', reasonName: 'Нет материала', seconds: 1, eventCount: 1 }
 const noReason = { reasonId: null, reasonName: null, seconds: 1, eventCount: 1 }
@@ -60,6 +63,16 @@ describe('DowntimeReasonDetails', () => {
     const th = w.findAll('th').find(t => t.text() === 'В периоде')
     expect(th.attributes('title'))
       .toBe('Часть простоя внутри периода. Время, занятое другой записью журнала, не повторяется')
+  })
+
+  it('строка открывает журнал на сутках начала простоя — кликом и с клавиатуры', async () => {
+    const row = mountDetails().findAll('[data-test="downtime-row"]')[0]
+    const day = dayjs('2026-12-20T19:10:00Z').format('YYYY-MM-DD')
+    const link = { path: '/downtimes', query: { dateFrom: day, dateTo: day, immId: 'i1', eventId: 'e1' } }
+    await row.trigger('click')
+    await row.trigger('keydown.enter')
+    expect(push.mock.calls).toEqual([[link], [link]])
+    expect(row.attributes('tabindex')).toBe('0')
   })
 
   it('пустые детали — пояснение', () => {

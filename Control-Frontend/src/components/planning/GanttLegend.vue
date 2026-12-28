@@ -1,28 +1,49 @@
 <template>
   <div class="legend">
-    <div v-for="group in GROUPS" :key="group.title" class="legend__group">
-      <span class="legend__title">{{ group.title }}:</span>
-      <span v-for="item in group.items" :key="item.label" class="legend__item" data-test="legend-item">
-        <span class="legend__swatch" :class="item.frame" :style="{ '--c': item.color ?? SAMPLE_COLOR }">
-          <span :class="item.now ? 'legend__now' : ['seg', item.seg]"></span>
+    <button
+      type="button"
+      class="legend__toggle"
+      data-test="legend-toggle"
+      :aria-expanded="!collapsed"
+      @click="toggle"
+    >
+      {{ collapsed ? '▶' : '▼' }} Легенда
+    </button>
+    <div v-for="group in collapsed ? [] : GROUPS" :key="group.title" class="legend__group">
+      <span class="legend__title">{{ group.title }}</span>
+      <div class="legend__items">
+        <span v-for="item in group.items" :key="item.label" class="legend__item" data-test="legend-item">
+          <span class="legend__swatch" :class="item.frame" :style="{ '--c': item.color ?? SAMPLE_COLOR }">
+            <span :class="item.now ? 'legend__now now-mark' : ['seg', item.seg]"></span>
+          </span>
+          {{ item.label }}
         </span>
-        {{ item.label }}
-      </span>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { GANTT_STATUS_COLORS } from '@/utils/planningBoard'
-import { TASK_STATUS_LABELS } from '@/constants/taskStatus'
+import { ref } from 'vue'
+import { readCookie, writeCookie } from '@/utils/tableSort'
+import { TASK_STATUS_LABELS, TASK_STATUS_HEX } from '@/constants/taskStatus'
 
-// Образцы участков — цветом, которого нет среди статусов: вид участка от статуса не зависит
-const SAMPLE_COLOR = '#606266'
+// Выбор пользователя сохраняется в cookie, как сортировка таблиц
+const COLLAPSED_COOKIE = 'gantt_legend_collapsed_v1'
+const collapsed = ref(readCookie(COLLAPSED_COOKIE) === '1')
+
+const toggle = () => {
+  collapsed.value = !collapsed.value
+  writeCookie(COLLAPSED_COOKIE, collapsed.value ? '1' : '0')
+}
+
+// Образцы участков — цветом задания «В работе»: выглядят так же, как на диаграмме
+const SAMPLE_COLOR = TASK_STATUS_HEX.InProgress
 
 const GROUPS = [
   {
     title: 'Цвет — статус задания',
-    items: Object.entries(GANTT_STATUS_COLORS)
+    items: Object.entries(TASK_STATUS_HEX)
       .map(([status, color]) => ({ label: TASK_STATUS_LABELS[status], color, seg: 'seg--fact-release' }))
   },
   {
@@ -57,16 +78,18 @@ const GROUPS = [
 <style scoped src="./ganttMarks.css"></style>
 <style scoped>
 .legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 24px;
+  display: grid;
+  gap: 4px;
   font-size: 12px;
   color: #606266;
 }
-.legend__group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.legend__toggle { justify-self: start; font-weight: 600; }
+.legend__toggle:hover { color: var(--el-color-primary); }
+.legend__group { display: grid; grid-template-columns: 160px 1fr; align-items: baseline; }
 .legend__title { font-weight: 600; }
+.legend__items { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .legend__item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .legend__swatch { position: relative; flex: none; width: 24px; height: 12px; }
 .legend__swatch .seg { left: 0; right: 0; }
-.legend__now { position: absolute; top: 0; bottom: 0; left: 11px; border-left: 2px solid #f56c6c; }
+.legend__now { position: absolute; top: 0; bottom: 0; left: 11px; }
 </style>

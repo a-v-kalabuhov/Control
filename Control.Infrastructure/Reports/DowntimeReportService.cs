@@ -42,11 +42,37 @@ public class DowntimeReportService : IDowntimeReportService
         var calculation = await CalculateAsync(filter, null, ct);
         var summary = BuildSummary(filter, calculation);
         // Назначения загружаются один раз на все причины.
-        var assignments = await LoadAssignmentsAsync(calculation.Items, calculation.Start, calculation.End, ct);
+        var assignments = await LoadAssignmentsAsync(ImmIds(calculation.Items), calculation.Start, calculation.End, ct);
         var details = summary.Reasons
             .Select(r => BuildDetails(r.ReasonId, assignments, calculation))
             .ToList();
-        return new DowntimeReportExport(summary, details, calculation.TimeZone);
+        return new DowntimeReportExport(summary, details, calculation.TimeZone, await OperatorsLabelAsync(filter, ct));
+    }
+
+    public async Task<IReadOnlyList<DowntimeReportOperatorDto>> GetOperatorsAsync(CancellationToken ct = default) =>
+        await _context.Users.AsNoTracking()
+            .Where(u => u.Role == UserRole.Operator
+                        || _context.ShiftImmOperatorAssignments.Any(a => a.OperatorId == u.Id))
+            .OrderByDescending(u => u.IsActive)
+            .ThenBy(u => u.FullName)
+            .ThenBy(u => u.Id)
+            .Select(u => new DowntimeReportOperatorDto { Id = u.Id, FullName = u.FullName, IsActive = u.IsActive })
+            .ToListAsync(ct);
+
+    private async Task<string?> OperatorsLabelAsync(DowntimeReportFilter filter, CancellationToken ct)
+    {
+        if (!filter.ByOperator)
+            return null;
+
+        var ids = filter.OperatorIds ?? [];
+        var names = await _context.Users.AsNoTracking()
+            .Where(u => ids.Contains(u.Id))
+            .OrderBy(u => u.FullName)
+            .Select(u => u.FullName)
+            .ToListAsync(ct);
+        if (filter.WithoutOperator)
+            names.Add("Не назначен");
+        return string.Join(", ", names);
     }
 
     private static DowntimeReportDto BuildSummary(DowntimeReportFilter filter, Calculation calculation)
@@ -83,7 +109,7 @@ public class DowntimeReportService : IDowntimeReportService
         var calculation = await CalculateAsync(filter, asOf, ct);
 
         var selected = calculation.Items.Where(x => x.ReasonId == reasonId).ToList();
-        var assignments = await LoadAssignmentsAsync(selected, calculation.Start, calculation.End, ct);
+        var assignments = await LoadAssignmentsAsync(ImmIds(selected), calculation.Start, calculation.End, ct);
         return BuildDetails(reasonId, assignments, calculation);
     }
 
@@ -171,13 +197,25 @@ public class DowntimeReportService : IDowntimeReportService
             })
             .ToListAsync(ct);
 
+        // Отбор по литейщикам — после деления пересечений, как и отбор по причине.
+        var assignments = filter.ByOperator
+            ? await LoadAssignmentsAsync(records.Select(r => r.ImmId).Distinct().ToList(), start, end, ct)
+            : null;
+        var operatorIds = (filter.OperatorIds ?? []).ToHashSet();
+
         var items = new List<Counted>(records.Count);
         foreach (var immRecords in records.GroupBy(r => r.ImmId))
         {
             var imm = imms[immRecords.Key];
-            var seconds = DowntimeAllocation.CountedSeconds(
-                immRecords.Select(r => new DowntimeRecord(r.Id, r.StartTime, r.EndTime, r.ReasonId != null)).ToList(),
-                start, end);
+            var journal = immRecords
+                .Select(r => new DowntimeRecord(r.Id, r.StartTime, r.EndTime, r.ReasonId != null)).ToList();
+            var seconds = assignments == null
+                ? DowntimeAllocation.CountedSeconds(journal, start, end)
+                : DowntimeOperatorFilter.CountedSeconds(
+                    DowntimeAllocation.Segments(journal, start, end),
+                    DowntimeOperatorFilter.Intervals(
+                        assignments[immRecords.Key], operatorIds, filter.WithoutOperator, start, end),
+                    start);
 
             foreach (var r in immRecords)
             {
@@ -190,10 +228,11 @@ public class DowntimeReportService : IDowntimeReportService
         return new Calculation(start, end, asOf, zone, items);
     }
 
+    private static List<Guid> ImmIds(IEnumerable<Counted> items) => items.Select(x => x.ImmId).Distinct().ToList();
+
     private async Task<ILookup<Guid, OperatorAssignmentPeriod>> LoadAssignmentsAsync(
-        IReadOnlyCollection<Counted> items, DateTime start, DateTime end, CancellationToken ct)
+        List<Guid> immIds, DateTime start, DateTime end, CancellationToken ct)
     {
-        var immIds = items.Select(x => x.ImmId).Distinct().ToList();
         if (immIds.Count == 0)
             return Enumerable.Empty<OperatorAssignmentPeriod>().ToLookup(_ => Guid.Empty);
 

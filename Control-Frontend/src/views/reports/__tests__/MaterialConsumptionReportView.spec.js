@@ -96,7 +96,7 @@ describe('MaterialConsumptionReportView', () => {
 
     expect(w.text()).toContain('Нет данных за период')
     for (const table of tables(w)) expect(table.exists()).toBe(false)
-    expect(w.findAll('[data-test="warning-item"]')).toHaveLength(1)
+    expect(w.findAll('[data-test="material-warnings"]')).toHaveLength(1)
   })
 
   it('ошибка загрузки убирает прежний отчёт и не выдаёт его за пустой', async () => {

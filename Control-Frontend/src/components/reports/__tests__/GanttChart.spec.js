@@ -164,6 +164,28 @@ describe('GanttChart — время завода', () => {
     expect(shiftLines()).toEqual([['Смена 2 20:00', wall('2026-10-01T20:00:00')]])
   })
 
+  it('смена не с целого часа: линии начала и конца есть, часовая сетка не меняется', () => {
+    const half = [{ id: 's1', number: 1, startTime: '07:30', endTime: '19:30', durationMinutes: 720, timeZoneId: 'Asia/Yekaterinburg' }]
+    mount(GanttChart, { props: { data, shifts: half, ...period } })
+
+    const lines = lastOption().series[0].markLine.data
+    const dashed = lines.filter(l => l.lineStyle.type === 'dashed').map(l => [l.name, l.xAxis])
+    expect(dashed).toEqual([
+      ['Смена 1 07:30', wall('2026-10-01T07:30:00')],
+      ['', wall('2026-10-01T19:30:00')]
+    ])
+    expect(lines.filter(l => l.lineStyle.type === 'solid')).toHaveLength(25)
+  })
+
+  it('граница смены на целом часе заменяет линию сетки; вне оси — не рисуется', () => {
+    mount(GanttChart, { props: { data, shifts, ...period } })
+
+    const xs = lastOption().series[0].markLine.data.map(l => l.xAxis)
+    expect(xs).toHaveLength(25)
+    expect(new Set(xs).size).toBe(25)
+    expect(Math.max(...xs)).toBe(wall('2026-10-02T00:00:00'))
+  })
+
   it('сегмент рисуется на оси в поясе завода', () => {
     mount(GanttChart, { props: { data, shifts, ...period } })
     const { series } = lastOption()

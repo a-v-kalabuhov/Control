@@ -82,6 +82,23 @@ export function deviationRows(deviations) {
   })
 }
 
+const WARNING_LABELS = {
+  noRecipe: 'нет рецепта',
+  plasticSumBelow100: 'пластиков меньше 100 %',
+  plasticSumAbove100: 'пластиков больше 100 %',
+  overdueNotIssued: 'задание не выдано',
+  unknownCycle: 'не задан цикл или число гнёзд',
+  closedOutputMismatch: 'выпуск не совпадает с рапортом'
+}
+
+// «Предупреждения (3): нет рецепта — 2, задание не выдано — 1»: виды видны и в свёрнутом списке
+export function warningsTitle(warnings) {
+  const counts = new Map()
+  for (const { kind } of warnings) counts.set(kind, (counts.get(kind) ?? 0) + 1)
+  const parts = [...counts].map(([kind, count]) => `${WARNING_LABELS[kind] ?? kind} — ${count}`)
+  return `Предупреждения (${warnings.length}): ${parts.join(', ')}`
+}
+
 export function warningText(warning) {
   switch (warning.kind) {
     case 'noRecipe':

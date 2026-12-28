@@ -10,9 +10,12 @@ import timezone from 'dayjs/plugin/timezone'
 dayjs.extend(utc)
 dayjs.extend(timezone)
 
+const route = { query: {} }
+const router = { push: vi.fn(), replace: vi.fn() }
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal()),
-  useRouter: () => ({ push: vi.fn() })
+  useRoute: () => route,
+  useRouter: () => router
 }))
 vi.mock('@/api/imm', () => ({ immApi: { getList: vi.fn(() => Promise.resolve({ data: [] })) } }))
 vi.mock('@/api/shifts', () => ({ shiftsApi: { getShifts: vi.fn(() => Promise.resolve({ data: [] })) } }))
@@ -139,6 +142,33 @@ describe('DailyReportView — клик по диаграмме открывае�
     expect(w.findComponent({ name: 'ElTabs' }).props('modelValue')).toBe('chart')
     expect(info).toHaveBeenCalledWith('Эпизод вне периода отчёта')
     info.mockRestore()
+  })
+})
+
+describe('DailyReportView — отчёт в адресе', () => {
+  beforeEach(() => { setActivePinia(createPinia()); vi.clearAllMocks() })
+  afterEach(() => { route.query = {} })
+
+  it('сформированный отчёт и вкладка записываются в адрес', async () => {
+    const w = await mountWithReport([item()])
+    const { date } = reportsApi.getDaily.mock.calls[0][0]
+    expect(router.replace).toHaveBeenLastCalledWith({ query: { date } })
+
+    w.vm.activeTab = 'table'
+    w.vm.onTabChange('table')
+    expect(router.replace).toHaveBeenLastCalledWith({ query: { date, tab: 'table' } })
+  })
+
+  it('отчёт из адреса формируется сразу, на той же вкладке', async () => {
+    route.query = { date: '2026-10-01', immId: 'нет такого', tab: 'table' }
+    reportsApi.getDaily.mockResolvedValue({ data: { periodStart: '2026-10-01T05:00:00Z', periodEnd: '2026-10-02T05:00:00Z', immData: [item()] } })
+    const w = mount(DailyReportView, {
+      global: { plugins: [ElementPlus], components: { Download: { template: '<i />' } }, stubs: { GanttChart: true, 'el-date-picker': true } }
+    })
+    await flushPromises()
+
+    expect(reportsApi.getDaily).toHaveBeenCalledWith({ date: '2026-10-01', shiftId: undefined, immId: undefined })
+    expect(w.findComponent({ name: 'ElTabs' }).props('modelValue')).toBe('table')
   })
 })
 

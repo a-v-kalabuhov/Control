@@ -108,7 +108,6 @@ describe('ProductTypeDictionary (PZP-19)', () => {
   it('показывает заголовок и кнопку добавления типа', async () => {
     const wrapper = mountView()
     await flushPromises()
-    expect(wrapper.text()).toContain('Справочник типов изделий')
     expect(wrapper.text()).toContain('Добавить тип изделия')
   })
 
