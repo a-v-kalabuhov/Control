@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { conflictKey, nearestOnSide, nextConflict, conflictSide, conflictsOf, worstKind, otherSide, taskRefLabel, conflictLine, CONFLICT_KIND_COLORS } from '../planConflicts'
+import { conflictKey, nearestOnSide, nextConflict, conflictSide, conflictsOf, worstKind, otherSide, taskRefLabel, conflictLine, resourceLabel, CONFLICT_KIND_COLORS } from '../planConflicts'
 
 const ref = (id, extra = {}) => ({ id, immName: `ТПА-${id}`, moldName: `ПФ-${id}`, productArticle: `A${id}.0`, ...extra })
 const conflict = (kind, resource, a, b, overlapSeconds = 4800) => ({ kind, resource, task: ref(a), other: ref(b), overlapSeconds })
@@ -34,6 +34,13 @@ describe('planConflicts utils', () => {
       .toBe('Конфликт отклонения по ПФ «ПФ-1» с «A1.0 · ПФ-1 · ТПА-1», пересечение 30м')
   })
 
+  it('общие ТПА и ПФ — один конфликт с обоими ресурсами', () => {
+    const c = conflict('Deviation', 'ImmAndMold', '1', '2', 1800)
+    expect(resourceLabel(c)).toBe('ТПА-1, ПФ-1')
+    expect(conflictLine(c, '1'))
+      .toBe('Конфликт отклонения по ТПА и ПФ «ПФ-1» с «A2.0 · ПФ-2 · ТПА-2», пересечение 30м')
+  })
+
   it('цвета видов', () => {
     expect(CONFLICT_KIND_COLORS).toEqual({ Plan: '#dc2626', Deviation: '#ea580c' })
   })
@@ -47,6 +54,9 @@ describe('перемещение к конфликту', () => {
 
   it('conflictKey не зависит от порядка сторон', () => {
     expect(conflictKey(c1)).toBe(conflictKey({ ...c1, task: c1.other, other: c1.task }))
+  })
+  it('conflictKey не зависит от ресурса: он может смениться при обновлении', () => {
+    expect(conflictKey(c1)).toBe(conflictKey({ ...c1, resource: 'ImmAndMold' }))
   })
   it('conflictSide — раньше, виден (в том числе частично), позже', () => {
     expect([c1, c2, c3].map(x => conflictSide(x, at(6), at(10)))).toEqual([-1, 0, 1])

@@ -1,7 +1,7 @@
 namespace Control.Core.Policies;
 
-/// <summary>Ресурс, за который спорят два задания.</summary>
-public enum ConflictResource { Imm, Mold }
+/// <summary>Ресурс, за который спорят два задания; <c>ImmAndMold</c> — общие и ТПА, и ПФ.</summary>
+public enum ConflictResource { Imm, Mold, ImmAndMold }
 
 /// <summary>
 /// Вид конфликта: <c>Plan</c> — пересекаются только плановые отрезки (ошибка планировщика);
@@ -16,7 +16,7 @@ public enum ConflictKind { Plan, Deviation }
 public sealed record ConflictTaskInput(Guid TaskId, Guid ImmId, Guid MoldId, IReadOnlyList<OccupancySegment> Segments,
                                        bool Queued = false);
 
-/// <summary>Пара заданий в конфликте по одному ресурсу; <c>OverlapSeconds</c> — суммарная длина пересечения.</summary>
+/// <summary>Пара заданий в конфликте (на пару — одна запись); <c>OverlapSeconds</c> — суммарная длина пересечения.</summary>
 public sealed record PlanConflict(Guid TaskId, Guid OtherTaskId, ConflictResource Resource, ConflictKind Kind,
                                   DateTime OverlapStart, DateTime OverlapEnd, long OverlapSeconds);
 
@@ -25,6 +25,7 @@ public sealed record PlanConflict(Guid TaskId, Guid OtherTaskId, ConflictResourc
 /// отрезков строго больше порога. Чистая функция, не хранится, ничего не блокирует. Сравнение — внутри групп
 /// по ТПА и по ПФ (группы малы: задания одного станка/формы). План, вытесненный очередью просроченных, даёт один
 /// конфликт с ней на ресурс — с первым мешающим заданием, иначе число пар росло бы с длиной очереди (BL-69, ADR-0040).
+/// Пара, спорящая и за ТПА, и за ПФ, — один конфликт <see cref="ConflictResource.ImmAndMold"/>.
 /// </summary>
 public static class PlanConflictDetector
 {
@@ -42,11 +43,14 @@ public static class PlanConflictDetector
         foreach (var group in ordered.GroupBy(t => t.MoldId))
             result.AddRange(FirstQueuedPerPlan(Compare(group.ToList(), ConflictResource.Mold, threshold)));
 
+        // Порядок сторон в обеих группах один (ordered), пересечение зависит только от отрезков пары — записи совпадают
         return result
+            .GroupBy(c => (c.TaskId, c.OtherTaskId))
+            .Select(g => g.Count() == 1 ? g.First() : g.First() with { Resource = ConflictResource.ImmAndMold })
             .OrderBy(c => c.Kind)
             .ThenBy(c => c.OverlapStart)
             .ThenBy(c => c.TaskId)
-            .ThenBy(c => c.Resource)
+            .ThenBy(c => c.OtherTaskId)
             .ToList();
     }
 

@@ -114,6 +114,20 @@ public class PlanConflictsApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Same_imm_and_same_mold_is_one_conflict()
+    {
+        var imm = await _factory.CreateFreshImmAsync();
+        var mold = await SeedMoldAsync();
+        var a = await SeedTaskAsync(imm, mold, new TimeOnly(10, 0));
+        var b = await SeedTaskAsync(imm, mold, new TimeOnly(10, 30));
+
+        var r = await GetConflictsAsync();
+
+        Between(r, a, b).Should().ContainSingle().Which.Resource.Should().Be(ConflictResource.ImmAndMold);
+        (r.PlanCount + r.DeviationCount).Should().Be(r.Items.Count);
+    }
+
+    [Fact]
     public async Task Overlap_within_threshold_is_not_conflict_and_cavity_change_creates_it()
     {
         var imm = await _factory.CreateFreshImmAsync();
