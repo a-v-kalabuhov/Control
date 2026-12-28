@@ -3,7 +3,7 @@
     <!-- Заголовок -->
     <div class="mb-6 flex items-center justify-between">
       <div>
-        <h2 class="text-2xl font-bold text-gray-800">Простои по причинам</h2>
+        <h2 class="text-2xl font-bold text-gray-800">Анализ простоев</h2>
         <p class="text-gray-600 mt-1">Часы и число простоев за период</p>
       </div>
       <div class="flex gap-2">

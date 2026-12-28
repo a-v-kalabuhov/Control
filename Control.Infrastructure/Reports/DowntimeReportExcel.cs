@@ -5,12 +5,12 @@ using Control.Core.DTOs.Report;
 namespace Control.Infrastructure.Reports;
 
 /// <summary>
-/// Выгрузка отчёта «Простои по причинам» (BL-16) в Excel. Часы пишутся без округления: округляет только
+/// Выгрузка отчёта «Анализ простоев» (BL-16) в Excel. Часы пишутся без округления: округляет только
 /// формат ячейки. Времена — в поясе завода.
 /// </summary>
 public static class DowntimeReportExcel
 {
-    private const string Title = "Простои по причинам";
+    private const string Title = "Анализ простоев";
     private const string NoReason = "Причина не указана";
     private const string NotAssigned = "Не назначен";
     private const string Running = "Идёт";

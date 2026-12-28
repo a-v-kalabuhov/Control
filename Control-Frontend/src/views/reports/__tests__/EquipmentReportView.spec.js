@@ -158,7 +158,7 @@ describe('EquipmentReportView', () => {
 
   const openDowntimes = (w) => w.find('[data-test="open-downtimes"]')
 
-  it('переход в «Простои по причинам» передаёт фильтры формы, даже без переформирования', async () => {
+  it('переход в «Анализ простоев» передаёт фильтры формы, даже без переформирования', async () => {
     immApi.getList.mockResolvedValue({ data: [
       { id: '1', name: 'A', isActive: true }, { id: '2', name: 'B', isActive: true }
     ] })
@@ -181,14 +181,17 @@ describe('EquipmentReportView', () => {
   })
 
   it.each([
-    ['ТПА не выбраны', w => { w.vm.selectedImmIds = [] }],
-    ['период очищен', w => { w.vm.dateRange = null }]
-  ])('%s — переход к простоям недоступен', async (_, change) => {
+    ['ТПА не выбраны', w => { w.vm.selectedImmIds = [] }, 'Выберите ТПА'],
+    ['период очищен', w => { w.vm.dateRange = null }, 'Выберите период']
+  ])('%s — «Сформировать», «Excel» и переход к простоям недоступны', async (_, change, hint) => {
     immApi.getList.mockResolvedValue({ data: [{ id: '1', name: 'A', isActive: true }] })
     const w = mountView()
     await flushPromises()
     change(w)
     await nextTick()
     expect(openDowntimes(w).element.disabled).toBe(true)
+    expect(w.find('[data-test="load-report"]').element.disabled).toBe(true)
+    expect(w.find('[data-test="export-excel"]').element.disabled).toBe(true)
+    expect(w.findComponent({ name: 'ElTooltip' }).props('content')).toBe(hint)
   })
 })

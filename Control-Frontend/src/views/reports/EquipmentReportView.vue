@@ -8,10 +8,10 @@
       </div>
       <div class="flex gap-2">
         <el-button @click="goBack">Назад</el-button>
-        <el-button @click="openDowntimes" :disabled="!canOpenDowntimes" data-test="open-downtimes">
-          Простои по причинам
+        <el-button @click="openDowntimes" :disabled="!canLoad" data-test="open-downtimes">
+          Анализ простоев
         </el-button>
-        <el-button type="success" @click="exportExcel" :loading="exporting" :disabled="!canLoad">
+        <el-button type="success" @click="exportExcel" :loading="exporting" :disabled="!canLoad" data-test="export-excel">
           <el-icon class="mr-1"><Download /></el-icon>
           Excel
         </el-button>
@@ -58,7 +58,7 @@
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-tooltip :disabled="canLoad" content="Выберите ТПА" placement="top">
+          <el-tooltip :disabled="canLoad" :content="dateRange ? 'Выберите ТПА' : 'Выберите период'" placement="top">
             <el-button type="primary" @click="loadReport" :disabled="!canLoad" data-test="load-report">Сформировать</el-button>
           </el-tooltip>
         </el-form-item>
@@ -204,8 +204,7 @@ watch(archiveMode, () => {
   selectedImmIds.value = immOptions.value.map(i => i.id)
 })
 
-const canLoad = computed(() => selectedImmIds.value.length > 0)
-const canOpenDowntimes = computed(() => canLoad.value && !!dateRange.value)
+const canLoad = computed(() => !!dateRange.value && selectedImmIds.value.length > 0)
 
 // Вкладка не сбрасывается при повторном формировании отчёта.
 const activeTab = ref('charts')
