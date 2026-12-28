@@ -112,7 +112,7 @@ const routes = [
         path: 'reports/downtimes',
         name: 'DowntimeReport',
         component: () => import('@/views/reports/DowntimeReportView.vue'),
-        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Простои по причинам' }
+        meta: { roles: ['Admin', 'Manager', 'Observer'], title: 'Анализ простоев' }
       },
       {
         path: 'reports/assets',

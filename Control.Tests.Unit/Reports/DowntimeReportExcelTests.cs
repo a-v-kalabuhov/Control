@@ -27,7 +27,7 @@ public class DowntimeReportExcelTests
         using var book = Open(Export());
         var sheet = book.Worksheet(name);
 
-        sheet.Cell(1, 1).GetString().Should().Be("Простои по причинам");
+        sheet.Cell(1, 1).GetString().Should().Be("Анализ простоев");
         sheet.Cell(2, 1).GetString().Should().Be("Период: 21.12.2026 – 27.12.2026");
         sheet.Cell(3, 1).GetString().Should().Be("Сформирован: 27.12.2026 13:15");
         sheet.Cell(4, 1).GetString().Should().Be("Время: Europe/Moscow (UTC+03:00)");

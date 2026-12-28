@@ -8,7 +8,7 @@ using Control.Infrastructure.Data;
 namespace Control.Infrastructure.Reports;
 
 /// <summary>
-/// Отчёт «Простои по причинам» (BL-16): часы берутся из журнала простоев. Сводка и детали строятся из одного
+/// Отчёт «Анализ простоев» (BL-16): часы берутся из журнала простоев. Сводка и детали строятся из одного
 /// расчёта, поэтому при одном asOf сходятся. В БД ничего не пишет.
 /// </summary>
 public class DowntimeReportService : IDowntimeReportService

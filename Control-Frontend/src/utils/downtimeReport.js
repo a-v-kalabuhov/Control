@@ -1,7 +1,7 @@
 import { plural } from '@/utils/plural'
 import { NO_REASON_LABEL } from '@/utils/statusRows'
 
-// Формат и подписи отчёта «Простои по причинам».
+// Формат и подписи отчёта «Анализ простоев».
 
 // Ненулевой простой меньше 0,05 ч не показывается нулём — это сбивает с толку.
 export function formatHours(seconds) {

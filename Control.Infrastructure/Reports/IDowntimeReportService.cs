@@ -3,7 +3,7 @@ using Control.Core.Enums;
 
 namespace Control.Infrastructure.Reports;
 
-/// <summary>Фильтры отчёта «Простои по причинам»; даты — сутки завода.</summary>
+/// <summary>Фильтры отчёта «Анализ простоев»; даты — сутки завода.</summary>
 public sealed record DowntimeReportFilter(
     DateTime DateFrom, DateTime DateTo, IReadOnlyCollection<Guid>? ImmIds, ArchiveFilter Archive);
 

@@ -55,7 +55,7 @@
               <el-icon class="text-red-600 text-2xl"><Timer /></el-icon>
             </div>
             <div>
-              <h3 class="font-semibold text-gray-800">Простои по причинам</h3>
+              <h3 class="font-semibold text-gray-800">Анализ простоев</h3>
               <p class="text-sm text-gray-500">Часы и число простоев за период</p>
             </div>
           </div>

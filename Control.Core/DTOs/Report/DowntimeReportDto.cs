@@ -1,6 +1,6 @@
 namespace Control.Core.DTOs.Report;
 
-/// <summary>Сводка отчёта «Простои по причинам».</summary>
+/// <summary>Сводка отчёта «Анализ простоев».</summary>
 public class DowntimeReportDto
 {
     public DateTime DateFrom { get; set; }

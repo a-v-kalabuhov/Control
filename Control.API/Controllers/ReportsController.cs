@@ -101,7 +101,7 @@ public class ReportsController : ControllerBase
     }
 
     /// <summary>
-    /// Отчёт "Простои по причинам" (BL-16): сводка
+    /// Отчёт "Анализ простоев" (BL-16): сводка
     /// </summary>
     [HttpGet("downtimes")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
@@ -128,7 +128,7 @@ public class ReportsController : ControllerBase
     }
 
     /// <summary>
-    /// Отчёт "Простои по причинам" (BL-16): ТПА и простои одной причины
+    /// Отчёт "Анализ простоев" (BL-16): ТПА и простои одной причины
     /// </summary>
     [HttpGet("downtimes/details")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
