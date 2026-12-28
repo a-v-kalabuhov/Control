@@ -242,6 +242,37 @@ public class OrdersBoardTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Order_card_explains_the_shortage_shown_on_the_board()
+    {
+        var orderId = await SeedOrderAsync(400, DateTime.UtcNow.Date.AddDays(40));
+        var cancelledId = await SeedOrderAsync(400, DateTime.UtcNow.Date.AddDays(40), OrderStatus.Cancelled);
+        var immId = await _factory.CreateFreshImmAsync();
+        var moldId = await SeedMoldAsync();
+        await SeedTaskAsync(immId, moldId, t => { t.PlannedDate = Today.AddDays(1); t.OrderId = orderId; });
+        await SeedTaskAsync(immId, moldId, t =>
+        {
+            t.OrderId = orderId;
+            t.Status = TaskStatus.Completed;
+            t.PlanQuantity = 200;
+            t.ActualQuantity = 200;
+            t.DefectQuantity = 15;
+            t.SetupStartedAt = DateTime.UtcNow.AddHours(-5);
+            t.StartedAt = DateTime.UtcNow.AddHours(-4);
+            t.CompletedAt = DateTime.UtcNow.AddHours(-1);
+        });
+
+        var client = await ClientAsync();
+        var card = (await client.GetFromJsonAsync<OrderDetailsDto>($"/api/orders/{orderId}", JsonOptions))!;
+        var cancelled = (await client.GetFromJsonAsync<OrderDetailsDto>($"/api/orders/{cancelledId}", JsonOptions))!;
+        var board = (await GetAsync()).Orders.Single(o => o.Id == orderId);
+
+        (card.FinishedGoodQuantity, card.UnfinishedPlanQuantity, card.ShortageQuantity).Should().Be((185, 100, 115));
+        board.CoveredQuantity.Should().Be(card.FinishedGoodQuantity + card.UnfinishedPlanQuantity);
+        board.ShortageQuantity.Should().Be(card.ShortageQuantity);
+        cancelled.ShortageQuantity.Should().Be(0);
+    }
+
+    [Fact]
     public async Task Bad_period_is_rejected()
     {
         var client = await ClientAsync();

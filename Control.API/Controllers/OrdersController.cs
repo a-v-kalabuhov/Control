@@ -157,7 +157,14 @@ public class OrdersController : ControllerBase
             PlanQuantity = t.PlanQuantity, ActualQuantity = t.ActualQuantity,
             DefectQuantity = t.DefectQuantity, Status = t.Status
         }).ToList();
-        return Ok(ToDetailsDto(baseDto, tasks));
+        var details = ToDetailsDto(baseDto, tasks);
+        details.FinishedGoodQuantity = order.Tasks.Where(t => OrderCoverage.IsFinished(t.Status))
+            .Sum(t => t.ActualQuantity - t.DefectQuantity);
+        details.UnfinishedPlanQuantity = order.Tasks.Where(t => !OrderCoverage.IsFinished(t.Status)).Sum(t => t.PlanQuantity);
+        if (order.Status == OrderStatus.Active)
+            details.ShortageQuantity = Math.Max(
+                order.Quantity - details.FinishedGoodQuantity - details.UnfinishedPlanQuantity, 0);
+        return Ok(details);
     }
 
     [HttpPost]
