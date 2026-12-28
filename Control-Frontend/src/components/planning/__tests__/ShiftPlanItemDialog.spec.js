@@ -143,7 +143,7 @@ describe('ShiftPlanItemDialog', () => {
     expect(shiftPlansApi.setLead).not.toHaveBeenCalled()
   })
 
-  it('разрешает очистку только Explicit, а не Default или ManagerFallback', async () => {
+  it('разрешает очистку только явного выбора, а не Default или ManagerFallback', async () => {
     const wrapper = mountDialog(makeItem({ id: null, shiftLeadSource: 'Default' }))
     await nextTick()
     expect(wrapper.vm.canClear).toBe(false)
@@ -158,7 +158,7 @@ describe('ShiftPlanItemDialog', () => {
     expect(button('clear-lead').disabled).toBe(false)
   })
 
-  it.each(['Default', 'ManagerFallback'])('Manager назначает себя явным старшим поверх %s', async source => {
+  it.each(['Default', 'ManagerFallback'])('Manager подставляет себя поверх %s и сохраняет по «Сохранить»', async source => {
     const wrapper = mountDialog(makeItem({ id: null, shiftLeadSource: source }))
     await nextTick()
 
@@ -166,6 +166,11 @@ describe('ShiftPlanItemDialog', () => {
     button('self-assign-lead').click()
     await flushPromises()
 
+    expect(wrapper.vm.selectedExplicitLeadId).toBe('manager-current')
+    expect(shiftPlansApi.setLead).not.toHaveBeenCalled()
+
+    button('save-lead').click()
+    await flushPromises()
     expect(shiftPlansApi.setLead).toHaveBeenCalledWith('2026-11-10', 2, 'manager-current')
   })
 
@@ -185,12 +190,14 @@ describe('ShiftPlanItemDialog', () => {
     await nextTick()
 
     expect(wrapper.vm.canEdit).toBe(true)
-    expect(wrapper.vm.canSave).toBe(true)
+    expect(wrapper.vm.canSave).toBe(false)
     expect(wrapper.vm.canClear).toBe(true)
-    expect(button('save-lead').disabled).toBe(false)
     expect(button('clear-lead').disabled).toBe(false)
 
     button('clear-lead').click()
+    await flushPromises()
+    expect(shiftPlansApi.setLead).not.toHaveBeenCalled()
+    button('save-lead').click()
     await flushPromises()
     expect(shiftPlansApi.setLead).toHaveBeenCalledWith('2026-11-10', 2, null)
   })
@@ -203,11 +210,27 @@ describe('ShiftPlanItemDialog', () => {
     await nextTick()
 
     button('clear-lead').click()
+    await nextTick()
+    button('save-lead').click()
     await flushPromises()
 
     expect(shiftPlansApi.setLead).toHaveBeenCalledWith('2026-11-10', 2, null)
     expect(ElMessage.error).toHaveBeenCalledWith('Нельзя снять старшего без fallback')
     expect(wrapper.emitted('saved')).toBeUndefined()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('«Отмена» закрывает окно, не сохраняя выбор', async () => {
+    const wrapper = mountDialog()
+    await nextTick()
+
+    button('clear-lead').click()
+    await nextTick()
+    button('cancel-lead').click()
+    await flushPromises()
+
+    expect(shiftPlansApi.setLead).not.toHaveBeenCalled()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
   })
 
   it('сохраняет переназначение и передаёт сохранённый день родителю', async () => {
@@ -227,6 +250,7 @@ describe('ShiftPlanItemDialog', () => {
     expect(events[0][1]).toEqual({
       date: '2026-11-10', position: 2, request: expect.any(Number)
     })
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
   })
 
   it('очистка передаёт null', async () => {
@@ -234,6 +258,8 @@ describe('ShiftPlanItemDialog', () => {
     await nextTick()
 
     button('clear-lead').click()
+    await nextTick()
+    button('save-lead').click()
     await flushPromises()
 
     expect(shiftPlansApi.setLead).toHaveBeenCalledWith('2026-11-10', 2, null)
@@ -255,6 +281,8 @@ describe('ShiftPlanItemDialog', () => {
 
     expect(wrapper.vm.canClear).toBe(true)
     button('clear-lead').click()
+    await nextTick()
+    button('save-lead').click()
     await flushPromises()
     await wrapper.setProps({ day: savedDay, item: fallbackItem })
 
@@ -275,6 +303,7 @@ describe('ShiftPlanItemDialog', () => {
     const request = deferred()
     shiftPlansApi.setLead.mockReturnValue(request.promise)
     const wrapper = mountDialog()
+    wrapper.vm.selectedExplicitLeadId = 'manager-current'
     await nextTick()
 
     button('save-lead').click()
@@ -298,6 +327,7 @@ describe('ShiftPlanItemDialog', () => {
       response: { status: 400, data: { message: 'Смена уже началась' } }
     })
     const wrapper = mountDialog()
+    wrapper.vm.selectedExplicitLeadId = 'manager-current'
     await nextTick()
 
     button('save-lead').click()
@@ -312,6 +342,7 @@ describe('ShiftPlanItemDialog', () => {
       response: { status: 409, data: { message: 'План смены уже изменён другим пользователем' } }
     })
     const wrapper = mountDialog()
+    wrapper.vm.selectedExplicitLeadId = 'manager-current'
     await nextTick()
 
     button('save-lead').click()
@@ -332,11 +363,12 @@ describe('ShiftPlanItemDialog', () => {
     const savedDayA = { ...day, items: [makeItem()] }
     const savedDayB = { ...dayB, items: [makeItem({ id: 'item-b', position: 1 })] }
     const wrapper = mountDialog()
+    wrapper.vm.selectedExplicitLeadId = 'manager-current'
     await nextTick()
 
     button('save-lead').click()
     await nextTick()
-    expect(shiftPlansApi.setLead).toHaveBeenCalledWith('2026-11-10', 2, 'lead-1')
+    expect(shiftPlansApi.setLead).toHaveBeenCalledWith('2026-11-10', 2, 'manager-current')
 
     await wrapper.setProps({ modelValue: false })
     await wrapper.setProps({ modelValue: true, day: dayB, item: itemB })
@@ -417,8 +449,10 @@ describe('ShiftPlanItemDialog', () => {
 
     const selfAssign = button('self-assign-lead')
     expect(selfAssign).not.toBeNull()
-    expect(selfAssign.textContent).toContain('Назначить себя старшим')
+    expect(selfAssign.textContent).toContain('Выбрать себя')
     selfAssign.click()
+    await nextTick()
+    button('save-lead').click()
     await flushPromises()
 
     expect(shiftPlansApi.setLead).toHaveBeenCalledWith('2026-11-10', 2, 'manager-current')
