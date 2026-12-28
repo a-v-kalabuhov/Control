@@ -1,8 +1,8 @@
 <template>
   <div
     v-if="layout"
-    :class="['pair', conflictKind && `pair--conflict-${conflictKind.toLowerCase()}`, highlighted && 'pair--highlighted']"
-    :data-task-id="item.task.id"
+    :class="['pair', conflictKind && `pair--conflict-${conflictKind.toLowerCase()}`, highlighted && 'pair--highlighted', muted && 'pair--muted']"
+    :data-task-id="muted ? undefined : item.task.id"
     :data-conflict="conflictKind || undefined"
     :style="{ left: layout.box.leftPct + '%', width: layout.box.widthPct + '%', '--c': color }"
     :title="title"
@@ -46,6 +46,7 @@ const props = defineProps({
   from: { type: Date, required: true },
   to: { type: Date, required: true },
   now: { type: Date, required: true },
+  muted: { type: Boolean, default: false }, // задание другого заказа: показывает, что ТПА занят
   highlighted: { type: Boolean, default: false } // участник выбранного конфликта
 })
 defineEmits(['select'])

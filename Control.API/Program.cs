@@ -177,6 +177,7 @@ builder.Services.AddScoped<IConnectorBootstrapService, ConnectorBootstrapService
 builder.Services.AddScoped<MqttConnectorRequestHandler>();
 builder.Services.AddScoped<IReleaseForecastService, ReleaseForecastService>();
 builder.Services.AddScoped<IPlanConflictService, PlanConflictService>();
+builder.Services.AddScoped<IPlanningBoardService, PlanningBoardService>();
 builder.Services.AddScoped<ITelemetryAdministrationService, TelemetryAdministrationService>();
 builder.Services.AddSingleton<ITelemetryStreamResolver, TelemetryStreamResolver>();
 // Report Service

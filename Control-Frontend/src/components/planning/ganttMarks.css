@@ -24,3 +24,8 @@
 
 /* Текущее время — не красное, чтобы не путать с перерасходом и конфликтом */
 .now-mark { border-left: 2px solid #7c3aed; }
+
+/* Режим «По заказам» (PZP-07e) */
+.pair--muted { opacity: 0.35; filter: grayscale(1); }
+.due-mark { border-left: 3px solid #1e3a8a; }
+.end-mark { border-left: 1px dashed #0f766e; }

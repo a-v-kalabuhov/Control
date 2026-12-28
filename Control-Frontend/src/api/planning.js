@@ -6,6 +6,11 @@ export const planningApi = {
     return apiClient.get('/planning/board', { params })
   },
 
+  // План-график по заказам (PZP-07e): та же доска + заказы с покрытием и предупреждениями
+  getOrdersBoard(params) {
+    return apiClient.get('/planning/orders-board', { params })
+  },
+
   // Конфликты плана всех незавершённых заданий (PZP-07b)
   getConflicts() {
     return apiClient.get('/planning/conflicts')

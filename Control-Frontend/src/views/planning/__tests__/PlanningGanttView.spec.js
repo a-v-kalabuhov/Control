@@ -15,6 +15,7 @@ vi.mock('@/api/planning', () => ({
       from: '2026-10-12T00:00:00Z', to: '2026-10-19T00:00:00Z', now: '2026-10-15T10:00:00Z',
       rows: [{ imm: { id: 'i1', name: 'ТПА-1', isActive: true }, tasks: [] }]
     } })),
+    getOrdersBoard: vi.fn(),
     getConflicts: vi.fn(() => Promise.resolve({ data: { taskCount: 0, planCount: 0, deviationCount: 0, items: [] } }))
   }
 }))
@@ -44,7 +45,10 @@ describe('PlanningGanttView', () => {
     vi.clearAllMocks()
     planningApi.getBoard.mockImplementation(() => Promise.resolve(boardWith('ТПА-1')))
   })
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    document.cookie = 'gantt_mode_v1=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+  })
 
   const lastFrom = () => new Date(planningApi.getBoard.mock.calls.at(-1)[0].from)
   const setScale = async (w, value) => {
@@ -61,6 +65,29 @@ describe('PlanningGanttView', () => {
     expect(new Date(to)).toEqual(new Date(2026, 9, 21))
     expect(w.text()).toContain('ТПА-1')
     expect(w.text()).toContain('14.10.2026 — 20.10.2026')
+  })
+
+  it('«По заказам» загружает доску заказов, выбор режима запоминается', async () => {
+    planningApi.getOrdersBoard.mockResolvedValue({ data: {
+      board: boardWith('ТПА-1').data,
+      orders: [{ id: 'o1', number: 'З-7', orderDate: null, dueDate: '2026-10-20', dueAt: '2026-10-19T21:00:00Z', status: 'Active',
+        quantity: 100, coveredQuantity: 0, shortageQuantity: 100, lateSeconds: null, tasks: [] }]
+    } })
+    const w = mountView()
+    await flushPromises()
+    await w.find('input[type="radio"][value="orders"]').setValue(true)
+    await flushPromises()
+
+    expect(planningApi.getOrdersBoard).toHaveBeenCalledWith(planningApi.getBoard.mock.calls.at(-1)[0])
+    expect(w.find('[data-order-id="o1"]').text()).toContain('№ З-7')
+    expect(w.findComponent(GanttBoard).exists()).toBe(false)
+    expect(w.find('[data-test="order-warnings-banner"]').text()).toContain('1 заказ требует внимания')
+
+    const boardCalls = planningApi.getBoard.mock.calls.length
+    const again = mountView()
+    await flushPromises()
+    expect(again.find('[data-order-id="o1"]').exists()).toBe(true)
+    expect(planningApi.getBoard.mock.calls.length).toBe(boardCalls)
   })
 
   it('показывает легенду диаграммы вне прокручиваемой карточки', async () => {

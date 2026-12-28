@@ -44,6 +44,16 @@ describe('GanttLegend', () => {
     expect(mount(GanttLegend).find(`.${cls}`).exists()).toBe(true)
   })
 
+  it('обозначения заказа — только в режиме «По заказам»', () => {
+    const marks = ['.due-mark', '.end-mark', '.pair--muted']
+    const orders = mount(GanttLegend, { props: { orders: true } })
+    const imm = mount(GanttLegend)
+    for (const m of marks) {
+      expect(orders.find(m).exists(), m).toBe(true)
+      expect(imm.find(m).exists(), m).toBe(false)
+    }
+  })
+
   it('расшифровывает линию текущего времени', () => {
     expect(items(mount(GanttLegend)).map(i => i.text())).toContain('текущее время')
   })

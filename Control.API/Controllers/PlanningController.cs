@@ -1,15 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Control.Core.DTOs.Planning;
-using Control.Core.DTOs.Tasks;
-using Control.Core.Entities;
 using Control.Core.Interfaces;
-using Control.Core.Policies;
-using Control.Infrastructure.Data;
 using Control.Infrastructure.Reports;
 using Control.Shared.Constants;
-using TaskStatus = Control.Core.Enums.TaskStatus;
 
 namespace Control.API.Controllers;
 
@@ -21,19 +15,14 @@ public class PlanningController : ControllerBase
     /// <summary>Максимальная длина окна доски, сутки (месяц с запасом).</summary>
     public const int MaxBoardDays = 62;
 
-    private readonly ControlDbContext _context;
-    private readonly IFactoryClock _factoryClock;
-    private readonly IReleaseForecastService _releaseForecast;
+    private readonly IPlanningBoardService _board;
     private readonly IPlanConflictService _conflicts;
     private readonly IMaterialDemandService _materialDemand;
 
-    public PlanningController(ControlDbContext context, IFactoryClock factoryClock,
-                              IReleaseForecastService releaseForecast, IPlanConflictService conflicts,
+    public PlanningController(IPlanningBoardService board, IPlanConflictService conflicts,
                               IMaterialDemandService materialDemand)
     {
-        _context = context;
-        _factoryClock = factoryClock;
-        _releaseForecast = releaseForecast;
+        _board = board;
         _conflicts = conflicts;
         _materialDemand = materialDemand;
     }
@@ -50,92 +39,34 @@ public class PlanningController : ControllerBase
     /// <summary>
     /// План-график цеха (PZP-07a): активные ТПА (по названию) и архивные с заданиями в окне; задания,
     /// у которых плановое окно, окно активности или место в очереди просроченных пересекает <c>[from, to)</c>. План, факт,
-    /// прогноз и остаток буфера — <see cref="PlanningBoardCalculator"/>, не хранятся.
+    /// прогноз и остаток буфера — <see cref="Control.Core.Policies.PlanningBoardCalculator"/>, не хранятся.
     /// </summary>
     [HttpGet("board")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
     public async Task<ActionResult<PlanningBoardDto>> GetBoard([FromQuery] DateTime from, [FromQuery] DateTime to,
                                                                CancellationToken ct)
     {
-        var fromUtc = ToUtc(from);
-        var toUtc = ToUtc(to);
-        if (toUtc <= fromUtc)
-            return BadRequest("Конец периода должен быть позже начала");
-        if ((toUtc - fromUtc).TotalDays > MaxBoardDays)
-            return BadRequest($"Период не может быть длиннее {MaxBoardDays} суток");
+        var (fromUtc, toUtc) = (ToUtc(from), ToUtc(to));
+        if (PeriodError(fromUtc, toUtc) is { } error)
+            return BadRequest(error);
 
-        var now = DateTime.UtcNow;
-        var (conflicts, overdueForecasts) = await _conflicts.GetAllAsync(now, ct);
-        var schedule = await _factoryClock.GetScheduleAsync(ct);
+        return Ok(await _board.GetBoardAsync(fromUtc, toUtc, DateTime.UtcNow, ct));
+    }
 
-        // План не хранится: в EF грубый отбор по плановой дате завода с запасом,
-        // точный — по рассчитанному плановому окну ниже.
-        var dateFrom = DateOnly.FromDateTime(schedule.ToLocal(fromUtc)).AddDays(-2);
-        var dateTo = DateOnly.FromDateTime(schedule.ToLocal(toUtc)).AddDays(1);
+    /// <summary>
+    /// План-график по заказам (PZP-07e): та же доска и заказы с покрытием, сроком и предупреждениями. Предупреждения —
+    /// по всем активным заказам, не только по заданиям окна.
+    /// </summary>
+    [HttpGet("orders-board")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Observer}")]
+    public async Task<ActionResult<OrdersBoardDto>> GetOrdersBoard([FromQuery] DateTime from, [FromQuery] DateTime to,
+                                                                   CancellationToken ct)
+    {
+        var (fromUtc, toUtc) = (ToUtc(from), ToUtc(to));
+        if (PeriodError(fromUtc, toUtc) is { } error)
+            return BadRequest(error);
 
-        var byPlan = await TasksQuery()
-            .Where(t => t.PlannedDate >= dateFrom && t.PlannedDate <= dateTo)
-            .ToListAsync(ct);
-        var byActivity = await TasksQuery()
-            .Where(TaskActivityWindow.OverlapsPeriod(fromUtc, toUtc))
-            .ToListAsync(ct);
-        // Просроченное выданное занимает ТПА в прогнозе, даже если его план целиком раньше окна
-        var queuedIds = overdueForecasts.Where(f => f.Value.Start < toUtc && f.Value.End > fromUtc)
-            .Select(f => f.Key).ToList();
-        var byQueue = await TasksQuery().Where(t => queuedIds.Contains(t.Id)).ToListAsync(ct);
-        var shownIds = byActivity.Concat(byQueue).Select(t => t.Id).ToHashSet();
-        var candidates = byPlan.Concat(byActivity).Concat(byQueue).DistinctBy(t => t.Id).ToList();
-
-        var forecasts = await _releaseForecast.CalculateAsync(
-            candidates.Where(t => t.Status == TaskStatus.InProgress).Select(t => t.Id).ToList(), now, ct);
-
-        var items = new List<BoardTaskDto>();
-        foreach (var t in candidates)
-        {
-            var dto = t.ToDto(schedule);
-            // План уже посчитан в ToDto (TaskPlanCalculator) — собираем его обратно, без повторного расчёта.
-            var plan = new TaskPlan(t.PlannedSetupMinutes * 60L, dto.PlannedReleaseSeconds,
-                                    dto.PlannedReleaseBufferSeconds, dto.PlannedEndAt);
-            forecasts.TryGetValue(t.Id, out var forecast);
-            var timing = PlanningBoardCalculator.Build(dto.PlannedStartAt, plan,
-                new BoardTaskFacts(t.Status, t.SetupStartedAt, t.StartedAt, t.CompletedAt, t.ClosedAt),
-                forecast, now, overdueForecasts.GetValueOrDefault(t.Id));
-
-            if (!shownIds.Contains(t.Id) && !PlanningBoardCalculator.PlanOverlaps(timing.Plan, fromUtc, toUtc))
-                continue;
-
-            items.Add(new BoardTaskDto
-            {
-                Task = dto,
-                ProductArticle = t.Product?.FullArticle,
-                Plan = timing.Plan,
-                Fact = timing.Fact,
-                BufferRemainingSeconds = timing.BufferRemainingSeconds,
-                OverdueNotStartedSeconds = timing.OverdueNotStartedSeconds,
-                SetupLagSeconds = timing.SetupLagSeconds,
-                Conflicts = conflicts.Items.Where(c => c.Task.Id == t.Id || c.Other.Id == t.Id).ToList()
-            });
-        }
-
-        var immIdsWithTasks = items.Select(i => i.Task.ImmId).ToHashSet();
-        var imms = await _context.Imms
-            .Where(i => i.IsActive || immIdsWithTasks.Contains(i.Id))
-            .OrderBy(i => i.Name)
-            .Select(i => new BoardImmDto { Id = i.Id, Name = i.Name, IsActive = i.IsActive })
-            .ToListAsync(ct);
-
-        var byImm = items.ToLookup(i => i.Task.ImmId);
-        return Ok(new PlanningBoardDto
-        {
-            From = fromUtc,
-            To = toUtc,
-            Now = now,
-            Rows = imms.Select(imm => new PlanningBoardRowDto
-            {
-                Imm = imm,
-                Tasks = byImm[imm.Id].OrderBy(i => i.Plan.SetupStart).ThenBy(i => i.Task.Id).ToList()
-            }).ToList()
-        });
+        return Ok(await _board.GetOrdersBoardAsync(fromUtc, toUtc, DateTime.UtcNow, ct));
     }
 
     /// <summary>
@@ -177,15 +108,10 @@ public class PlanningController : ControllerBase
         return result(demand);
     }
 
-    private IQueryable<ShiftTask> TasksQuery() => _context.ShiftTasks
-        .AsNoTracking()
-        .Include(t => t.Imm)
-        .Include(t => t.Mold).ThenInclude(m => m.ProductType)
-        .Include(t => t.Product).ThenInclude(p => p!.ProductType)
-        .Include(t => t.Personnel)
-        .Include(t => t.Order)
-        .Include(t => t.RecipeIngredients).ThenInclude(i => i.Material)
-        .Include(t => t.RecipeIngredients).ThenInclude(i => i.OriginalMaterial);
+    private static string? PeriodError(DateTime fromUtc, DateTime toUtc) =>
+        toUtc <= fromUtc ? "Конец периода должен быть позже начала"
+        : (toUtc - fromUtc).TotalDays > MaxBoardDays ? $"Период не может быть длиннее {MaxBoardDays} суток"
+        : null;
 
     // Биндер DateTime (AdjustToUniversal): ISO с «Z»/смещением даёт Kind=Utc, без суффикса — Unspecified (= UTC).
     // Ветка Local — страховка.
