@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Control.Core.DTOs.Planning;
 using Control.Core.Entities;
+using Control.Core.Interfaces;
 using Control.Infrastructure.Data;
 using Control.Tests.Integration.Infrastructure;
 using Xunit;
@@ -107,7 +108,7 @@ public class PlanningBoardTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
-    public async Task Overdue_issued_forecast_follows_queue_including_tasks_outside_window()
+    public async Task Overdue_issued_planned_before_window_is_on_board_when_its_forecast_is_in_window()
     {
         var immId = await _factory.CreateFreshImmAsync();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -117,17 +118,52 @@ public class PlanningBoardTests : IClassFixture<IntegrationTestFactory>
             t.Status = TaskStatus.Issued;
             t.PersonnelId = _factory.TestAdjusterId;
         }
-        var outside = await SeedTaskAsync(immId, await SeedMoldAsync(), t => Overdue(t, 20));
-        var inside = await SeedTaskAsync(immId, await SeedMoldAsync(), t => Overdue(t, 2));
+        var old = await SeedTaskAsync(immId, await SeedMoldAsync(), t => Overdue(t, 20));
+        var recent = await SeedTaskAsync(immId, await SeedMoldAsync(), t => Overdue(t, 2));
 
         var board = await GetBoardAsync(DateTime.UtcNow.AddDays(-4), DateTime.UtcNow.AddDays(3));
 
         var row = board.Rows.Single(r => r.Imm.Id == immId);
-        row.Tasks.Should().NotContain(t => t.Task.Id == outside);
-        // Перед ним в очереди задание вне окна: +10 мин задержки и 80 мин наладки с выпуском
-        var fact = row.Tasks.Single(t => t.Task.Id == inside).Fact;
-        fact.ForecastStart.Should().BeCloseTo(board.Now.AddMinutes(90), TimeSpan.FromSeconds(1));
-        fact.ForecastEnd.Should().BeCloseTo(board.Now.AddMinutes(170), TimeSpan.FromSeconds(1));
+        // План — 20 суток назад, но первое место в очереди сейчас: +10 мин задержки, 80 мин наладки с выпуском
+        var oldFact = row.Tasks.Single(t => t.Task.Id == old).Fact;
+        oldFact.ForecastStart.Should().BeCloseTo(board.Now.AddMinutes(10), TimeSpan.FromSeconds(1));
+        oldFact.ForecastEnd.Should().BeCloseTo(board.Now.AddMinutes(90), TimeSpan.FromSeconds(1));
+        var recentFact = row.Tasks.Single(t => t.Task.Id == recent).Fact;
+        recentFact.ForecastStart.Should().BeCloseTo(board.Now.AddMinutes(90), TimeSpan.FromSeconds(1));
+        recentFact.ForecastEnd.Should().BeCloseTo(board.Now.AddMinutes(170), TimeSpan.FromSeconds(1));
+
+        // Ни план, ни прогноз не попадают в окно — заданий на доске нет
+        var later = await GetBoardAsync(DateTime.UtcNow.AddDays(3), DateTime.UtcNow.AddDays(5));
+        later.Rows.Single(r => r.Imm.Id == immId).Tasks.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Both_tasks_of_queue_conflict_are_on_board_when_overdue_one_is_planned_before_window()
+    {
+        DateTime plannedLocal;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var schedule = await scope.ServiceProvider.GetRequiredService<IFactoryClock>().GetScheduleAsync(default);
+            plannedLocal = schedule.ToLocal(DateTime.UtcNow.AddMinutes(30));
+        }
+        var immId = await _factory.CreateFreshImmAsync();
+        var overdue = await SeedTaskAsync(immId, await SeedMoldAsync(), t =>
+        {
+            t.PlannedDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10);
+            t.Status = TaskStatus.Issued;
+            t.PersonnelId = _factory.TestAdjusterId;
+        });
+        var planned = await SeedTaskAsync(immId, await SeedMoldAsync(), t =>
+        {
+            t.PlannedDate = DateOnly.FromDateTime(plannedLocal);
+            t.PlannedSetupStartTime = TimeOnly.FromDateTime(plannedLocal);
+        });
+
+        var board = await GetBoardAsync(DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1));
+
+        var row = board.Rows.Single(r => r.Imm.Id == immId);
+        row.Tasks.Select(t => t.Task.Id).Should().BeEquivalentTo(new[] { overdue, planned });
+        row.Tasks.Should().OnlyContain(t => t.Conflicts.Count == 1);
     }
 
     [Fact]
