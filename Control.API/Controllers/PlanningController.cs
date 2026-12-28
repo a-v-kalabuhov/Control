@@ -49,7 +49,7 @@ public class PlanningController : ControllerBase
 
     /// <summary>
     /// План-график цеха (PZP-07a): активные ТПА (по названию) и архивные с заданиями в окне; задания,
-    /// у которых плановое окно или окно активности пересекает <c>[from, to)</c>. План, факт,
+    /// у которых плановое окно, окно активности или место в очереди просроченных пересекает <c>[from, to)</c>. План, факт,
     /// прогноз и остаток буфера — <see cref="PlanningBoardCalculator"/>, не хранятся.
     /// </summary>
     [HttpGet("board")]
@@ -79,8 +79,12 @@ public class PlanningController : ControllerBase
         var byActivity = await TasksQuery()
             .Where(TaskActivityWindow.OverlapsPeriod(fromUtc, toUtc))
             .ToListAsync(ct);
-        var activeIds = byActivity.Select(t => t.Id).ToHashSet();
-        var candidates = byPlan.Concat(byActivity).DistinctBy(t => t.Id).ToList();
+        // Просроченное выданное занимает ТПА в прогнозе, даже если его план целиком раньше окна
+        var queuedIds = overdueForecasts.Where(f => f.Value.Start < toUtc && f.Value.End > fromUtc)
+            .Select(f => f.Key).ToList();
+        var byQueue = await TasksQuery().Where(t => queuedIds.Contains(t.Id)).ToListAsync(ct);
+        var shownIds = byActivity.Concat(byQueue).Select(t => t.Id).ToHashSet();
+        var candidates = byPlan.Concat(byActivity).Concat(byQueue).DistinctBy(t => t.Id).ToList();
 
         var forecasts = await _releaseForecast.CalculateAsync(
             candidates.Where(t => t.Status == TaskStatus.InProgress).Select(t => t.Id).ToList(), now, ct);
@@ -97,7 +101,7 @@ public class PlanningController : ControllerBase
                 new BoardTaskFacts(t.Status, t.SetupStartedAt, t.StartedAt, t.CompletedAt, t.ClosedAt),
                 forecast, now, overdueForecasts.GetValueOrDefault(t.Id));
 
-            if (!activeIds.Contains(t.Id) && !PlanningBoardCalculator.PlanOverlaps(timing.Plan, fromUtc, toUtc))
+            if (!shownIds.Contains(t.Id) && !PlanningBoardCalculator.PlanOverlaps(timing.Plan, fromUtc, toUtc))
                 continue;
 
             items.Add(new BoardTaskDto

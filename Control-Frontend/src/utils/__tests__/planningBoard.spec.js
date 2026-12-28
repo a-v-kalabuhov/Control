@@ -242,3 +242,18 @@ describe('PZP-07b: прогноз Issued и строки конфликтов', 
     expect(tooltipLines(issued)).toContain('Конфликт отклонения по ТПА с «A0.0 · ПФ-0 · ТПА-1», пересечение 40м')
   })
 })
+
+describe('план раньше окна', () => {
+  it('просроченное выданное: виден прогноз, рамка пары начинается от левого края', () => {
+    const at = (day, h) => new Date(2026, 11, day, h)
+    const item = {
+      task: { status: 'Issued' },
+      plan: { setupStart: at(26, 0), setupEnd: at(26, 1), releaseEnd: at(26, 6), bufferEnd: at(26, 7) },
+      fact: { forecastStart: at(28, 6), forecastEnd: at(28, 12) }
+    }
+    const l = pairLayout(item, at(28, 0), at(29, 0), at(28, 5))
+    expect(l.box).toEqual({ leftPct: 0, widthPct: 50 })
+    expect(l.plan).toEqual([])
+    expect(l.fact).toEqual([{ kind: 'forecast', leftPct: 50, widthPct: 50 }])
+  })
+})
