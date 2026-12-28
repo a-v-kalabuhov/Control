@@ -86,5 +86,5 @@ public static class OrderCoverage
     public static DateTime TaskEnd(BoardTiming timing, DateTime? finishedAt) =>
         finishedAt ?? timing.Fact.ForecastEnd ?? timing.Plan.BufferEnd ?? timing.Plan.SetupEnd;
 
-    private static bool IsFinished(TaskStatus status) => status is TaskStatus.Completed or TaskStatus.Closed;
+    public static bool IsFinished(TaskStatus status) => status is TaskStatus.Completed or TaskStatus.Closed;
 }
