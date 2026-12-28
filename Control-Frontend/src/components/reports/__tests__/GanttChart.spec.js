@@ -19,11 +19,15 @@ const data = [{
   immName: 'ТПА-1',
   timeline: [{ type: 'Production', start: '2026-10-01T05:00:00Z', end: '2026-10-01T06:00:00Z' }]
 }]
+// Сутки завода 01.10.2026 в Екатеринбурге (UTC+5): пояс намеренно не совпадает с поясом браузера.
+const period = {
+  periodStart: '2026-09-30T19:00:00Z', periodEnd: '2026-10-01T19:00:00Z', timeZone: 'Asia/Yekaterinburg'
+}
 const lastOption = () => chartMock.setOption.mock.calls.at(-1)[0]
 
 describe('GanttChart — палитра эффективных состояний', () => {
   it('легенда — все состояния отчёта в цветах и подписях общей палитры', () => {
-    const w = mount(GanttChart, { props: { data: [], shifts: [], date: '2026-10-01' } })
+    const w = mount(GanttChart, { props: { data: [], shifts: [], ...period } })
 
     const items = w.findAll('[data-test="legend-item"]')
     expect(items.map(i => i.text())).toEqual(REPORT_STATUS_KEYS.map(k => REPORT_STATUS[k].label))
@@ -43,7 +47,7 @@ describe('GanttChart — масштаб', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('ось времени масштабируется ползунком и колесом, минимум — минута', () => {
-    mount(GanttChart, { props: { data, shifts: [], date: '2026-10-01' } })
+    mount(GanttChart, { props: { data, shifts: [], ...period } })
 
     const { dataZoom, xAxis } = lastOption()
     expect(dataZoom.map(z => z.type)).toEqual(['slider', 'inside'])
@@ -60,7 +64,7 @@ describe('GanttChart — масштаб', () => {
   })
 
   it('resetZoom возвращает весь период', () => {
-    const w = mount(GanttChart, { props: { data, shifts: [], date: '2026-10-01' } })
+    const w = mount(GanttChart, { props: { data, shifts: [], ...period } })
 
     w.vm.resetZoom()
 
@@ -70,7 +74,7 @@ describe('GanttChart — масштаб', () => {
   it('снимает тот же обработчик resize, что повесил', () => {
     const add = vi.spyOn(window, 'addEventListener')
     const remove = vi.spyOn(window, 'removeEventListener')
-    const w = mount(GanttChart, { props: { data, shifts: [], date: '2026-10-01' } })
+    const w = mount(GanttChart, { props: { data, shifts: [], ...period } })
     const handler = add.mock.calls.find(c => c[0] === 'resize')[1]
 
     w.unmount()
@@ -85,7 +89,7 @@ describe('GanttChart — причина простоя в подсказке', (
 
   const tooltipOf = (segment) => {
     const timeline = [{ start: '2026-10-01T05:00:00Z', end: '2026-10-01T06:00:00Z', ...segment }]
-    mount(GanttChart, { props: { data: [{ immId: 'imm-1', immName: 'ТПА-1', timeline }], shifts: [], date: '2026-10-01' } })
+    mount(GanttChart, { props: { data: [{ immId: 'imm-1', immName: 'ТПА-1', timeline }], shifts: [], ...period } })
     const { tooltip, series } = lastOption()
     return tooltip.formatter({ value: series[0].data[0] })
   }
@@ -107,7 +111,7 @@ describe('GanttChart — клик по сегменту', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('клик по сегменту → segment-click с ТПА и границами сегмента', () => {
-    const w = mount(GanttChart, { props: { data, shifts: [], date: '2026-10-01' } })
+    const w = mount(GanttChart, { props: { data, shifts: [], ...period } })
     const onClick = chartMock.on.mock.calls.find(c => c[0] === 'click')[1]
     const s = Date.parse('2026-10-01T05:00:00Z'), e = Date.parse('2026-10-01T06:00:00Z')
 
@@ -117,7 +121,74 @@ describe('GanttChart — клик по сегменту', () => {
   })
 
   it('данные серии несут immId пятым значением', () => {
-    mount(GanttChart, { props: { data, shifts: [], date: '2026-10-01' } })
+    mount(GanttChart, { props: { data, shifts: [], ...period } })
     expect(lastOption().series[0].data[0][4]).toBe('imm-1')
+  })
+})
+
+describe('GanttChart — время завода', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  // Ось хранит «стенные часы» завода как UTC, поэтому ожидания не зависят от пояса машины с тестами.
+  const wall = (s) => Date.parse(`${s}Z`)
+  const shifts = [
+    { id: 's1', number: 1, startTime: '08:00', endTime: '20:00', durationMinutes: 720, timeZoneId: 'Asia/Yekaterinburg' },
+    { id: 's2', number: 2, startTime: '20:00', endTime: '08:00', durationMinutes: 720, timeZoneId: 'Asia/Yekaterinburg' }
+  ]
+  const shiftLines = () => lastOption().series[0].markLine.data.filter(l => l.name).map(l => [l.name, l.xAxis])
+
+  it('ось суток — 00:00–24:00 завода, линии смен — на своём времени', () => {
+    mount(GanttChart, { props: { data, shifts, ...period } })
+
+    const { useUTC, xAxis } = lastOption()
+    expect(useUTC).toBe(true)
+    expect(xAxis.min).toBe(wall('2026-10-01T00:00:00'))
+    expect(xAxis.max).toBe(wall('2026-10-02T00:00:00'))
+    expect(shiftLines()).toEqual([
+      ['Смена 1 08:00', wall('2026-10-01T08:00:00')],
+      ['Смена 2 20:00', wall('2026-10-01T20:00:00')]
+    ])
+  })
+
+  it('ночная смена: ось — период смены ±30 мин', () => {
+    mount(GanttChart, {
+      props: {
+        data, shifts, timeZone: 'Asia/Yekaterinburg', shiftSelected: true,
+        periodStart: '2026-10-01T15:00:00Z', periodEnd: '2026-10-02T03:00:00Z'
+      }
+    })
+
+    const { xAxis } = lastOption()
+    expect(xAxis.min).toBe(wall('2026-10-01T19:30:00'))
+    expect(xAxis.max).toBe(wall('2026-10-02T08:30:00'))
+    expect(shiftLines()).toEqual([['Смена 2 20:00', wall('2026-10-01T20:00:00')]])
+  })
+
+  it('сегмент рисуется на оси в поясе завода', () => {
+    mount(GanttChart, { props: { data, shifts, ...period } })
+    const { series } = lastOption()
+    const row = series[0].data[0]
+    const coord = vi.fn(() => [0, 0])
+
+    series[0].renderItem({ coordSys: {} }, { value: i => row[i], coord, size: () => [0, 10], style: x => x })
+
+    expect(coord.mock.calls.map(([[x]]) => x)).toEqual([wall('2026-10-01T10:00:00'), wall('2026-10-01T11:00:00')])
+  })
+
+  it('подсказка и ползунок показывают время завода', () => {
+    mount(GanttChart, { props: { data, shifts, ...period } })
+    const { tooltip, series, dataZoom } = lastOption()
+
+    expect(tooltip.formatter({ value: series[0].data[0] })).toContain('10:00:00 — 11:00:00')
+    expect(dataZoom[0].labelFormatter(wall('2026-10-01T08:15:00'))).toBe('08:15:00')
+  })
+
+  it('смены загрузились после отчёта — диаграмма перестраивается', async () => {
+    const w = mount(GanttChart, { props: { data, shifts: [], ...period } })
+    expect(shiftLines()).toEqual([])
+
+    await w.setProps({ shifts })
+
+    expect(shiftLines()).toHaveLength(2)
   })
 })

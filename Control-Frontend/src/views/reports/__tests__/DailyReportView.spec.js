@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
+import timezone from 'dayjs/plugin/timezone'
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -12,6 +18,7 @@ vi.mock('@/api/imm', () => ({ immApi: { getList: vi.fn(() => Promise.resolve({ d
 vi.mock('@/api/shifts', () => ({ shiftsApi: { getShifts: vi.fn(() => Promise.resolve({ data: [] })) } }))
 vi.mock('@/api/reports', () => ({ reportsApi: { getDaily: vi.fn() } }))
 
+const { shiftsApi } = await import('@/api/shifts')
 const { reportsApi } = await import('@/api/reports')
 const { default: DailyReportView } = await import('../DailyReportView.vue')
 
@@ -132,5 +139,41 @@ describe('DailyReportView — клик по диаграмме открывае�
     expect(w.findComponent({ name: 'ElTabs' }).props('modelValue')).toBe('chart')
     expect(info).toHaveBeenCalledWith('Эпизод вне периода отчёта')
     info.mockRestore()
+  })
+})
+
+describe('DailyReportView — время завода', () => {
+  beforeEach(() => { setActivePinia(createPinia()); vi.clearAllMocks() })
+  afterEach(() => vi.useRealTimers())
+
+  const shiftIn = (timeZoneId) => [{ id: 's1', number: 1, startTime: '08:00', endTime: '20:00', durationMinutes: 720, timeZoneId }]
+  const withShifts = (tz) => shiftsApi.getShifts.mockResolvedValueOnce({ data: shiftIn(tz) })
+
+  it('диаграмма получает период отчёта и пояс завода', async () => {
+    withShifts('Pacific/Kiritimati')
+    const w = await mountWithReport([item()])
+
+    expect(w.findComponent({ name: 'GanttChart' }).props()).toMatchObject({
+      periodStart: '2026-10-01T05:00:00Z', periodEnd: '2026-10-02T05:00:00Z', timeZone: 'Pacific/Kiritimati', shiftSelected: false
+    })
+  })
+
+  it('пояс ПК другой — пометка «Время завода»; тот же — без пометки', async () => {
+    withShifts('Pacific/Kiritimati')
+    const other = await mountWithReport([item()])
+    expect(other.find('[data-test="factory-time"]').text()).toBe('Время завода (UTC+14)')
+
+    withShifts(dayjs.tz.guess())
+    const same = await mountWithReport([item()])
+    expect(same.find('[data-test="factory-time"]').exists()).toBe(false)
+  })
+
+  it('дата по умолчанию — сегодня на заводе, а не на ПК', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-01T10:30:00Z')) // на Киритимати (UTC+14) уже 02.10
+    withShifts('Pacific/Kiritimati')
+    await mountWithReport([item()])
+
+    expect(reportsApi.getDaily.mock.calls[0][0]).toMatchObject({ date: '2026-10-02' })
   })
 })

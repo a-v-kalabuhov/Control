@@ -3,14 +3,19 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
+import timezone from 'dayjs/plugin/timezone'
 import StatusTimelineTable from '../StatusTimelineTable.vue'
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 const iso = (s) => dayjs(`2026-10-01 ${s}`).toISOString()
 const seg = (type, from, to) => ({ type, start: iso(from), end: iso(to) })
 
-async function mountTable(data, periodStart = iso('08:00'), periodEnd = iso('16:00')) {
+async function mountTable(data, periodStart = iso('08:00'), periodEnd = iso('16:00'), timeZone = dayjs.tz.guess()) {
   const w = mount(StatusTimelineTable, {
-    props: { data, periodStart, periodEnd },
+    props: { data, periodStart, periodEnd, timeZone },
     global: { plugins: [ElementPlus] }
   })
   await flushPromises()
@@ -47,6 +52,15 @@ describe('StatusTimelineTable', () => {
     // по ячейкам: в сплошном тексте «16:00:00» + «7:30:00» дают ложное «07:30:00»
     const cells = w.findAll('[data-test="imm-group"] .el-table td').map(c => c.text())
     expect(cells).not.toContain('07:30:00')
+  })
+
+  it('время строк — в поясе завода', async () => {
+    const w = await mountTable(
+      [{ immId: 'a', immName: 'ТПА-1', timeline: [{ type: 'Production', start: '2026-10-01T05:00:00Z', end: '2026-10-01T06:00:00Z' }] }],
+      '2026-09-30T19:00:00Z', '2026-10-01T19:00:00Z', 'Asia/Yekaterinburg')
+
+    const cells = w.findAll('[data-test="imm-group"] .el-table td').map(c => c.text())
+    expect(cells.slice(1, 3)).toEqual(['10:00:00', '11:00:00'])
   })
 
   it('причина — только у простоя; без причины — «Причина не указана»', async () => {

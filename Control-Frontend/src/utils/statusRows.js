@@ -1,5 +1,10 @@
 import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
+import timezone from 'dayjs/plugin/timezone'
 import { REPORT_STATUS, REPORT_STATUS_KEYS } from '@/constants/effectiveStatus'
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 // Строки таблицы статусов «Картины рабочего дня» из сегментов диаграммы (timeline ТПА).
 
@@ -64,8 +69,9 @@ export function formatDuration(seconds) {
   return `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
 }
 
-// Время точки; если сутки сменились относительно начала периода (ночная смена) — с датой.
-export function formatPoint(ms, periodStart) {
-  const d = dayjs(ms)
-  return d.isSame(dayjs(toMs(periodStart)), 'day') ? d.format('HH:mm:ss') : d.format('DD.MM HH:mm:ss')
+// Время точки в поясе завода; если сутки сменились относительно начала периода (ночная смена) — с датой.
+export function formatPoint(ms, periodStart, timeZone) {
+  const d = dayjs(ms).tz(timeZone)
+  const sameDay = d.format('YYYY-MM-DD') === dayjs(toMs(periodStart)).tz(timeZone).format('YYYY-MM-DD')
+  return d.format(sameDay ? 'HH:mm:ss' : 'DD.MM HH:mm:ss')
 }
