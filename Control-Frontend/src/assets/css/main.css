@@ -53,8 +53,10 @@
   scroll-margin-top: calc(var(--page-sticky-top) + 16px);
 }
 
+/* flex-grow: у обёртки Element Plus он равен 1, и во flex-строке поле растягивалось на всю панель. */
 .page-toolbar .el-date-editor--daterange.el-input__wrapper {
   width: 250px;
+  flex-grow: 0;
 }
 
 /* Кнопки Element Plus.
