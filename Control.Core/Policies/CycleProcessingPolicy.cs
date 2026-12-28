@@ -4,7 +4,7 @@ using Control.Core.Enums;
 namespace Control.Core.Policies;
 
 /// <summary>
-/// Правила обработки циклов и учёта выпуска по матрице docs/details/Состояния_ТПА.xlsx.
+/// Правила обработки циклов и учёта выпуска (ADR-0006, ADR-0044).
 /// Чистые функции: решают, писать ли цикл (ImmCycle) и увеличивать ли выработку задания.
 /// </summary>
 public static class CycleProcessingPolicy

@@ -30,7 +30,8 @@
 | `PlanQuantity` | Плановое количество годных деталей |
 | `PartWeightGrams` | Вес одной детали, г. Копия веса изделия при создании/смене изделия; менеджер/админ правит в любом статусе (PZP-24) |
 | `RunnerWeightGrams` | Вес литника за смыкание, г. Копия веса изделия при создании/смене изделия; менеджер/админ правит в любом статусе (BL-55, [ADR-0043](../adr/0043-task-runner-weight-and-output-recalculation.md)) |
-| `ActualQuantity` | Фактический выпуск; фиксируется при завершении |
+| `ActualQuantity` | Фактический выпуск (из наладочных деталей — только годные); копится по циклам, при завершении можно задать вручную |
+| `SetupDefectQuantity` | Брак при наладке, в `DefectQuantity` не входит (ADR-0044) |
 | `ActualMaterialWeightGrams` | Фактический расход материала |
 | `CloseReason` | Причина отклонения от плана / закрытия (см. правила ниже) |
 | `MoldVerifiedAt` | Метка успешной QR-верификации ПФ при наладке (без неё — предупреждение) |
@@ -49,7 +50,7 @@ Planned → Issued → Setup → InProgress → Completed → Closed
 | `Issued → Setup` | `StartSetup()` | Наладчик начал наладку (ставит ПФ, настраивает) |
 | `Setup → Issued` | `CancelSetup()` | Отмена наладки — сбрасывает `SetupStartedAt`/`MoldVerifiedAt` |
 | `Setup` (без смены статуса) | `VerifyMold()` | Зафиксировать QR-верификацию ПФ |
-| `Setup → InProgress` | `CompleteSetup()` | Наладка завершена, пошёл серийный выпуск (`StartedAt`) |
+| `Setup → InProgress` | `CompleteSetup()` | Наладка завершена, пошёл серийный выпуск (`StartedAt`, можно указать задним числом) |
 | `InProgress → Completed` | `Complete(qty, reason)` | Задание выполнено, зафиксирован факт |
 | любой `→ Closed` | `Close(reason)` | Закрыть задание вручную (досрочно или после завершения) |
 
