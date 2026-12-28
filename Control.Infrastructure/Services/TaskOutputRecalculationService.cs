@@ -44,7 +44,7 @@ public class TaskOutputRecalculationService : ITaskOutputRecalculationService
             .Select(c => new TaskCycleSnapshot(
                 c.Id, c.EndTime, c.IsSuccessful, c.Cavities, c.SetupGoodQuantity))
             .ToListAsync(ct);
-        // Статус читается заново: наладку могли завершить после загрузки задания.
+        // Статус берётся из БД, а не из отслеживаемой сущности: /start не берёт ImmCycleGate.
         var currentSetupStartedAt = await _context.ShiftTasks.AsNoTracking()
             .Where(t => t.Id == task.Id && t.Status == TaskStatus.Setup)
             .Select(t => t.SetupStartedAt)
@@ -83,7 +83,7 @@ public class TaskOutputRecalculationService : ITaskOutputRecalculationService
             task.ActualMaterialWeightGrams =
                 plan.PartsQuantity * task.PartWeightGrams + plan.SuccessfulCycles * task.RunnerWeightGrams;
             task.SetupDefectQuantity = plan.SetupDefectQuantity;
-            // Итог абсолютный: пишем его, даже если он совпал со значением, прочитанным до блокировки.
+            // Итог абсолютный: поля помечаются изменёнными и пишутся, даже если EF не видит разницы.
             var entry = _context.Entry(task);
             entry.Property(t => t.ActualQuantity).IsModified = true;
             entry.Property(t => t.ActualMaterialWeightGrams).IsModified = true;

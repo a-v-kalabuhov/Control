@@ -133,6 +133,7 @@
       v-model="setupDialogVisible"
       :task="setupDialogTask"
       @done="onSetupCompleted"
+      @failed="refreshSelectedTask"
     />
 
     <!-- Диалог завершения задания -->
@@ -146,6 +147,7 @@
         <el-form-item label="Фактическое количество">
           <el-input-number
             v-model="completeForm.actualQuantity"
+            @change="actualEdited = true"
             :min="0"
             class="w-full"
             size="large"
@@ -250,6 +252,8 @@ const setupDialogTask = ref(null)
 const completeVisible = ref(false)
 const completingTask = ref(null)
 const completeForm = ref({ actualQuantity: 0, defectQuantity: 0, completionReason: '' })
+// Предзаполненный факт без правок не отправляется: цикл мог закрыться, пока диалог открыт (BL-21).
+const actualEdited = ref(false)
 
 const searchInput = ref('')
 let searchTimer = null
@@ -318,15 +322,17 @@ const completeSetup = async (task) => {
   }
 }
 
-const onSetupCompleted = async () => {
+const onSetupCompleted = async (taskId) => {
   await loadTasks()
-  detailVisible.value = false
+  // пока шёл запрос, могли открыть карточку другого задания — её не закрываем
+  if (selectedTask.value?.id === taskId) detailVisible.value = false
 }
 
 // После правки годных обновляем факт в списке и в открытой карточке
 const refreshSelectedTask = async () => {
   const id = selectedTask.value?.id
   await loadTasks()
+  if (!id) return
   try {
     const { data } = await mobileApi.getTaskById(id)
     if (selectedTask.value?.id === id) selectedTask.value = data
@@ -371,6 +377,7 @@ const completeTask = async (task) => {
     defectQuantity: 0,
     completionReason: ''
   }
+  actualEdited.value = false
   completeVisible.value = true
 }
 
@@ -387,7 +394,7 @@ const confirmComplete = async () => {
 
   try {
     await mobileApi.completeTask(task.id, {
-      actualQuantity,
+      actualQuantity: actualEdited.value ? actualQuantity : undefined,
       defectQuantity,
       completionReason: actualQuantity < task.planQuantity ? completionReason : ''
     })

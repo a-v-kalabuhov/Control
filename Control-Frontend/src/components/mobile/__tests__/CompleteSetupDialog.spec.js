@@ -100,10 +100,11 @@ describe('CompleteSetupDialog', () => {
     expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', { completedAt: time.toISOString() })
   })
 
-  it('время в будущем заменяется на «сейчас»', async () => {
+  it('время в будущем заменяется на «сейчас» с сообщением', async () => {
     await openDialog()
 
     await setTime(new Date(Date.now() + 3600_000))
+    expect(wrapper.text()).toContain('Это время ещё не наступило')
     await submit()
 
     expect(mobileApi.completeSetup).toHaveBeenCalledWith('t1', {})
@@ -158,6 +159,45 @@ describe('CompleteSetupDialog', () => {
     expect(error).toHaveBeenCalledWith('Задание не в статусе «Наладка»')
     expect(wrapper.emitted('done')).toBeUndefined()
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('без сводки отправка заблокирована', async () => {
+    mobileApi.getSetupSummary.mockRejectedValue(new Error('network'))
+    vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
+    await openDialog()
+
+    expect(submitButton().attributes('disabled')).toBeDefined()
+    await submit()
+    expect(mobileApi.completeSetup).not.toHaveBeenCalled()
+  })
+
+  it('после ошибки сервера сообщает о ней списку', async () => {
+    mobileApi.completeSetup.mockRejectedValue(new Error('network'))
+    vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
+    await openDialog()
+
+    await submit()
+
+    expect(wrapper.emitted('failed')).toEqual([['t1']])
+  })
+
+  it('отмена во время отправки: запоздавший ответ не закрывает диалог следующего задания', async () => {
+    let resolveFirst
+    mobileApi.completeSetup.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+    await openDialog()
+    await submit()
+
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ task: { id: 't2' } })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    expect(submitButton().classes()).not.toContain('is-loading')
+
+    resolveFirst({ data: {} })
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.emitted('done')).toEqual([['t1']])
   })
 
   it('двойное нажатие отправляет один запрос', async () => {

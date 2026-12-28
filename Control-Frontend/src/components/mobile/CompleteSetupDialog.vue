@@ -18,6 +18,9 @@
           :disabled-date="isFutureDate"
           @update:model-value="changeTime"
         />
+        <div v-if="futureRejected" class="text-sm text-amber-600">
+          Это время ещё не наступило — будет взято текущее
+        </div>
       </el-form-item>
 
       <div v-loading="loading">
@@ -75,7 +78,7 @@ const props = defineProps({
   task: { type: Object, default: null }
 })
 
-const emit = defineEmits(['update:modelValue', 'done'])
+const emit = defineEmits(['update:modelValue', 'done', 'failed'])
 
 const completedAt = ref(new Date())
 // Пока время не меняли, оно не отправляется: сервер берёт «сейчас» на момент нажатия.
@@ -85,8 +88,12 @@ const goodQuantity = ref(0)
 // Пока число не меняли, оно не отправляется: сервер берёт все детали, включая цикл,
 // закрывшийся после открытия диалога.
 const goodEdited = ref(false)
+const futureRejected = ref(false)
 const loading = ref(false)
-const submitting = ref(false)
+// Номер открытия диалога: ответ на отправку из прежнего открытия не должен трогать новое.
+const session = ref(0)
+const sendingSession = ref(null)
+const submitting = computed(() => sendingSession.value === session.value)
 let requestNo = 0
 
 const hasGood = computed(() => typeof goodQuantity.value === 'number')
@@ -119,34 +126,40 @@ const changeTime = (value) => {
   if (!value) return // стёртое поле Element Plus отдаёт как null
   // Календарь запрещает будущие дни, но не будущие часы сегодняшнего.
   timeEdited.value = value.getTime() <= Date.now()
+  futureRejected.value = !timeEdited.value
   completedAt.value = timeEdited.value ? value : new Date()
   loadSummary()
 }
 
 watch(() => props.modelValue, (open) => {
   if (!open) return
+  session.value++
   completedAt.value = new Date()
   timeEdited.value = false
+  futureRejected.value = false
   loadSummary()
 }, { immediate: true })
 
 const submit = async () => {
   if (submitting.value || !canSubmit.value) return
-  submitting.value = true
+  const current = session.value
+  const taskId = props.task.id
+  sendingSession.value = current
 
   const body = {}
   if (timeEdited.value) body.completedAt = editedTime()
   if (summary.value.parts > 0 && goodEdited.value) body.goodQuantity = goodQuantity.value
 
   try {
-    await mobileApi.completeSetup(props.task.id, body)
+    await mobileApi.completeSetup(taskId, body)
     ElMessage.success('Наладка завершена, задание в работе')
-    emit('update:modelValue', false)
-    emit('done')
+    if (current === session.value) emit('update:modelValue', false)
+    emit('done', taskId)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, 'Ошибка завершения наладки'))
+    emit('failed', taskId)
   } finally {
-    submitting.value = false
+    if (sendingSession.value === current) sendingSession.value = null
   }
 }
 </script>

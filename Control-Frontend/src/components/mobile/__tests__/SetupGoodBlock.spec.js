@@ -17,9 +17,12 @@ const summary = (patch) => ({ data: { cycles: 5, parts: 20, goodQuantity: 11, ed
 
 let wrapper
 
+let onChanged
+
 async function mountBlock() {
+  onChanged = vi.fn()
   wrapper = mount(SetupGoodBlock, {
-    props: { task: { id: 't1' } },
+    props: { task: { id: 't1' }, onChanged },
     global: { plugins: [ElementPlus] }
   })
   await flushPromises()
@@ -50,7 +53,7 @@ describe('SetupGoodBlock', () => {
     await flushPromises()
 
     expect(mobileApi.setSetupGood).toHaveBeenCalledWith('t1', 15)
-    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(onChanged).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('Наладка: годных 15 из 20')
   })
 
@@ -80,7 +83,7 @@ describe('SetupGoodBlock', () => {
     await flushPromises()
 
     expect(error).toHaveBeenCalledWith('Смена уже закрыта')
-    expect(wrapper.emitted('changed')).toBeUndefined()
+    expect(onChanged).not.toHaveBeenCalled()
     expect(editButton()).toBeUndefined()
   })
 
@@ -90,6 +93,32 @@ describe('SetupGoodBlock', () => {
 
     expect(wrapper.text()).toContain('Изменить нельзя: смена с наладкой уже закрыта')
     expect(editButton()).toBeUndefined()
+  })
+
+  it('карточку закрыли во время сохранения — о правке всё равно сообщает', async () => {
+    vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue({ value: '15' })
+    let resolveSave
+    mobileApi.setSetupGood.mockReturnValue(new Promise(resolve => { resolveSave = resolve }))
+    await mountBlock()
+    await editButton().trigger('click')
+    await flushPromises()
+
+    wrapper.unmount()
+    resolveSave({ data: {} })
+    await flushPromises()
+
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('сводка не загрузилась — сообщение и повтор', async () => {
+    mobileApi.getSetupSummary.mockRejectedValueOnce(new Error('network'))
+    await mountBlock()
+    expect(wrapper.text()).toContain('Не удалось загрузить данные наладки')
+
+    await wrapper.findAll('button').find(b => b.text().includes('Повторить')).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Наладка: годных 11 из 20')
   })
 
   it('при parts=0 не показывается', async () => {

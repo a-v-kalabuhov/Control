@@ -172,13 +172,17 @@ describe('ShiftStaffingTaskView', () => {
     shiftStaffingApi.item.mockResolvedValue({
       data: { ...detail, imms: [{ ...detail.imms[0], tasks: [withSetup] }] }
     })
+    shiftStaffingApi.task.mockResolvedValue({
+      data: { task: withSetup, results: { releaseStarted: false, inProgress: false, setupDefectQuantity: value } }
+    })
     wrapper = mount(ShiftStaffingTaskView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const line = wrapper.find('[data-test="setup-defect"]')
-    expect(line.exists()).toBe(shown)
-    expect(wrapper.text().includes('Брак при наладке')).toBe(shown)
-    if (shown) expect(line.text()).toMatch(/^Брак при наладке\s*9 шт\.$/)
+    // одна строка на экране — в итогах задания
+    const lines = wrapper.findAll('[data-test="setup-defect"]')
+    expect(lines).toHaveLength(shown ? 1 : 0)
+    expect(wrapper.text().split('Брак при наладке')).toHaveLength(shown ? 2 : 1)
+    if (shown) expect(lines[0].text()).toBe('Брак при наладке: 9')
     // обычный брак не меняется
     expect(wrapper.text()).toMatch(/Брак\s*2 шт\./)
   })

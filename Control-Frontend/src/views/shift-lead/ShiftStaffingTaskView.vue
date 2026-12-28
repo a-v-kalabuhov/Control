@@ -47,10 +47,6 @@
             <dt class="text-gray-500">Брак</dt>
             <dd class="mt-1 font-medium text-gray-800">{{ task.defectQuantity || 0 }} шт.</dd>
           </div>
-          <div v-if="task.setupDefectQuantity > 0" data-test="setup-defect">
-            <dt class="text-gray-500">Брак при наладке</dt>
-            <dd class="mt-1 font-medium text-gray-800">{{ task.setupDefectQuantity }} шт.</dd>
-          </div>
           <div>
             <dt class="text-gray-500">Наладчик</dt>
             <dd class="mt-1 font-medium text-gray-800">{{ task.personnelName || '—' }}</dd>

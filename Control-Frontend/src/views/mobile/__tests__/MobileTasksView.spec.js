@@ -285,3 +285,55 @@ describe('MobileTasksView — завершение наладки (BL-21)', () =
     confirm.mockRestore()
   })
 })
+
+describe('MobileTasksView — выпуск при завершении задания и список после наладки (BL-21)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+  })
+
+  const mountView = async () => {
+    const wrapper = mount(MobileTasksView, {
+      global: { plugins: [createPinia(), ElementPlus], stubs: { QrScanner: true } }
+    })
+    await flushPromises()
+    return wrapper
+  }
+
+  const complete = async (wrapper, typed) => {
+    await wrapper.findAll('button').find(b => b.text().includes('Завершить') && !b.text().includes('наладку')).trigger('click')
+    await flushPromises()
+    if (typed !== undefined) {
+      const [actualQtyField] = wrapper.findAllComponents({ name: 'ElInputNumber' })
+      await actualQtyField.find('input').setValue(typed)
+      await actualQtyField.find('input').trigger('change')
+    }
+    await wrapper.find('.el-dialog textarea').setValue('Нет сырья')
+    await wrapper.findAll('button').find(b => b.text().trim() === 'Завершить' && b.element.closest('.el-dialog')).trigger('click')
+    await flushPromises()
+    return mobileApi.completeTask.mock.calls[0][1]
+  }
+
+  it('предзаполненный факт без правок не отправляется: сервер оставляет накопленный', async () => {
+    const body = await complete(await mountView())
+
+    expect(body.actualQuantity).toBeUndefined()
+    expect(body.completionReason).toBe('Нет сырья')
+  })
+
+  it('изменённый факт отправляется', async () => {
+    const body = await complete(await mountView(), 70)
+
+    expect(body.actualQuantity).toBe(70)
+  })
+
+  it.each(['done', 'failed'])('после события «%s» диалога наладки список перечитывается', async (event) => {
+    const wrapper = await mountView()
+    expect(mobileApi.getMyTasks).toHaveBeenCalledTimes(1)
+
+    wrapper.findComponent({ name: 'CompleteSetupDialog' }).vm.$emit(event, 't1')
+    await flushPromises()
+
+    expect(mobileApi.getMyTasks).toHaveBeenCalledTimes(2)
+  })
+})

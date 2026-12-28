@@ -802,6 +802,22 @@ describe('TaskFormModal — литник и пересчёт выпуска (BL-
     expect(wrapper.emitted('success')).toBeTruthy()
   })
 
+  it('выпуск не меняется — вопрос называет, что изменится, без «0 → 0»', async () => {
+    tasksApi.update.mockRejectedValueOnce({ response: { status: 409, data: {
+      outputRecalculation: { currentQuantity: 0, recalculatedQuantity: 0, hasClosedShiftCycles: false } } } })
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('close')
+    const wrapper = mountModal({ task })
+    await flushPromises()
+
+    await wrapper.vm.handleSubmit()
+    await flushPromises()
+
+    const text = confirm.mock.calls[0][0]
+    expect(text).toContain('Выпуск не изменится (0 шт.)')
+    expect(text).toContain('расход материала и брак при наладке')
+    expect(text).not.toContain('после пересчёта')
+  })
+
   it('закрытие вопроса ничего не сохраняет и оставляет форму открытой', async () => {
     tasksApi.update.mockRejectedValueOnce(question())
     vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('close')

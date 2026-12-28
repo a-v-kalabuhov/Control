@@ -7,7 +7,7 @@
 
     <template v-else-if="results && !results.releaseStarted">
       <p class="text-gray-500">Выпуск ещё не начат</p>
-      <!-- Задание закрыли из наладки: выпуска нет, а брак при наладке есть (BL-21) -->
+      <!-- Выпуск не начат, а брак прошлых наладок уже есть: наладку отменили или задание закрыли из неё (BL-21) -->
       <p v-if="results.setupDefectQuantity > 0" data-test="setup-defect" class="text-sm mt-3">
         <span class="text-gray-500">Брак при наладке:</span> {{ results.setupDefectQuantity }}
       </p>
