@@ -179,6 +179,7 @@
           type="primary"
           size="large"
           class="w-full h-12"
+          :loading="confirming"
           @click="confirmComplete"
         >
           Завершить
@@ -254,6 +255,7 @@ const completingTask = ref(null)
 const completeForm = ref({ actualQuantity: 0, defectQuantity: 0, completionReason: '' })
 // Предзаполненный факт без правок не отправляется: цикл мог закрыться, пока диалог открыт (BL-21).
 const actualEdited = ref(false)
+const confirming = ref(false)
 
 const searchInput = ref('')
 let searchTimer = null
@@ -381,9 +383,38 @@ const completeTask = async (task) => {
   completeVisible.value = true
 }
 
+// Нетронутый факт мог устареть, пока открыт диалог, а причина и брак проверяются по нему.
+// false — отправлять нельзя: прочитать не удалось или число изменилось и его надо подтвердить.
+const isActualCurrent = async (task) => {
+  let fresh
+  try {
+    fresh = (await mobileApi.getTaskById(task.id)).data.actualQuantity
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, 'Не удалось проверить выпуск. Задание не завершено'))
+    return false
+  }
+  // пока шёл запрос, диалог могли закрыть или открыть для другого задания
+  if (!completeVisible.value || completingTask.value !== task) return false
+  if (fresh === completeForm.value.actualQuantity) return true
+  completeForm.value.actualQuantity = fresh
+  ElMessage.warning(`Выпуск изменился: ${fresh} шт. Проверьте и подтвердите ещё раз`)
+  return false
+}
+
 const confirmComplete = async () => {
+  if (confirming.value) return
+  confirming.value = true
+  try {
+    await submitComplete()
+  } finally {
+    confirming.value = false
+  }
+}
+
+const submitComplete = async () => {
   const task = completingTask.value
   if (!task) return
+  if (!actualEdited.value && !(await isActualCurrent(task))) return
 
   const { actualQuantity, defectQuantity, completionReason } = completeForm.value
 

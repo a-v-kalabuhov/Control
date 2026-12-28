@@ -1101,10 +1101,9 @@ const updateTaskAskingRecalculation = async (taskId, payload) => {
     const info = error?.response?.status === 409 ? error.response.data?.outputRecalculation : null
     if (!info) throw error
     const closedShifts = info.hasClosedShiftCycles ? ' Выпуск закрытых смен не изменится.' : ''
-    // Выпуск может остаться прежним: у наладочных циклов меняются только отлитые детали (BL-21).
+    // Итоговый выпуск может остаться прежним, хотя циклы пересчитываются; причину клиент не знает.
     const change = info.currentQuantity === info.recalculatedQuantity
-      ? `Выпуск не изменится (${info.currentQuantity} шт.), но изменится число отлитых деталей, `
-        + 'а с ним — расход материала и брак при наладке.'
+      ? `Выпуск не изменится (${info.currentQuantity} шт.), но записанным циклам будет назначена новая гнёздность.`
       : `Сейчас ${info.currentQuantity} шт., после пересчёта — ${info.recalculatedQuantity} шт.`
     let recalculateOutput = true
     try {

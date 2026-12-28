@@ -814,7 +814,8 @@ describe('TaskFormModal — литник и пересчёт выпуска (BL-
 
     const text = confirm.mock.calls[0][0]
     expect(text).toContain('Выпуск не изменится (0 шт.)')
-    expect(text).toContain('расход материала и брак при наладке')
+    expect(text).toContain('записанным циклам будет назначена новая гнёздность')
+    expect(text).not.toContain('наладк')
     expect(text).not.toContain('после пересчёта')
   })
 
