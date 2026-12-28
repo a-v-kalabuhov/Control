@@ -1,7 +1,5 @@
 <template>
   <div>
-    <p class="mb-4 text-gray-600">Аналитические отчёты по производству с экспортом в Excel</p>
-
     <!-- Выбор типа отчёта -->
     <el-card class="mb-6">
       <template #header>
