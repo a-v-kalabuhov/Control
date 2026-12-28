@@ -125,6 +125,23 @@ const buildMarkLines = (axisMin, axisMax) => {
   return markLines
 }
 
+// Линия «Сейчас»: идущий период сервер обрывает на текущем моменте, одинаково для всех ТПА. Берём этот
+// момент из хронологии, а не из часов ПК: линия совпадает с концом полос, даже если отчёт давно открыт.
+const buildNowLine = (seriesData, axisMax) => {
+  if (!seriesData.length) return null
+  const now = seriesData.reduce((max, [, , end]) => Math.max(max, end), -Infinity)
+  if (toAxis(now) >= axisMax) return null
+
+  const label = `Сейчас ${dayjs(now).tz(props.timeZone).format('HH:mm')}`
+  return {
+    name: label,
+    xAxis: toAxis(now),
+    lineStyle: { color: '#7c3aed', type: 'solid', width: 2 },
+    // Цвет — как у «сейчас» в план-графике. Над диаграммой: подписи смен стоят внизу, у оси
+    label: { show: true, position: 'end', formatter: label, color: '#7c3aed', fontSize: 11 }
+  }
+}
+
 const initChart = () => {
   if (!chartRef.value || !props.data.length) return
 
@@ -156,6 +173,8 @@ const initChart = () => {
 
   const { min: axisMin, max: axisMax } = computeAxisBounds()
   const markLines = buildMarkLines(axisMin, axisMax)
+  const nowLine = buildNowLine(seriesData, axisMax)
+  if (nowLine) markLines.push(nowLine)
 
   const option = {
     useUTC: true, // ось уже в «стенных часах» завода, см. toAxis

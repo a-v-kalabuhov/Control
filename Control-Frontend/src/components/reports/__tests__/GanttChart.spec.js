@@ -17,7 +17,11 @@ const { default: GanttChart } = await import('../GanttChart.vue')
 const data = [{
   immId: 'imm-1',
   immName: 'ТПА-1',
-  timeline: [{ type: 'Production', start: '2026-10-01T05:00:00Z', end: '2026-10-01T06:00:00Z' }]
+  // Как у сервера за прошедшие сутки: хронология доходит до конца периода
+  timeline: [
+    { type: 'Production', start: '2026-10-01T05:00:00Z', end: '2026-10-01T06:00:00Z' },
+    { type: 'NoData', start: '2026-10-01T06:00:00Z', end: '2026-10-01T19:00:00Z' }
+  ]
 }]
 // Сутки завода 01.10.2026 в Екатеринбурге (UTC+5): пояс намеренно не совпадает с поясом браузера.
 const period = {
@@ -135,7 +139,7 @@ describe('GanttChart — время завода', () => {
     { id: 's1', number: 1, startTime: '08:00', endTime: '20:00', durationMinutes: 720, timeZoneId: 'Asia/Yekaterinburg' },
     { id: 's2', number: 2, startTime: '20:00', endTime: '08:00', durationMinutes: 720, timeZoneId: 'Asia/Yekaterinburg' }
   ]
-  const shiftLines = () => lastOption().series[0].markLine.data.filter(l => l.name).map(l => [l.name, l.xAxis])
+  const shiftLines = () => lastOption().series[0].markLine.data.filter(l => l.name.startsWith('Смена')).map(l => [l.name, l.xAxis])
 
   it('ось суток — 00:00–24:00 завода, линии смен — на своём времени', () => {
     mount(GanttChart, { props: { data, shifts, ...period } })
@@ -212,5 +216,39 @@ describe('GanttChart — время завода', () => {
     await w.setProps({ shifts })
 
     expect(shiftLines()).toHaveLength(2)
+  })
+})
+
+describe('GanttChart — линия «Сейчас»', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const nowLines = () => lastOption().series[0].markLine.data.filter(l => l.name.startsWith('Сейчас'))
+  const imm = (id, end) => ({
+    immId: id, immName: id, timeline: [{ type: 'Production', start: period.periodStart, end }]
+  })
+
+  it('период ещё идёт — линия там, где сервер оборвал хронологию, время — завода', () => {
+    const cut = [imm('a', '2026-10-01T09:25:40Z'), { immId: 'b', immName: 'b', timeline: [] }]
+    mount(GanttChart, { props: { data: cut, shifts: [], ...period } })
+
+    const [line, ...rest] = nowLines()
+    expect(rest).toEqual([])
+    expect(line.xAxis).toBe(Date.parse('2026-10-01T14:25:40Z')) // стенное время завода, UTC+5
+    expect(line.label.formatter).toBe('Сейчас 14:25')
+  })
+
+  it('период закончился — линии нет', () => {
+    mount(GanttChart, { props: { data, shifts: [], ...period } })
+    expect(nowLines()).toEqual([])
+  })
+
+  it('период не начался, хронологии нет — линии нет', () => {
+    mount(GanttChart, { props: { data: [{ immId: 'a', immName: 'a', timeline: [] }], shifts: [], ...period } })
+    expect(nowLines()).toEqual([])
+  })
+
+  it('смена закончилась, но поле после неё ещё не прошло — линия в поле', () => {
+    mount(GanttChart, { props: { data: [imm('a', '2026-10-01T19:10:00Z')], shifts: [], ...period, shiftSelected: true } })
+    expect(nowLines().map(l => l.name)).toEqual(['Сейчас 00:10'])
   })
 })
