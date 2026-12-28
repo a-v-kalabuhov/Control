@@ -78,8 +78,7 @@ const computeAxisBounds = () => {
   }
 }
 
-// Строим список markLine: для каждой целой часовой отметки между min и max —
-// либо тонкая серая линия сетки, либо чёткая линия границы смены.
+// Строим список markLine: тонкая серая сетка по целым часам и чёткие линии границ смен.
 const buildMarkLines = (axisMin, axisMax) => {
   // Дата отчёта — сутки завода, в которые начинается период
   const dateStr = dayjs(props.periodStart).tz(props.timeZone).format('YYYY-MM-DD')
@@ -99,27 +98,29 @@ const buildMarkLines = (axisMin, axisMax) => {
 
   const markLines = []
 
-  // С первой целой часовой отметки >= axisMin
+  // Часовая сетка — с первой целой отметки >= axisMin; на границе смены её линия вместо серой
   for (let ts = Math.ceil(axisMin / HOUR) * HOUR; ts <= axisMax; ts += HOUR) {
-    if (shiftBoundaryMap.has(ts)) {
-      const label = shiftBoundaryMap.get(ts)
-      markLines.push({
-        name: label,
-        xAxis: ts,
-        lineStyle: { color: '#374151', type: 'dashed', width: 1.5 },
-        label: label
-          ? { show: true, position: 'insideStartTop', formatter: label, color: '#374151', fontSize: 11 }
-          : { show: false }
-      })
-    } else {
-      markLines.push({
-        name: '',
-        xAxis: ts,
-        lineStyle: { color: '#d1d5db', type: 'solid', width: 0.8 },
-        label: { show: false }
-      })
-    }
+    if (shiftBoundaryMap.has(ts)) continue
+    markLines.push({
+      name: '',
+      xAxis: ts,
+      lineStyle: { color: '#d1d5db', type: 'solid', width: 0.8 },
+      label: { show: false }
+    })
   }
+
+  // Границы смен — отдельно от сетки: смена может начинаться не в целый час
+  shiftBoundaryMap.forEach((label, ts) => {
+    if (ts < axisMin || ts > axisMax) return
+    markLines.push({
+      name: label,
+      xAxis: ts,
+      lineStyle: { color: '#374151', type: 'dashed', width: 1.5 },
+      label: label
+        ? { show: true, position: 'insideStartTop', formatter: label, color: '#374151', fontSize: 11 }
+        : { show: false }
+    })
+  })
 
   return markLines
 }
