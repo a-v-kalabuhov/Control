@@ -46,15 +46,21 @@ describe('PlanningGanttView', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('по умолчанию — неделя с понедельника, строки ТПА', async () => {
+  const lastFrom = () => new Date(planningApi.getBoard.mock.calls.at(-1)[0].from)
+  const setScale = async (w, value) => {
+    await w.find(`input[type="radio"][value="${value}"]`).setValue(true)
+    await flushPromises()
+  }
+
+  it('по умолчанию — 7 суток со вчерашнего дня, строки ТПА', async () => {
     const w = mountView()
     await flushPromises()
 
     const { from, to } = planningApi.getBoard.mock.calls.at(-1)[0]
-    expect(new Date(from)).toEqual(new Date(2026, 9, 12))
-    expect(new Date(to)).toEqual(new Date(2026, 9, 19))
+    expect(new Date(from)).toEqual(new Date(2026, 9, 14))
+    expect(new Date(to)).toEqual(new Date(2026, 9, 21))
     expect(w.text()).toContain('ТПА-1')
-    expect(w.text()).toContain('12.10.2026 — 18.10.2026')
+    expect(w.text()).toContain('14.10.2026 — 20.10.2026')
   })
 
   it('показывает легенду диаграммы вне прокручиваемой карточки', async () => {
@@ -66,14 +72,42 @@ describe('PlanningGanttView', () => {
     expect(legend.element.closest('.gantt-card')).toBeNull()
   })
 
-  it('«→» сдвигает на неделю вперёд', async () => {
+  it('«→» сдвигает неделю на сутки, месяц — на 7 суток; «Сегодня» возвращает к началу по умолчанию', async () => {
     const w = mountView()
     await flushPromises()
 
     await w.find('[data-test="next"]').trigger('click')
     await flushPromises()
+    expect(lastFrom()).toEqual(new Date(2026, 9, 15))
 
-    expect(new Date(planningApi.getBoard.mock.calls.at(-1)[0].from)).toEqual(new Date(2026, 9, 19))
+    await setScale(w, 'month')
+    expect(lastFrom()).toEqual(new Date(2026, 9, 15)) // смена режима сохраняет первый день
+    await w.find('[data-test="next"]').trigger('click')
+    await flushPromises()
+    expect(lastFrom()).toEqual(new Date(2026, 9, 22))
+
+    await w.find('[data-test="today"]').trigger('click')
+    await flushPromises()
+    expect(lastFrom()).toEqual(new Date(2026, 9, 14))
+  })
+
+  it('без выбранного дня «Сутки» показывают текущие, а не вчерашние', async () => {
+    const w = mountView()
+    await flushPromises()
+    await setScale(w, 'day')
+    expect(lastFrom()).toEqual(new Date(2026, 9, 15, 8))
+  })
+
+  it('дата начала: период с выбранного дня во всех режимах', async () => {
+    const w = mountView()
+    await flushPromises()
+
+    w.findComponent({ name: 'ElDatePicker' }).vm.$emit('update:modelValue', new Date(2026, 10, 5))
+    await flushPromises()
+    expect(lastFrom()).toEqual(new Date(2026, 10, 5))
+
+    await setScale(w, 'day')
+    expect(lastFrom()).toEqual(new Date(2026, 10, 5, 8))
   })
 
   it('обновляется раз в 60 секунд', async () => {
@@ -273,12 +307,12 @@ describe('PlanningGanttView', () => {
       return w
     }
 
-    it('клик по строке: период пересечения, прокрутка и подсветка, карточка не открывается', async () => {
+    it('клик по строке: период — за сутки до пересечения, прокрутка и подсветка, карточка не открывается', async () => {
       const w = await openList()
       await w.find('[data-test="plan-conflict-row"]').trigger('click')
       await flushPromises()
 
-      expect(new Date(planningApi.getBoard.mock.calls.at(-1)[0].from)).toEqual(new Date(2026, 9, 26))
+      expect(new Date(planningApi.getBoard.mock.calls.at(-1)[0].from)).toEqual(new Date(2026, 9, 27))
       expect(scrolled).toEqual(['t1'])
       expect(w.findAll('.pair--highlighted').map(p => p.attributes('data-task-id'))).toEqual(['t1', 't2'])
       expect(w.findComponent(TaskDetailModal).props('modelValue')).toBe(false)

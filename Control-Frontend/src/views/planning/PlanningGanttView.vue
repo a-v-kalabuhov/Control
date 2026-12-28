@@ -7,9 +7,21 @@
         </el-radio-group>
         <el-button-group>
           <el-button size="small" data-test="prev" @click="step(-1)">←</el-button>
-          <el-button size="small" data-test="today" @click="anchor = new Date()">Сегодня</el-button>
+          <el-button size="small" data-test="today" @click="showToday">Сегодня</el-button>
           <el-button size="small" data-test="next" @click="step(1)">→</el-button>
         </el-button-group>
+        <span class="text-sm text-gray-600">Начало</span>
+        <el-date-picker
+          :model-value="period.from"
+          type="date"
+          size="small"
+          format="DD.MM.YYYY"
+          :clearable="false"
+          style="width: 130px"
+          aria-label="Первый день на диаграмме"
+          data-test="period-start"
+          @update:model-value="$event && (pickedAnchor = dateAnchor($event))"
+        />
       </div>
       <template #description>{{ periodText }}</template>
     </PageToolbar>
@@ -83,7 +95,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { apiErrorMessage } from '@/utils/apiError'
 import { conflictImmIds, conflictKey, conflictSide } from '@/utils/planConflicts'
 import { archivedTaskRefs } from '@/utils/taskIssueCheck'
-import { SCALES, SCALE_LABELS, periodFor, stepAnchor, periodLabel, gridTicks } from '@/utils/planningBoard'
+import { SCALES, SCALE_LABELS, periodFor, defaultAnchor, dateAnchor, stepAnchor, periodLabel, gridTicks } from '@/utils/planningBoard'
 
 const REFRESH_MS = 60_000
 
@@ -92,7 +104,10 @@ const tasksStore = useTasksStore()
 const planConflicts = usePlanConflictsStore()
 
 const scale = ref('week')
-const anchor = ref(new Date())
+// Выбранное начало периода; null — не выбрано, начало по умолчанию своё у каждого режима
+const pickedAnchor = ref(null)
+const today = ref(new Date())
+const anchor = computed(() => pickedAnchor.value ?? defaultAnchor(scale.value, today.value))
 const now = ref(new Date())
 const board = ref(null)
 const loading = ref(false)
@@ -133,7 +148,12 @@ async function load() {
 }
 
 function step(dir) {
-  anchor.value = stepAnchor(scale.value, anchor.value, dir)
+  pickedAnchor.value = stepAnchor(scale.value, anchor.value, dir)
+}
+
+function showToday() {
+  today.value = new Date()
+  pickedAnchor.value = null
 }
 
 // Ключ-строка: новый массив в геттере срабатывал бы на каждый пересчёт period (например, загрузку смен)
@@ -173,7 +193,9 @@ async function showConflict(conflict, immId = conflict.task.immId) {
   if (conflictSide(conflict, period.value.from, period.value.to) !== 0) {
     // Смена anchor меняет период, watch загружает доску; прокрутка — после её ответа
     pendingScroll = target
-    anchor.value = new Date(conflict.overlapStart)
+    // Неделя и месяц начинаются за сутки до пересечения — видно, что ему предшествует
+    const start = new Date(conflict.overlapStart)
+    pickedAnchor.value = scale.value === 'day' ? start : stepAnchor('day', start, -1)
     return
   }
   await scrollToConflict(target)
