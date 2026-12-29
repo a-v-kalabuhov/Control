@@ -54,9 +54,18 @@ dotnet run --project Control.Connector.UsrModbus --no-launch-profile
    «Лицензии коннекторов» в настройках.
 3. Коннектор: `Connector__InstallationId` — тот же GUID; в bootstrap-ответе поле `installationId`.
 
-Ожидается: везде один GUID. Затем поставщик выпускает лицензию CLI на этот GUID **production**-ключом
-(`Control.Connector.UsrModbus.LicenseCli issue …`, см. `docs/licensing/SUPPLIER.md` коннектора) с
-`--imm-ids` = GUID ТПА стенда.
+Ожидается: везде один GUID. Затем поставщик выпускает лицензию на этот GUID **production**-ключом с
+`--imm-ids` = GUID ТПА стенда. Утилита лежит в репозитории общего пакета лицензирования (опции — в его
+`docs/SUPPLIER.md`), команда запускается из его корня:
+
+```powershell
+dotnet run --project Control.Connector.Licensing.Cli -- issue `
+  --private-key <хранилище>\control-usr-modbus-2026-1.pem --kid control-usr-modbus-2026-1 `
+  --connector-type usr-modbus `
+  --installation-id <INSTALLATION_ID стенда> --imm-ids <GUID ТПА стенда> `
+  --expires-on <ГГГГ-ММ-ДД> --time-zone Europe/Moscow `
+  --out <каталог вне репозитория>\stand-usr-modbus.jwt
+```
 
 ## 2. Без лицензии
 

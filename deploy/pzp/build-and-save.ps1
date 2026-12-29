@@ -33,6 +33,10 @@ $ScriptDir   = $PSScriptRoot
 $ControlRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path   # корень репо Control
 $ConnRoot    = Resolve-ConnectorRepository -ControlRoot $ControlRoot -ScriptDir $ScriptDir -Override $ConnectorRepo
 
+# Образ коннектора собирается из рабочей папки: проверить submodule до долгой сборки.
+. (Join-Path $ScriptDir "..\connector-source.ps1")
+Assert-ConnectorSubmodules -Repo $ConnRoot
+
 $Version     = (Get-Content (Join-Path $ControlRoot "VERSION") -Raw).Trim()
 Write-Host "==> Version: $Version"
 
