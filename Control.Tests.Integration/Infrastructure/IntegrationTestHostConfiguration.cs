@@ -34,7 +34,8 @@ internal static class IntegrationTestHostConfiguration
                 options.UseNpgsql(connectionString)
                        .AddInterceptors(new TelemetryTableSqlProbe.Interceptor()));
 
-            RemoveHostedServicesByName(services, "MqttBackgroundService");
+            // Тесты уведомлений вызывают проход сверки сами.
+            RemoveHostedServicesByName(services, "MqttBackgroundService", "NotificationWorker");
         });
     }
 

@@ -15,9 +15,10 @@ public static class NotificationPlanner
     private static readonly TimeSpan GroupWindow = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// <paramref name="current"/> — строки с ключами случаев и все ConnectionLost моложе 60 с. Меняет в них только
-    /// <see cref="Notification.IsLead"/> (остальное может одновременно меняться прочтением); новые возвращает в
-    /// <see cref="NotificationPlan.Create"/>.
+    /// <paramref name="current"/> — строки всех пользователей с ключами случаев и все ConnectionLost моложе 120 с:
+    /// группа длится до 60 с, и начало группы строки моложе 60 с может быть старше, а случай первой строки — уже
+    /// исчезнуть. Меняет в них только <see cref="Notification.IsLead"/> (остальное может одновременно меняться
+    /// прочтением); новые возвращает в <see cref="NotificationPlan.Create"/>.
     /// </summary>
     public static NotificationPlan Apply(IReadOnlyCollection<NotificationCase> cases,
         IReadOnlyCollection<Notification> current, NotificationAudience audience, DateTime nowUtc)

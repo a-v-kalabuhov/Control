@@ -292,6 +292,18 @@ public class NotificationPlannerTests
     }
 
     [Fact]
+    public void Offline_group_older_than_minute_is_not_joined_after_its_first_case_gone()
+    {
+        AddUser("adj", UserRole.Adjuster);
+        var group = Pass(null, Offline("1")).Create.Single().GroupKey;
+        Pass(null, Now.AddSeconds(50), Offline("1"), Offline("2")).Create.Single().GroupKey.Should().Be(group);
+
+        // Случай первой строки исчез; строка моложе 60 с осталась, но группа начата 61 с назад.
+        Pass(null, Now.AddSeconds(61), Offline("2"), Offline("3"))
+            .Create.Single().GroupKey.Should().NotBeNull().And.NotBe(group!.Value);
+    }
+
+    [Fact]
     public void Offline_groups_are_personal()
     {
         AddUser("adj", UserRole.Adjuster);
