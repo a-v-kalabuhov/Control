@@ -26,6 +26,6 @@ public sealed class ConnectorBootstrapService(ControlDbContext db, IInstallation
             .Select(i => new BootstrapMachineDto(i.Id, i.Name, i.ConnectorAlias))
             .ToListAsync(ct);
         return new BootstrapResponseDto(requestId, await installation.GetInstallationIdAsync(ct),
-            await licensing.GetStoredTokenAsync(ct), machines);
+            await licensing.GetStoredTokenAsync(LicensedConnectorTypes.UsrModbus, ct), machines);
     }
 }

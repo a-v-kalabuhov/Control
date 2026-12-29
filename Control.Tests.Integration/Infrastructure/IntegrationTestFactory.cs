@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Control.Core.Constants;
 using Control.Core.Entities;
 using Control.Core.Interfaces;
 using Control.Infrastructure.Data;
@@ -224,19 +225,32 @@ public class IntegrationTestFactory : WebApplicationFactory<Program>, IAsyncLife
     }
 
     /// <summary>Активный ТПА с шаблоном Template.ConnectorType = usr-modbus (CONN-04).</summary>
-    public async Task<Guid> CreateUsrModbusImmAsync(Guid? id = null)
+    public Task<Guid> CreateUsrModbusImmAsync(Guid? id = null) =>
+        CreateConnectorImmAsync(LicensedConnectorTypes.UsrModbus, id);
+
+    /// <summary>
+    /// Активный ТПА с шаблоном заданного типа коннектора. С <paramref name="jsonConfig"/> создаётся отдельный шаблон,
+    /// без него ТПА одного типа делят общий шаблон.
+    /// </summary>
+    public async Task<Guid> CreateConnectorImmAsync(string connectorType, Guid? id = null, string? alias = null,
+        string? jsonConfig = null)
     {
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
-        var template = await db.Templates.FirstOrDefaultAsync(t => t.ConnectorType == "usr-modbus");
+        var sharedName = connectorType + " test";
+        var template = jsonConfig is null
+            ? await db.Templates.FirstOrDefaultAsync(t => t.Name == sharedName)
+            : null;
         if (template is null)
         {
-            template = new Template { Id = Guid.NewGuid(), Name = "USR-Modbus test", JsonConfig = TestTemplateJson,
-                ConnectorType = "usr-modbus", IsActive = true, UpdatedAt = DateTime.UtcNow };
+            template = new Template { Id = Guid.NewGuid(),
+                Name = jsonConfig is null ? sharedName : $"{connectorType} test {Guid.NewGuid():N}",
+                JsonConfig = jsonConfig ?? TestTemplateJson,
+                ConnectorType = connectorType, IsActive = true, UpdatedAt = DateTime.UtcNow };
             db.Templates.Add(template);
         }
-        var imm = new Core.Entities.Imm { Id = id ?? Guid.NewGuid(), Name = "USR " + Guid.NewGuid().ToString("N")[..6],
-            TemplateId = template.Id, IsActive = true };
+        var imm = new Core.Entities.Imm { Id = id ?? Guid.NewGuid(), Name = "ТПА " + Guid.NewGuid().ToString("N")[..6],
+            TemplateId = template.Id, ConnectorAlias = alias, IsActive = true };
         db.Imms.Add(imm);
         await db.SaveChangesAsync();
         return imm.Id;

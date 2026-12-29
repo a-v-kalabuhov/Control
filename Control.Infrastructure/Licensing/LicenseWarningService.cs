@@ -19,7 +19,7 @@ public sealed class LicenseWarningService(ControlDbContext db, IInstallationCont
         if (active.Count == 0) return null;
 
         var now = time.GetUtcNow();
-        var check = validator.Validate(await licensing.GetStoredTokenAsync(ct), LicensedConnectorTypes.UsrModbus,
+        var check = validator.Validate(await licensing.GetStoredTokenAsync(LicensedConnectorTypes.UsrModbus, ct), LicensedConnectorTypes.UsrModbus,
             await installation.GetInstallationIdAsync(ct), now);
 
         // check.Claims != null только при подлинной подписи (LicenseCheckResult.SignatureVerified).
