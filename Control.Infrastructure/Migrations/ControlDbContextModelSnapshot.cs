@@ -276,6 +276,9 @@ namespace Control.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Status")
+                        .HasFilter("\"EndedAt\" IS NULL");
+
                     b.HasIndex("ImmId", "ChangedAt");
 
                     b.ToTable("ImmStatusHistory", (string)null);
@@ -414,6 +417,137 @@ namespace Control.Infrastructure.Migrations
                     b.HasIndex("ProductTypeId");
 
                     b.ToTable("Molds", (string)null);
+                });
+
+            modelBuilder.Entity("Control.Core.Entities.Notification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("GroupKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ImmId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsLead")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("ReadAsLead")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("ImmId");
+
+                    b.HasIndex("SourceKey");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("UserId", "Id");
+
+                    b.HasIndex("UserId", "SourceKey")
+                        .IsUnique();
+
+                    b.ToTable("Notifications", (string)null);
+                });
+
+            modelBuilder.Entity("Control.Core.Entities.NotificationSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CasesFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RetentionDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SetupOutputThresholdMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedById")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.ToTable("NotificationSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NotificationSettings_RetentionDays", "\"RetentionDays\" BETWEEN 1 AND 365");
+
+                            t.HasCheckConstraint("CK_NotificationSettings_SetupOutputThresholdMinutes", "\"SetupOutputThresholdMinutes\" BETWEEN 5 AND 240");
+
+                            t.HasCheckConstraint("CK_NotificationSettings_Singleton", "\"Id\" = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            RetentionDays = 90,
+                            SetupOutputThresholdMinutes = 30
+                        });
+                });
+
+            modelBuilder.Entity("Control.Core.Entities.NotificationSubscription", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EnabledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UserId", "Type");
+
+                    b.ToTable("NotificationSubscriptions", (string)null);
                 });
 
             modelBuilder.Entity("Control.Core.Entities.Order", b =>
@@ -1684,6 +1818,43 @@ namespace Control.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("ProductType");
+                });
+
+            modelBuilder.Entity("Control.Core.Entities.Notification", b =>
+                {
+                    b.HasOne("Control.Core.Entities.Imm", null)
+                        .WithMany()
+                        .HasForeignKey("ImmId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Control.Core.Entities.ShiftTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Control.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Control.Core.Entities.NotificationSettings", b =>
+                {
+                    b.HasOne("Control.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Control.Core.Entities.NotificationSubscription", b =>
+                {
+                    b.HasOne("Control.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Control.Core.Entities.Order", b =>

@@ -72,6 +72,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute, onBeforeRouteUpdate } from 'vue-router'
 import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
@@ -80,15 +81,18 @@ import { immApi } from '@/api/imm'
 import { usePermissions } from '@/composables/usePermissions'
 import { formatRunStatus } from './unplannedRunFormat'
 import { sortText } from '@/utils/sortText'
+import { parseDateRange } from '@/utils/reportFilters'
 
 // Observer — только чтение (BL-43); запись защищена на бэкенде
 const { canAccess } = usePermissions()
 const canEdit = computed(() => canAccess(['Admin', 'Manager']))
 
+const route = useRoute()
 const runs = ref([])
 const imms = ref([])
+const today = () => dayjs().format('YYYY-MM-DD')
 const filters = reactive({
-  dateRange: [dayjs().format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
+  dateRange: [today(), today()],
   immId: null
 })
 const loading = ref(false)
@@ -113,22 +117,27 @@ function formatDt(v) {
   return new Date(v).toLocaleString('ru-RU')
 }
 
+// Ответы могут прийти не в порядке запросов: показывается только ответ на последний
+let runsRequest = 0
+
 async function load() {
+  const request = ++runsRequest
   loading.value = true
   try {
     const params = {}
     if (filters.dateRange?.length === 2) {
-      params.from = filters.dateRange[0]
-      params.to = filters.dateRange[1] + 'T23:59:59'
+      // Сутки — в поясе браузера: строку даты сервер посчитал бы UTC
+      params.from = dayjs(filters.dateRange[0]).startOf('day').toISOString()
+      params.to = dayjs(filters.dateRange[1]).endOf('day').toISOString()
     }
     if (filters.immId) params.immId = filters.immId
 
     const { data } = await unplannedRunsApi.getList(params)
-    runs.value = data
+    if (request === runsRequest) runs.value = data
   } catch (e) {
-    ElMessage.error('Не удалось загрузить журнал')
+    if (request === runsRequest) ElMessage.error('Не удалось загрузить журнал')
   } finally {
-    loading.value = false
+    if (request === runsRequest) loading.value = false
   }
 }
 
@@ -165,5 +174,18 @@ async function loadImms() {
   }
 }
 
-onMounted(() => Promise.all([loadImms(), load()]))
+// Период и ТПА берутся из адреса; чего в нём нет, то сбрасывается на значение по умолчанию
+function applyQuery(query) {
+  filters.dateRange = parseDateRange(query) ?? [today(), today()]
+  filters.immId = typeof query.immId === 'string' && query.immId ? query.immId : null
+  return load()
+}
+
+onMounted(() => Promise.all([loadImms(), applyQuery(route.query)]))
+
+// Не watch(route.query): он сработал бы и при уходе со страницы.
+// Без await: переход не должен ждать загрузки.
+onBeforeRouteUpdate((to) => {
+  applyQuery(to.query)
+})
 </script>

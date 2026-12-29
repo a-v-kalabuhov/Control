@@ -18,6 +18,7 @@ using Control.Shared.Constants;
 using Control.Core.Interfaces;
 using Control.Core.Enums;
 using Control.Infrastructure.Cache;
+using Control.Infrastructure.Notifications;
 using Control.Infrastructure.Services;
 using Control.Infrastructure.Nomenclature;
 using Control.Infrastructure.Licensing;
@@ -100,7 +101,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("ManagerOrAdmin", policy => policy.RequireRole(Roles.Manager, Roles.Admin))
     .AddPolicy("AdjusterOrHigher", policy => policy.RequireRole(Roles.Adjuster, Roles.Manager, Roles.Admin))
     .AddPolicy("ShiftLeadOrManagerOrAdmin",
-        policy => policy.RequireRole(Roles.ShiftLead, Roles.Manager, Roles.Admin));
+        policy => policy.RequireRole(Roles.ShiftLead, Roles.Manager, Roles.Admin))
+    .AddPolicy("NotificationRecipients",
+        policy => policy.RequireRole(Roles.Adjuster, Roles.ShiftLead, Roles.Manager, Roles.Admin));
 
 // CORS
 builder.Services.AddCors(options =>
@@ -167,6 +170,10 @@ builder.Services.AddScoped<IShiftClosurePdfService, ShiftClosurePdfService>();
 builder.Services.AddScoped<IFactoryClock, FactoryClock>();
 builder.Services.AddScoped<IPlanningDefaultsService, PlanningDefaultsService>();
 builder.Services.AddScoped<ISecuritySettingsService, SecuritySettingsService>();
+builder.Services.AddScoped<INotificationSettingsService, NotificationSettingsService>();
+builder.Services.Configure<NotificationWorkerSettings>(
+    builder.Configuration.GetSection(NotificationWorkerSettings.SectionName));
+builder.Services.AddNotifications();
 builder.Services.AddScoped<IInstallationContext, InstallationContext>();
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(_ => EmbeddedLicenseKeys.CreateRing());

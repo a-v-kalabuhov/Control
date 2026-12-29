@@ -32,6 +32,9 @@ public class ControlDbContext : IdentityDbContext<User>
     public DbSet<Order> Orders { get; set; }
     public DbSet<PlanningDefaults> PlanningDefaults { get; set; }
     public DbSet<SecuritySettings> SecuritySettings { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
+    public DbSet<NotificationSubscription> NotificationSubscriptions { get; set; }
+    public DbSet<NotificationSettings> NotificationSettings { get; set; }
     public DbSet<InstallationSettings> InstallationSettings { get; set; }
     public DbSet<ConnectorLicense> ConnectorLicenses { get; set; }
     public DbSet<Material> Materials { get; set; }
@@ -262,6 +265,8 @@ public class ControlDbContext : IdentityDbContext<User>
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).UseIdentityByDefaultColumn();
             entity.HasIndex(e => new { e.ImmId, e.ChangedAt });
+            // MUN-09: обходчик уведомлений раз в 10 с ищет открытые обрывы связи, а история только растёт.
+            entity.HasIndex(e => e.Status).HasFilter("\"EndedAt\" IS NULL");
             entity.HasOne(e => e.Imm)
                   .WithMany()
                   .HasForeignKey(e => e.ImmId)
@@ -309,6 +314,51 @@ public class ControlDbContext : IdentityDbContext<User>
             entity.ToTable("SecuritySettings", t =>
                 t.HasCheckConstraint("CK_SecuritySettings_Singleton", "\"Id\" = 1"));
             entity.HasData(new SecuritySettings { Id = 1, AllowWeakPasswords = false });
+        });
+
+        // Уведомления (MUN-09): один случай — одна строка на получателя
+        builder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.SourceKey).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Text).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.OccurredAt).HasColumnType("timestamp with time zone");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp with time zone");
+            entity.Property(e => e.ReadAt).HasColumnType("timestamp with time zone");
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Imm>().WithMany().HasForeignKey(e => e.ImmId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ShiftTask>().WithMany().HasForeignKey(e => e.TaskId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => new { e.UserId, e.SourceKey }).IsUnique();
+            entity.HasIndex(e => e.SourceKey);
+            entity.HasIndex(e => new { e.UserId, e.Id });
+            entity.HasIndex(e => e.CreatedAt);
+            entity.ToTable("Notifications");
+        });
+
+        builder.Entity<NotificationSubscription>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.Type });
+            entity.Property(e => e.EnabledAt).HasColumnType("timestamp with time zone");
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.ToTable("NotificationSubscriptions");
+        });
+
+        // Настройки уведомлений (ADR-0015): одна строка, Id = 1; CasesFrom проставляет миграция
+        builder.Entity<NotificationSettings>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.CasesFrom).HasColumnType("timestamp with time zone");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp with time zone");
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UpdatedById).OnDelete(DeleteBehavior.SetNull);
+            entity.ToTable("NotificationSettings", t =>
+            {
+                t.HasCheckConstraint("CK_NotificationSettings_Singleton", "\"Id\" = 1");
+                t.HasCheckConstraint("CK_NotificationSettings_RetentionDays", "\"RetentionDays\" BETWEEN 1 AND 365");
+                t.HasCheckConstraint("CK_NotificationSettings_SetupOutputThresholdMinutes",
+                    "\"SetupOutputThresholdMinutes\" BETWEEN 5 AND 240");
+            });
+            entity.HasData(new NotificationSettings { Id = 1 });
         });
 
         builder.Entity<InstallationSettings>(entity =>

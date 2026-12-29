@@ -80,6 +80,9 @@
       <el-button @click="load">Отмена</el-button>
       <el-button type="primary" data-test="save" :loading="saving" @click="save">Сохранить</el-button>
     </div>
+
+    <!-- Отдельно от общей формы: свой endpoint и своя кнопка, только Admin -->
+    <NotificationSettingsSection v-if="authStore.isAdmin" class="mt-6" />
   </div>
 </template>
 
@@ -90,7 +93,10 @@ import { settingsApi } from '@/api/settings'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import { apiErrorMessage } from '@/utils/apiError'
 import ConnectorLicenseSection from '@/components/settings/ConnectorLicenseSection.vue'
+import NotificationSettingsSection from '@/components/settings/NotificationSettingsSection.vue'
+import { useAuthStore } from '@/stores/auth'
 
+const authStore = useAuthStore()
 const loading = ref(false)
 const saving = ref(false)
 

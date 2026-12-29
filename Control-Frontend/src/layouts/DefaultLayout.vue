@@ -161,6 +161,7 @@
         </div>
 
         <div class="flex items-center gap-4">
+          <NotificationBell v-if="canAccess(['Admin', 'Manager'])" class="text-gray-600 hover:bg-gray-100" />
           <!-- Время -->
           <div class="text-sm text-gray-600">
             {{ currentTime }}
@@ -188,6 +189,7 @@ import { useAppInfoStore } from '@/stores/appInfo'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import PlanConflictsBadge from '@/components/planning/PlanConflictsBadge.vue'
 import LicenseWarningBanner from '@/components/common/LicenseWarningBanner.vue'
+import NotificationBell from '@/components/notifications/NotificationBell.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()

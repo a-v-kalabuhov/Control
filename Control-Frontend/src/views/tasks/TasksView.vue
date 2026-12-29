@@ -259,6 +259,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useTaskFromAddress } from '@/composables/useTaskFromAddress'
 import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useTasksStore } from '@/stores/tasks'
@@ -466,6 +467,8 @@ const openDetail = (task) => {
   selectedTask.value = task
   detailModalVisible.value = true
 }
+
+useTaskFromAddress((id) => tasksApi.getById(id), openDetail)
 
 const completeTask = async (task) => {
   try {

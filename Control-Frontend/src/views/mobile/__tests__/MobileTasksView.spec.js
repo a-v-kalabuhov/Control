@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import MobileTasksView from '../MobileTasksView.vue'
+import MobileTaskDetailView from '../MobileTaskDetailView.vue'
 
 const task = {
   id: 't1',
@@ -15,6 +16,22 @@ const task = {
   status: 'InProgress',
   personnelName: 'Иванов',
   issuedAt: '2026-07-01T00:00:00Z'
+}
+
+// Смонтированные страницы следят за общим адресом: без размонтирования реагировали бы на чужие тесты
+enableAutoUnmount(afterEach)
+
+vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
+const router = vi.hoisted(() => ({ route: null, replace: vi.fn() }))
+vi.mock('vue-router', async () => {
+  const { reactive } = await import('vue')
+  router.route = reactive({ query: {} })
+  return { useRoute: () => router.route, useRouter: () => ({ replace: router.replace }) }
+})
+// Переход по адресу: replace меняет query, как настоящий роутер
+const resetRoute = (query = {}) => {
+  router.route.query = query
+  router.replace.mockImplementation(({ query }) => { router.route.query = query })
 }
 
 vi.mock('@/api/mobile', () => ({
@@ -427,4 +444,60 @@ describe('MobileTasksView — перечитывание факта перед �
 
       expect(card.props('modelValue')).toBe(stays)
     })
+})
+
+describe('MobileTasksView — переход из уведомления (?task=)', () => {
+  let error
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    resetRoute()
+    error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
+    mobileApi.getTaskById.mockImplementation(() => Promise.resolve({ data: task }))
+  })
+
+  afterEach(() => error.mockRestore())
+
+  const open = async () => {
+    const wrapper = mount(MobileTasksView, {
+      global: { plugins: [createPinia(), ElementPlus], stubs: { QrScanner: true, MobileTaskDetailView: true } }
+    })
+    await flushPromises()
+    return wrapper
+  }
+  const card = (wrapper) => wrapper.findComponent(MobileTaskDetailView)
+
+  it('открывает карточку и убирает task из адреса; повторный переход открывает снова', async () => {
+    resetRoute({ task: 't1' })
+    const wrapper = await open()
+
+    expect(mobileApi.getTaskById).toHaveBeenCalledWith('t1')
+    expect(card(wrapper).props('modelValue')).toBe(true)
+    expect(card(wrapper).props('task')).toEqual(task)
+    expect(router.route.query).toEqual({})
+
+    card(wrapper).vm.$emit('update:modelValue', false)
+    router.route.query = { task: 't1' }
+    await flushPromises()
+
+    expect(mobileApi.getTaskById).toHaveBeenCalledTimes(2)
+    expect(card(wrapper).props('modelValue')).toBe(true)
+  })
+
+  it('задания нет — сообщение, карточка закрыта, task убран', async () => {
+    mobileApi.getTaskById.mockImplementation(() => Promise.reject({ response: { status: 404 } }))
+    resetRoute({ task: 't1' })
+    const wrapper = await open()
+
+    expect(error).toHaveBeenCalledWith('Задание не найдено')
+    expect(card(wrapper).props('modelValue')).toBe(false)
+    expect(router.route.query).toEqual({})
+  })
+
+  it('без параметра задание не запрашивается', async () => {
+    await open()
+
+    expect(mobileApi.getTaskById).not.toHaveBeenCalled()
+  })
 })

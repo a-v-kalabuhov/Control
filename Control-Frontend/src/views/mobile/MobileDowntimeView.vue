@@ -187,7 +187,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { downtimeApi } from '@/api/downtime'
@@ -195,6 +196,8 @@ import { immApi } from '@/api/imm'
 import { useMobileStore } from '@/stores/mobile'
 
 const mobileStore = useMobileStore()
+const route = useRoute()
+const router = useRouter()
 
 const loading = ref(false)
 const stoppingId = ref(null)
@@ -246,12 +249,60 @@ const loadEvents = async () => {
       from: todayStart,
       eventType: 'Downtime'
     })
-    events.value = response.data
+    events.value = await withLinked(response.data)
   } catch {
     ElMessage.error('Ошибка загрузки простоев')
   } finally {
     loading.value = false
   }
+}
+
+// Простой из уведомления ({ eventId, immId, start }): список показывает только сегодня,
+// поэтому запись ищется отдельно и держится в нём, пока открыта страница
+let linked = null
+
+const findLinked = async ({ eventId, immId, start }) => {
+  const { data } = await downtimeApi.getEvents({
+    eventType: 'Downtime',
+    immId,
+    from: start,
+    to: dayjs(start).add(1, 'second').toISOString()
+  })
+  return data.find(e => e.id === eventId)
+}
+
+const withLinked = async (list) => {
+  if (!linked || list.some(e => e.id === linked.eventId)) return list
+  // не нашлась или не загрузилась — список за сегодня всё равно нужен
+  const event = await findLinked(linked).catch(() => null)
+  return event ? [event, ...list] : list
+}
+
+const openFromAddress = async () => {
+  const { eventId, immId, start } = route.query
+  if (![eventId, immId, start].every(v => typeof v === 'string' && v) || !dayjs(start).isValid()) return
+  const target = { eventId, immId, start }
+  linked = target
+  let event
+  let failed = false
+  try {
+    event = await findLinked(target)
+  } catch {
+    failed = true
+  }
+  // пока шёл запрос, могли перейти к другой записи или уйти со страницы
+  if (route.query.eventId !== eventId) return
+  if (event) {
+    if (!events.value.some(e => e.id === event.id)) events.value = [event, ...events.value]
+    openReasonDialog(event)
+  } else if (failed) {
+    ElMessage.error('Ошибка загрузки простоя')
+  } else {
+    ElMessage.info('В журнале нет записи об этом простое')
+  }
+  // чтобы повторный клик по уведомлению сработал
+  const { eventId: _e, immId: _i, start: _s, ...query } = route.query
+  router.replace({ query })
 }
 
 const openStartDialog = () => {
@@ -316,6 +367,9 @@ const stopDowntime = async (event) => {
     stoppingId.value = null
   }
 }
+
+// В конце setup: обработчик вызывается сразу и использует объявленное выше
+watch(() => route.query.eventId, openFromAddress, { immediate: true })
 
 const formatTime = (dt) => {
   if (!dt) return '—'
