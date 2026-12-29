@@ -28,14 +28,15 @@ describe('licensingApi: файл уходит формой, а не JSON', () =>
   }
 
   it('preview', async () => {
-    await licensingApi.preview(file)
-    expect(sent.url).toBe('/settings/licensing/usr-modbus/preview')
+    await licensingApi.preview('kemro-opc', file)
+    expect(sent.url).toBe('/settings/licensing/kemro-opc/preview')
     expectForm()
   })
 
   it('confirm', async () => {
-    await licensingApi.confirm(file, 'cand', null)
+    await licensingApi.confirm('opc-ua', file, 'cand', null)
     expect(sent.method).toBe('put')
+    expect(sent.url).toBe('/settings/licensing/opc-ua')
     expectForm()
     expect(sent.data.get('candidateTokenSha256')).toBe('cand')
     expect(sent.data.get('baseTokenSha256')).toBe('')

@@ -19,10 +19,10 @@ export const licensingApi = {
   get() {
     return apiClient.get('/settings/licensing')
   },
-  preview(file) {
-    return apiClient.post('/settings/licensing/usr-modbus/preview', form(file), multipart)
+  preview(connectorType, file) {
+    return apiClient.post(`/settings/licensing/${connectorType}/preview`, form(file), multipart)
   },
-  confirm(file, candidateTokenSha256, baseTokenSha256) {
-    return apiClient.put('/settings/licensing/usr-modbus', form(file, { candidateTokenSha256, baseTokenSha256 }), multipart)
+  confirm(connectorType, file, candidateTokenSha256, baseTokenSha256) {
+    return apiClient.put(`/settings/licensing/${connectorType}`, form(file, { candidateTokenSha256, baseTokenSha256 }), multipart)
   }
 }
