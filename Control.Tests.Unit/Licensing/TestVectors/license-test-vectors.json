@@ -1,29 +1,46 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "installationId": "11111111-1111-1111-1111-111111111111",
   "keys": [
     {
       "kid": "test-old",
       "algorithm": "ES256",
+      "connectorType": "usr-modbus",
       "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7XJ7zXccbH+8Vfv2DURLpe9M+EXM5gCqOnMG9IUzJeSSSl18DCFqznoTcT4VSch4Wemltev0cxoUHbqpJxbSLg=="
     },
     {
       "kid": "test-new",
       "algorithm": "ES256",
+      "connectorType": "usr-modbus",
       "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN8hMoXx0t0D4bFgedzXU8Rkw8myW0k6PEog0JomF5euTI6vJgmG9pEbnVKWE9TQsjeEa1zSPiNMY6VHa0Rwxmw=="
+    },
+    {
+      "kid": "test-kemro-opc",
+      "algorithm": "ES256",
+      "connectorType": "kemro-opc",
+      "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUE/Fw75dUoC2dmHgn7M/CEn9OAf6eAQoT9Y/+M8TStFcBBCfuXpGXWgQahiTXm+TAZZ30FQx/2KhMAolgVysUw=="
+    },
+    {
+      "kid": "test-opc-ua",
+      "algorithm": "ES256",
+      "connectorType": "opc-ua",
+      "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKUuiB0fjOBI8RaCNLGzG1pIqiiJCv+WiSnGe9RH7+K6DdDgZcZm14YPWYvoNn7xDoFtyoY9EZ6bLXMJZTizCQA=="
     }
   ],
   "vectors": [
     {
       "name": "valid-old-key",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.0x4B9rls6l5esCRqvoxrhWufJ5bt7dfUFpY5B97G-zsvc9HvdVTWUmzSuHy3KcetCrWoY2ggFSWQj8wk6LOjHg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.FUF3-aEB6YFNHPecXHCcg9Bjzqx74IL2J8B9zze3KNdRy1AUmjjJp2DOPrujdbz6aSlS37y-4pSDOV-AM9Gz7Q",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Valid",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z",
       "expectedLicensedImmIds": [
         "aaaaaaaa-0000-0000-0000-000000000001",
@@ -32,14 +49,17 @@
     },
     {
       "name": "valid-new-key",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3QtbmV3IiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.eY-0AGmo_Az-D_wc7YC7KvzR5OVQrhejBi5tYIBEjfVWS1uWj06eMfrV0ighVzIq13nYduSUdwaf4hYguzZWUw",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3QtbmV3IiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.zRWmubmUq1p1EZdYkSLkytYEtq7KgHXzHnt_1KN-kCx3qSej41cw_J4c9QkTgFueyAeRUG9-bs1Q6jT7gX2lBg",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Valid",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z",
       "expectedLicensedImmIds": [
         "aaaaaaaa-0000-0000-0000-000000000001",
@@ -48,317 +68,399 @@
     },
     {
       "name": "at-exp",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.0x4B9rls6l5esCRqvoxrhWufJ5bt7dfUFpY5B97G-zsvc9HvdVTWUmzSuHy3KcetCrWoY2ggFSWQj8wk6LOjHg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.FUF3-aEB6YFNHPecXHCcg9Bjzqx74IL2J8B9zze3KNdRy1AUmjjJp2DOPrujdbz6aSlS37y-4pSDOV-AM9Gz7Q",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T21:00:00Z",
       "expectedStatus": "Expired",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z"
     },
     {
       "name": "expired-long-ago",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.0x4B9rls6l5esCRqvoxrhWufJ5bt7dfUFpY5B97G-zsvc9HvdVTWUmzSuHy3KcetCrWoY2ggFSWQj8wk6LOjHg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.FUF3-aEB6YFNHPecXHCcg9Bjzqx74IL2J8B9zze3KNdRy1AUmjjJp2DOPrujdbz6aSlS37y-4pSDOV-AM9Gz7Q",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2030-01-01T00:00:00Z",
       "expectedStatus": "Expired",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z"
     },
     {
       "name": "old-key-after-removal",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.0x4B9rls6l5esCRqvoxrhWufJ5bt7dfUFpY5B97G-zsvc9HvdVTWUmzSuHy3KcetCrWoY2ggFSWQj8wk6LOjHg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.FUF3-aEB6YFNHPecXHCcg9Bjzqx74IL2J8B9zze3KNdRy1AUmjjJp2DOPrujdbz6aSlS37y-4pSDOV-AM9Gz7Q",
       "trustedKids": [
         "test-new"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "other-installation",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMjIyMjIyMjItMjIyMi0yMjIyLTIyMjItMjIyMjIyMjIyMjIyIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.PGJDoATWEM-EKdE1ygZYOEzKb3dlr7HaRj--WmQ509Dld8iBFA3YG-ERyrGzyZxZW9bhgGntpLypfNlpISuOJg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMjIyMjIyMjItMjIyMi0yMjIyLTIyMjItMjIyMjIyMjIyMjIyIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.3YcPmiuI3AEYYY1Shb4dU54I5ce75Utvaq0zhSdL4G6t8sY4Axa28rDPK2bGCFQxII8M9KO6Kve6OubYBfwePg",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": true
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "other-connector-type",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.4PHMMlfQUN9hr5jbsL-Xxgk1xmC19953qHQsK3IqJXo-lgEtr9fNBvupLHWxbitKNUkp81n-h8nMsEKzFQbddA",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.CZ_0vl0_l3GMTGLImHfh_fxKF5ywse_WJLu_mSsXck0QgFRWL6NY3hsqk3ImdYg52UV57pI37o7jD57FVwfPpA",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": true
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "unknown-kid",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InVua25vd24iLCJ0eXAiOiJKV1QifQ.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.mjILtvxfstCSxTZ6_DqDZvEhcP591FUql9aJPb2zjTVdXY2IKAxA-Ie0wT35oVxEzSW_X5qIwMaFNOuKoAHgaw",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InVua25vd24iLCJ0eXAiOiJKV1QifQ.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.u_XcOtwsVg0YmyAo2fX3mQjOpDtCaB2b94ZHceAavRuoRae7pGNKp8OVxVdrGtIgBNl3CXWG4iQUPEoRn4hrPQ",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "alg-none",
       "token": "eyJhbGciOiJub25lIiwia2lkIjoidGVzdC1vbGQiLCJ0eXAiOiJKV1QifQ.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "alg-hs256-header",
-      "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.l0rnHElv4ZltmfDeL67Tkq881812BQcc2pgTugMvSivyxwRyIO-9jA0KFdmPu6u17O8zZaBTnNuiKOBVIgAbHQ",
+      "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.FgzBSatv4VVRhL4vXwReyGqyLPOichvg1UkoXvQTG91QzPVCiVH6v4dHYMrqHsY21ERI9r6fXvsVKhKCeFqIfA",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "tampered-payload",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJjY2NjY2NjYy0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDMiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.0x4B9rls6l5esCRqvoxrhWufJ5bt7dfUFpY5B97G-zsvc9HvdVTWUmzSuHy3KcetCrWoY2ggFSWQj8wk6LOjHg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJjY2NjY2NjYy0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDMiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.FUF3-aEB6YFNHPecXHCcg9Bjzqx74IL2J8B9zze3KNdRy1AUmjjJp2DOPrujdbz6aSlS37y-4pSDOV-AM9Gz7Q",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "tampered-signature",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.0x4B9Als6l5esCRqvoxrhWufJ5bt7dfUFpY5B97G-zsvc9HvdVTWUmzSuHy3KcetCrWoY2ggFSWQj8wk6LOjHg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.FUF3-AEB6YFNHPecXHCcg9Bjzqx74IL2J8B9zze3KNdRy1AUmjjJp2DOPrujdbz6aSlS37y-4pSDOV-AM9Gz7Q",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "inconsistent-expires-on-and-zone",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAzMC0wNi0xNSIsInRpbWVfem9uZSI6IlBhY2lmaWMvS2lyaXRpbWF0aSIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.e4sU8htFYKyk5gNeWjrYbZE8PhwS109NXmKXWj67reIuw6OldQQiqcDcPtj7Fdv_GXyk13px80m8e4vi_h0iiA",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAzMC0wNi0xNSIsInRpbWVfem9uZSI6IlBhY2lmaWMvS2lyaXRpbWF0aSIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.Zej47KoYTprTuivZA6Ai8WvhwD488q_NXqrOWeBxP3yjybpJwshnzGtyBIozM8trQLuZ_s2F5ynm2ooZaZ9UOQ",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Valid",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z"
     },
     {
       "name": "inconsistent-expires-on-and-zone-at-exp",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAzMC0wNi0xNSIsInRpbWVfem9uZSI6IlBhY2lmaWMvS2lyaXRpbWF0aSIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.HUCzM2_mOoQxfgWa1iy1HKOZtkDmgxouFd2-1StwKzhavCIgIs_UbyoDnLGSLD8XXTkfrapwtJij1sRb_rrCyg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAzMC0wNi0xNSIsInRpbWVfem9uZSI6IlBhY2lmaWMvS2lyaXRpbWF0aSIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.V6dKaIrerHP1nh-Sy3n6WY0S0Wnb1tJXIzFSgPHJ7vHwqukNO30SBX_HOETB2fES16uRuRk8koB7iqgRtx67aQ",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T21:00:00Z",
       "expectedStatus": "Expired",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z"
     },
     {
       "name": "iat-in-future",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTgwMTM0MjgwMH0.a5cYVApZXdE38Iik47Ri8zg0wsdWisfxSQO4mcwiGS3pMJpO13pcquWBG44XbEj24xKbp4aTohzkztTZnThaEw",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTgwMTM0MjgwMH0.y1TH9MqhsY4SUQCqeHCJ8UZYX9f8Ozm09Gf_0pAP8rdyV-5XypYTjGDjCPPS8uNVWtKW_TJct-jg_GASaKKM1A",
       "trustedKids": [
         "test-old",
-        "test-new"
-      ],
-      "nowUtc": "2026-12-31T20:59:59Z",
-      "expectedStatus": "Valid",
-      "expectedSignatureVerified": true
-    },
-    {
-      "name": "nbf-in-future-ignored",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMCwibmJmIjoxODAxMzQyODAwfQ.i1WGAsiLxjQp6jEpZ4O-EKA_bcEjqvI20-nZ6vlgshw43NMsffiD9zmazGy-ujfek9zADgvqUYBlf6yje7COvw",
-      "trustedKids": [
-        "test-old",
-        "test-new"
-      ],
-      "nowUtc": "2026-12-31T20:59:59Z",
-      "expectedStatus": "Valid",
-      "expectedSignatureVerified": true
-    },
-    {
-      "name": "single-imm-array",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.CctaUuM4QtzqYbnZACUPTfxn7DhEC1NVdnMKXDM4d5wICGsx9d7snDQEg5aWfcmrtboYus_ddtV596qARDJOOg",
-      "trustedKids": [
-        "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Valid",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "nbf-in-future-ignored",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMCwibmJmIjoxODAxMzQyODAwfQ.IT3327h0qwldWNDvaFPhgdaf901-w-qM8Nuds9EvhRx4RJVfbOF49UV4zmF-eI2WYtPN2OpvbTH9rUbeVciLrw",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Valid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "single-imm-array",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.gEhYBQib9HeHiuJph4sApdV3TzxIPe-5e82JbeA1yxzRZV0tkVRJHYxSO14snHF8cDMv1Udhgm1B8MRTjrROJg",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Valid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedLicensedImmIds": [
         "aaaaaaaa-0000-0000-0000-000000000001"
       ]
     },
     {
       "name": "imm-ids-string-not-array",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6ImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImN1c3RvbWVyX25hbWUiOiJcdTA0MjJcdTA0MzVcdTA0NDFcdTA0NDJcdTA0M0VcdTA0MzJcdTA0NEJcdTA0MzkgXHUwNDM3XHUwNDMwXHUwNDNBXHUwNDMwXHUwNDM3XHUwNDQ3XHUwNDM4XHUwNDNBIiwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.LfGeVA5otgZW94QT4iqbx0gxOtrrWd_80pBQ0EFM2mnsAx2F_vAvFG8U0DZvV7DiQiIBcOpqNbXzFG-YaWVBMw",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6ImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImN1c3RvbWVyX25hbWUiOiJcdTA0MjJcdTA0MzVcdTA0NDFcdTA0NDJcdTA0M0VcdTA0MzJcdTA0NEJcdTA0MzkgXHUwNDM3XHUwNDMwXHUwNDNBXHUwNDMwXHUwNDM3XHUwNDQ3XHUwNDM4XHUwNDNBIiwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.yUdrsl2UkTXzym16aNLshSz8zS1H1_P0yLghR3K7bbRoFJOMja4YeIyFrnqSOfHhZ9j3FOc8naDaWFmaym0M-w",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "fractional-exp",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAuNSwiaWF0IjoxNzk2MDgzMjAwfQ.sK6xe27I5L42tb_VopDYm5U8aiTFm9K7DJdOmc4Ib6pq9NUF70YYtLEEoYN4W9_b4szUNYo5u5pbiTFYbrRKfQ",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAuNSwiaWF0IjoxNzk2MDgzMjAwfQ.lS8zPBDbILXplUooJOLIbKE5K1ozc48BRcvgmytwCHjTuR4HqqRo6xkwldwwqcysGhKbT-jq6QGPuBLLxnR-NQ",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "ver-2",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjIsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.ZC8yZ-p9cA4ueIi-6CQP3RZKAMl9xQP7NA3ktIcO4GgAKBfdRlV8wZuy7_MAk5P5HT-54qv7Ve6Tm3sz7cNtfQ",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjIsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.BsV2xQGevs2cSWH0dzDQHRZpLffnyGFeI-jPxBtpvCZipov7LlqFqVjQLrTjcm60rb595-sXVg1F-SduDmAqWg",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "missing-jti",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImluc3RhbGxhdGlvbl9pZCI6IjExMTExMTExLTExMTEtMTExMS0xMTExLTExMTExMTExMTExMSIsImNvbm5lY3Rvcl90eXBlIjoidXNyLW1vZGJ1cyIsImxpY2Vuc2VkX2ltbV9pZHMiOlsiYWFhYWFhYWEtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAxIiwiYmJiYmJiYmItMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAyIl0sImN1c3RvbWVyX25hbWUiOiJcdTA0MjJcdTA0MzVcdTA0NDFcdTA0NDJcdTA0M0VcdTA0MzJcdTA0NEJcdTA0MzkgXHUwNDM3XHUwNDMwXHUwNDNBXHUwNDMwXHUwNDM3XHUwNDQ3XHUwNDM4XHUwNDNBIiwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.OZtJ_ILJOjiH2WCcSZUDDvdufcJU99omgLqc7LThYKl-sDxXkuSG3Gbi0p-cRmqRFUiXCR0l76FN66h0PEUzLg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImluc3RhbGxhdGlvbl9pZCI6IjExMTExMTExLTExMTEtMTExMS0xMTExLTExMTExMTExMTExMSIsImNvbm5lY3Rvcl90eXBlIjoidXNyLW1vZGJ1cyIsImxpY2Vuc2VkX2ltbV9pZHMiOlsiYWFhYWFhYWEtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAxIiwiYmJiYmJiYmItMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAyIl0sImN1c3RvbWVyX25hbWUiOiJcdTA0MjJcdTA0MzVcdTA0NDFcdTA0NDJcdTA0M0VcdTA0MzJcdTA0NEJcdTA0MzkgXHUwNDM3XHUwNDMwXHUwNDNBXHUwNDMwXHUwNDM3XHUwNDQ3XHUwNDM4XHUwNDNBIiwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.KOlX54BfMNWCJeIw0NRfd81lWWn_l_F4Iq-5sdlUuBMafCCfTB3VPxnRBc63B8_iNuSM7MboQNaZp9IYLJFVLQ",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "empty-imm-list",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6W10sImN1c3RvbWVyX25hbWUiOiJcdTA0MjJcdTA0MzVcdTA0NDFcdTA0NDJcdTA0M0VcdTA0MzJcdTA0NEJcdTA0MzkgXHUwNDM3XHUwNDMwXHUwNDNBXHUwNDMwXHUwNDM3XHUwNDQ3XHUwNDM4XHUwNDNBIiwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.OvjDm0Uql9JjXa8kRzj3NoKrx9sLVMG9Ud_eZsLk4FO4_UX1lAp9YjT9OOAO3opubRBdwRoWXajtONo56OYYTQ",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6W10sImN1c3RvbWVyX25hbWUiOiJcdTA0MjJcdTA0MzVcdTA0NDFcdTA0NDJcdTA0M0VcdTA0MzJcdTA0NEJcdTA0MzkgXHUwNDM3XHUwNDMwXHUwNDNBXHUwNDMwXHUwNDM3XHUwNDQ3XHUwNDM4XHUwNDNBIiwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.EfqVkjL22xbTwBoPJr25FembdFc2THH1v8YEv4uMVzZzGVAkXWCcMt2ywQMqlNVVzfQi6nKBGAAgdlMQHQfKsg",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "guid-empty-in-list",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.-X_170bDd62i1CoeDz0J7KAf6nuhZbw_OIXllO6Bb2BmRtGtJfYDzNgKDPviJlATslDAhcasRflwbjtUQbRP9w",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.Du0NL1aKJ9XswvIAagAyHtprSuuFt6JSeR1ipZ-rWUC9wB959Tv2yvnBWxNc8wP_5mNXENEi1tayy6acet7daw",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "duplicate-imm-case",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJBQUFBQUFBQS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.V-9CtFCd7caEPjquc-6-RYniXsXOVhWaXqa1Cui1KNClRpJ0Tmkww3R62TPsT9_00oRc5UwtkqvZV9ZQfQrFjw",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJBQUFBQUFBQS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.hCe7jBNz3W8R0wQ1C1U53zSwbrt-MLYw6CKQjmRvPBKVt9ZZu1sHMgbBfYICbEPnFeUaRomwZCneMrnJT9j-nw",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "other-installation-expired",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMjIyMjIyMjItMjIyMi0yMjIyLTIyMjItMjIyMjIyMjIyMjIyIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.Zl2AknVJqBdJik3ippt5GnPLB4SM-nXgeWCkstiKyDvzUc0F3YzI_-fhQbObNWQd4HnYZBIbUSOtGxgNfHzXSw",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMjIyMjIyMjItMjIyMi0yMjIyLTIyMjItMjIyMjIyMjIyMjIyIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.QNV_lLzd3ktheYXu13RfkOFEnkpE78RmoVXR7MqhAqbE0arW2t8kwRp6CFNgr5GTEmUabQ94uyE57A8LqCYzHw",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T21:00:00Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": true
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "other-connector-type-expired",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.mh1Gzztfi75zKb9pmgWLus5I94_0Xi2pocZg9MkeYqsxAsTbsau5Yl_vPbrDuwG6zknj1stDc9RiaBwTFOVQ-A",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.ZpGYwD_DP9aVxvnseerXkbwuKqaTHuhitHVWYMPe9HRyK-gHBaWgSBPSZCp8zSpqX58IKJVtAiFFgCWjWyDBBA",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T21:00:00Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": true
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "embedded-jwk-untrusted-key",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIiwiandrIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiWklSZWJoUmxtNXhKRUtyY2pUYVRDZHJVTGgyeUo4c05BODVTYUZFc2Y3WSIsInkiOiJrNTJwb2JCOE96Tl9fejNKTUNMcW81cy01djdURm9UOUxleTJNbER5RS1rIn19.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.rT9jyNyfyTjR2cWIKMmBcjqq2fLH9lVousGinNFo5UQBoxeIvPSCFqjTBEqTmq1G44mzOTd1eAiiEn5dyFlq3A",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIiwiandrIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiSUM4Y2dlRmNPRDJSN3dOMUgwT2ZXay01a3lZNE56RGhWa1JEUW1VZjNucyIsInkiOiJXVkhOT09UNDM2VG9WZTJlbUFWM2VNeGl0a2F1a1ZRelhwN0lKSHkyTWwwIn19.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.0148K3QifQEQwH5thlSFER9wC8zr1wHE6pJ5UBCG7b2EJXDxkhceXjcArnKWWtSoJyo8rQWGNWH2JUtHcRtN6w",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "hs256-with-spki-secret",
       "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.XboURERHtd5h_NgWzOYrGX1oDiueHj0__6RIWfAAhsE",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "der-signature",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.MEUCIHEc6sJEdfFGL76DAkRhYCnrSzOjHa4hCnb22Z4mqehlAiEA5zBz7UWxklc_OIpdqT8AT_l7Jsx5AOdnS1Cdi6qIb4U",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.MEUCIQDpHSLIUcUpc3F3iAwGK_pmnppP44ELrlOANRCeCp5ZQQIgIqVYOUkYbxMEoU65U0Kifffuaq33yDOVJdO4AuB1n3E",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Invalid",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     },
     {
       "name": "uppercase-guids",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJBQUFBQUFBQS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJCQkJCQkJCQi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.MUQnv2L82UYwva1Y0whFI_idvG2T8F1xAy9zmrazHScOqPXz-EvTytRcwrb93Nv-06CjfAMm34EQL_EXmOjeEg",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJBQUFBQUFBQS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJCQkJCQkJCQi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.ddVmpisnL_2d7c6inV91CDCA7LiaCcbIDGiiXZpJ8fRf0bQWqNBYH1SH56a3HM1FcPYo2KVQd3Kcp7I-nL7bRw",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Valid",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z",
       "expectedLicensedImmIds": [
         "aaaaaaaa-0000-0000-0000-000000000001",
@@ -367,14 +469,17 @@
     },
     {
       "name": "surrounding-whitespace",
-      "token": "\r\neyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.0x4B9rls6l5esCRqvoxrhWufJ5bt7dfUFpY5B97G-zsvc9HvdVTWUmzSuHy3KcetCrWoY2ggFSWQj8wk6LOjHg\r\n",
+      "token": "\r\neyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.FUF3-aEB6YFNHPecXHCcg9Bjzqx74IL2J8B9zze3KNdRy1AUmjjJp2DOPrujdbz6aSlS37y-4pSDOV-AM9Gz7Q\r\n",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Valid",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z",
       "expectedLicensedImmIds": [
         "aaaaaaaa-0000-0000-0000-000000000001",
@@ -383,14 +488,17 @@
     },
     {
       "name": "customer-name-null",
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6bnVsbCwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.b8yxISWdgkTm7FJyRKBYVrihjMm6hMmdGKr3xlHN5y5eYZtU5rJSaZW2ffCnaAdXCgD0IoW9FG88rN9nr16gQA",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6bnVsbCwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.ZHN8Rj5_9p8FiTgmpcp_0SaEScwUkdyEmg5oVNgN_RNalrZZ4han8EaoMNAxrf5mF923b2OygbTspRE2xtz0Hw",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Valid",
       "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus",
       "expectedExpUtc": "2026-12-31T21:00:00Z",
       "expectedLicensedImmIds": [
         "aaaaaaaa-0000-0000-0000-000000000001",
@@ -402,11 +510,348 @@
       "token": "",
       "trustedKids": [
         "test-old",
-        "test-new"
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
       ],
       "nowUtc": "2026-12-31T20:59:59Z",
       "expectedStatus": "Missing",
-      "expectedSignatureVerified": false
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "valid-kemro-opc",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qta2Vtcm8tb3BjIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJrZW1yby1vcGMiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.es1bQ1Z-JfXsDpP4O2eyklA5w7WOxp18pITsUnKmWN0A-MpQqjFedKmIdSeXTCo7ZVawcsZ19d6y-X4NwYIMtg",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Valid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "kemro-opc",
+      "expectedExpUtc": "2026-12-31T21:00:00Z",
+      "expectedLicensedImmIds": [
+        "aaaaaaaa-0000-0000-0000-000000000001",
+        "bbbbbbbb-0000-0000-0000-000000000002"
+      ]
+    },
+    {
+      "name": "at-exp-kemro-opc",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qta2Vtcm8tb3BjIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJrZW1yby1vcGMiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.es1bQ1Z-JfXsDpP4O2eyklA5w7WOxp18pITsUnKmWN0A-MpQqjFedKmIdSeXTCo7ZVawcsZ19d6y-X4NwYIMtg",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T21:00:00Z",
+      "expectedStatus": "Expired",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "kemro-opc",
+      "expectedExpUtc": "2026-12-31T21:00:00Z"
+    },
+    {
+      "name": "valid-opc-ua",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.vCSthhMsOj0gFpxDuTexnJiqztYSw_dgcqntW2EzucIffzRP0HvFWFVzeP90p4PAS2chRvWABZe2HYedPdH51w",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Valid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "opc-ua",
+      "expectedExpUtc": "2026-12-31T21:00:00Z",
+      "expectedLicensedImmIds": [
+        "aaaaaaaa-0000-0000-0000-000000000001",
+        "bbbbbbbb-0000-0000-0000-000000000002"
+      ]
+    },
+    {
+      "name": "at-exp-opc-ua",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.vCSthhMsOj0gFpxDuTexnJiqztYSw_dgcqntW2EzucIffzRP0HvFWFVzeP90p4PAS2chRvWABZe2HYedPdH51w",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T21:00:00Z",
+      "expectedStatus": "Expired",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "opc-ua",
+      "expectedExpUtc": "2026-12-31T21:00:00Z"
+    },
+    {
+      "name": "foreign-usr-modbus-expected-kemro-opc",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.TxNLeg7o0wPOPX3-y6Lr7H2ZmGCwqxIm7jYbhFEEiuTbqKJH2uT0tBEg_R9kRRQJfaGO6CIeN2h2NxI7TMHd3A",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "kemro-opc"
+    },
+    {
+      "name": "key-usr-modbus-claims-kemro-opc",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJrZW1yby1vcGMiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.M2StW5TZrkFp2kvNrhcWAlsu2NZ8qbjwjcywA2EeWlyyRZ8h1hJ79y6bzV4r6rZvIns8XmVTDjZlxokSVXmMNQ",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "kemro-opc"
+    },
+    {
+      "name": "key-usr-modbus-claims-kemro-opc-expected-usr-modbus",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJrZW1yby1vcGMiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.lAr_C-e2qXkYH6X5ip51ZzZkHSHyjsE1PnlisIJ_VFo7ptR2w-wX5XTJvRRj5iSXncTV9hB7p9yUWmJ-k9yN-Q",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "foreign-usr-modbus-expected-opc-ua",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.BLPjAw8icw-jwJ49Ck-irbDrxKJLmoTcQU5nLEvInrWKSXoFiEMyMCbgvliqJhNbu9KLGNRceg9Ovj7o2xGWUA",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "opc-ua"
+    },
+    {
+      "name": "key-usr-modbus-claims-opc-ua",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.uZGeIFQTJWFXYve4PWNeJY4DlV4j0_1E8eFNLQJJ3-Lo6aayeaNnqUtFoka4vQF7R_lcyu1UI0sLXiU0XWVP5w",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "opc-ua"
+    },
+    {
+      "name": "key-usr-modbus-claims-opc-ua-expected-usr-modbus",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.BgWbMbxAizsSokkqY88vN9oY_Tbp7pcE_tSO-OdD3yovC7pUA2nFteDL7kq125R0iOzvqdwqWthlXKx0z5pyTA",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "foreign-kemro-opc-expected-usr-modbus",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qta2Vtcm8tb3BjIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJrZW1yby1vcGMiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.gfTZPsnUTocsVxSj9jYGcjAcBBykTKHhfGpJbZd_JxVqdUpPnCRaHPBA2qSWjcWozDhlhnjXwE41O36LFN8XIA",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "key-kemro-opc-claims-usr-modbus",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qta2Vtcm8tb3BjIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.sK4B9SVpTSYQT_2qlle7ynUoMktiUz-j0tgO1g4yEwWnQJIQbfF2J7SsKga0bhT7HZHc7GhzzpE-zYlMlYs28w",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "key-kemro-opc-claims-usr-modbus-expected-kemro-opc",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qta2Vtcm8tb3BjIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.cOvFLi27EItOHNRtVU5b_nS7vBvvgVCDdfrq6lKD1bdTgy7W7WyZF22JyV_GCV0V2-APcZSQz_ivVpBg20F7jQ",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "kemro-opc"
+    },
+    {
+      "name": "foreign-kemro-opc-expected-opc-ua",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qta2Vtcm8tb3BjIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJrZW1yby1vcGMiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.hhG-3vzRNA5bzoyFd9SxbJjXS3TxP4C90YPWcxO5sPQ4YDbUcCysQT1-6iPeCLIa-BGs-L_cvJQ3oCOYkG_CEg",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "opc-ua"
+    },
+    {
+      "name": "key-kemro-opc-claims-opc-ua",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qta2Vtcm8tb3BjIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.seCDdCdI83v3JQuVzL4llNi3soSak__Rd8B3HlgPXzE9_Y761Neuq8V8YA1HAEhsFnhEE692PLRgDE_Hf3NX8Q",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "opc-ua"
+    },
+    {
+      "name": "key-kemro-opc-claims-opc-ua-expected-kemro-opc",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qta2Vtcm8tb3BjIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.tFTr1ElJ1flXhzamEQ4EgYIQkvoMLkEAbgOLTY3cW5cjI0DkkOr9OOWBlwcGZpz2zZPs9x_vGgkK-RJoxzzP0w",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "kemro-opc"
+    },
+    {
+      "name": "foreign-opc-ua-expected-usr-modbus",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.HkgxoTrctlZOA_3ypx2c1sPODLiEPjSiC53Z3uGbr9008dc-3f3J7dNWaaRgPr4JpN76cRTo_x4Isr7_Wzh4Lw",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "key-opc-ua-claims-usr-modbus",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.9h8MWXwMKS1Te_CmYxB9JrJWhzxTgjem_ibR75t0xm0eyGUC199s_DjiqWVdQOBATidiom7MC6onkDD37I_ApA",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
+    },
+    {
+      "name": "key-opc-ua-claims-usr-modbus-expected-opc-ua",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJ1c3ItbW9kYnVzIiwibGljZW5zZWRfaW1tX2lkcyI6WyJhYWFhYWFhYS0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJiYmJiYmJiYi0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDIiXSwiY3VzdG9tZXJfbmFtZSI6Ilx1MDQyMlx1MDQzNVx1MDQ0MVx1MDQ0Mlx1MDQzRVx1MDQzMlx1MDQ0Qlx1MDQzOSBcdTA0MzdcdTA0MzBcdTA0M0FcdTA0MzBcdTA0MzdcdTA0NDdcdTA0MzhcdTA0M0EiLCJleHBpcmVzX29uIjoiMjAyNi0xMi0zMSIsInRpbWVfem9uZSI6IkV1cm9wZS9Nb3Njb3ciLCJleHAiOjE3OTg3NTA4MDAsImlhdCI6MTc5NjA4MzIwMH0.YgIIZ6SeRi1BfPcFbYqeMBs8i9ZrOjRVK9jTrP-WMcTQIO4ahOcnTQ6LOgyq5mgob8jcdKzBxuQGNLL0Gx5Tow",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "opc-ua"
+    },
+    {
+      "name": "foreign-opc-ua-expected-kemro-opc",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJvcGMtdWEiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.VDS1ONfsYzX68xtpLjUIViU8p-9fp4VtLi6sIMVJufhUtHpmDw3Og9y-rrRiwWcHUo0JUlNJG_7JFKA_NiYcqw",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": true,
+      "expectedConnectorType": "kemro-opc"
+    },
+    {
+      "name": "key-opc-ua-claims-kemro-opc",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJrZW1yby1vcGMiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.1UGIrXeS1j71IjE5G_UEjWKHhNWrMlgPcDuPg2AsHr2EtKU6TLEk5hyUaEUOd0kcovqS2GR-oMWei3thU5vaHg",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "kemro-opc"
+    },
+    {
+      "name": "key-opc-ua-claims-kemro-opc-expected-opc-ua",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb3BjLXVhIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJrZW1yby1vcGMiLCJsaWNlbnNlZF9pbW1faWRzIjpbImFhYWFhYWFhLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMSIsImJiYmJiYmJiLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMiJdLCJjdXN0b21lcl9uYW1lIjoiXHUwNDIyXHUwNDM1XHUwNDQxXHUwNDQyXHUwNDNFXHUwNDMyXHUwNDRCXHUwNDM5IFx1MDQzN1x1MDQzMFx1MDQzQVx1MDQzMFx1MDQzN1x1MDQ0N1x1MDQzOFx1MDQzQSIsImV4cGlyZXNfb24iOiIyMDI2LTEyLTMxIiwidGltZV96b25lIjoiRXVyb3BlL01vc2NvdyIsImV4cCI6MTc5ODc1MDgwMCwiaWF0IjoxNzk2MDgzMjAwfQ.AbQTWlrKNsrRzZLavqxU2zrZz7biEuLpnT9A0ZVh57cGfRvsj9bjBZBRvttK3WX1QTGMYylIa1e7Wj9vl5OREA",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "opc-ua"
+    },
+    {
+      "name": "unknown-connector-type",
+      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3Qtb2xkIiwidHlwIjoiSldUIn0.eyJ2ZXIiOjEsImp0aSI6InZlYy0wMDAxIiwiaW5zdGFsbGF0aW9uX2lkIjoiMTExMTExMTEtMTExMS0xMTExLTExMTEtMTExMTExMTExMTExIiwiY29ubmVjdG9yX3R5cGUiOiJmYW51YyIsImxpY2Vuc2VkX2ltbV9pZHMiOlsiYWFhYWFhYWEtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAxIiwiYmJiYmJiYmItMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAyIl0sImN1c3RvbWVyX25hbWUiOiJcdTA0MjJcdTA0MzVcdTA0NDFcdTA0NDJcdTA0M0VcdTA0MzJcdTA0NEJcdTA0MzkgXHUwNDM3XHUwNDMwXHUwNDNBXHUwNDMwXHUwNDM3XHUwNDQ3XHUwNDM4XHUwNDNBIiwiZXhwaXJlc19vbiI6IjIwMjYtMTItMzEiLCJ0aW1lX3pvbmUiOiJFdXJvcGUvTW9zY293IiwiZXhwIjoxNzk4NzUwODAwLCJpYXQiOjE3OTYwODMyMDB9.wEtX9Djdnnwa1Q6RT_MIsWV-I2HUjaYzzURtkXTYGAbQetCip4tt2ug_5Lh9hjc6xnk9DKk7N4qKaZy24golEQ",
+      "trustedKids": [
+        "test-old",
+        "test-new",
+        "test-kemro-opc",
+        "test-opc-ua"
+      ],
+      "nowUtc": "2026-12-31T20:59:59Z",
+      "expectedStatus": "Invalid",
+      "expectedSignatureVerified": false,
+      "expectedConnectorType": "usr-modbus"
     }
   ]
 }

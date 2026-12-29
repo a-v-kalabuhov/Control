@@ -1,3 +1,4 @@
+using Control.Core.Constants;
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -13,7 +14,7 @@ namespace Control.Infrastructure.Licensing;
 public sealed class LicensingService(ControlDbContext db, IInstallationContext installation,
     LicenseTokenValidator validator, TimeProvider time) : ILicensingService
 {
-    private const string Type = LicensingConstants.UsrModbusConnectorType;
+    private const string Type = LicensedConnectorTypes.UsrModbus;
 
     public async Task<string?> GetStoredTokenAsync(CancellationToken ct = default) =>
         await db.ConnectorLicenses.AsNoTracking().Where(l => l.ConnectorType == Type)
@@ -30,7 +31,7 @@ public sealed class LicensingService(ControlDbContext db, IInstallationContext i
         var candidate = LicenseTokenNormalizer.Normalize(rawToken);
         var installationId = await installation.GetInstallationIdAsync(ct);
         var now = time.GetUtcNow();
-        var check = validator.Validate(candidate, installationId, now);
+        var check = validator.Validate(candidate, Type, installationId, now);
         var status = check.Status == LicenseTokenStatus.Missing ? LicenseTokenStatus.Invalid : check.Status;
 
         var current = await GetStoredTokenAsync(ct);
@@ -82,7 +83,7 @@ public sealed class LicensingService(ControlDbContext db, IInstallationContext i
         }
 
         var installationId = await installation.GetInstallationIdAsync(ct);
-        var check = validator.Validate(candidate, installationId, time.GetUtcNow()); // now — после ожидания mutex
+        var check = validator.Validate(candidate, Type, installationId, time.GetUtcNow()); // now — после ожидания mutex
         if (check.Status != LicenseTokenStatus.Valid)
         {
             await tx.RollbackAsync(ct);
@@ -119,7 +120,7 @@ public sealed class LicensingService(ControlDbContext db, IInstallationContext i
     {
         var installationId = await installation.GetInstallationIdAsync(ct);
         var now = time.GetUtcNow();
-        var check = validator.Validate(token, installationId, now);
+        var check = validator.Validate(token, Type, installationId, now);
         var active = await ActiveUsrModbusImmsAsync(ct);
         var (unlicensed, inactive) = Sets(check.Claims, active);
         var valid = check.Status == LicenseTokenStatus.Valid;

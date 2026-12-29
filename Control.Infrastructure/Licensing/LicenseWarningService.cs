@@ -1,3 +1,4 @@
+using Control.Core.Constants;
 using Microsoft.EntityFrameworkCore;
 using Control.Core.DTOs.Licensing;
 using Control.Core.Interfaces;
@@ -12,13 +13,13 @@ public sealed class LicenseWarningService(ControlDbContext db, IInstallationCont
     public async Task<LicenseWarningDto?> GetAsync(CancellationToken ct = default)
     {
         var active = await db.Imms.AsNoTracking()
-            .Where(i => i.IsActive && i.Template.ConnectorType == LicensingConstants.UsrModbusConnectorType)
+            .Where(i => i.IsActive && i.Template.ConnectorType == LicensedConnectorTypes.UsrModbus)
             .Select(i => i.Id)
             .ToListAsync(ct);
         if (active.Count == 0) return null;
 
         var now = time.GetUtcNow();
-        var check = validator.Validate(await licensing.GetStoredTokenAsync(ct),
+        var check = validator.Validate(await licensing.GetStoredTokenAsync(ct), LicensedConnectorTypes.UsrModbus,
             await installation.GetInstallationIdAsync(ct), now);
 
         // check.Claims != null только при подлинной подписи (LicenseCheckResult.SignatureVerified).

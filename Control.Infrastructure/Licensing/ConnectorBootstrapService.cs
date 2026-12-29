@@ -1,3 +1,4 @@
+using Control.Core.Constants;
 using Microsoft.EntityFrameworkCore;
 using Control.Core.DTOs.Licensing;
 using Control.Core.Interfaces;
@@ -20,7 +21,7 @@ public sealed class ConnectorBootstrapService(ControlDbContext db, IInstallation
     public async Task<BootstrapResponseDto> BuildAsync(Guid requestId, CancellationToken ct)
     {
         var machines = await db.Imms.AsNoTracking()
-            .Where(i => i.IsActive && i.Template.ConnectorType == LicensingConstants.UsrModbusConnectorType)
+            .Where(i => i.IsActive && i.Template.ConnectorType == LicensedConnectorTypes.UsrModbus)
             .OrderBy(i => i.Id)
             .Select(i => new BootstrapMachineDto(i.Id, i.Name, i.ConnectorAlias))
             .ToListAsync(ct);
