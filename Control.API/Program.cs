@@ -101,7 +101,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("ManagerOrAdmin", policy => policy.RequireRole(Roles.Manager, Roles.Admin))
     .AddPolicy("AdjusterOrHigher", policy => policy.RequireRole(Roles.Adjuster, Roles.Manager, Roles.Admin))
     .AddPolicy("ShiftLeadOrManagerOrAdmin",
-        policy => policy.RequireRole(Roles.ShiftLead, Roles.Manager, Roles.Admin));
+        policy => policy.RequireRole(Roles.ShiftLead, Roles.Manager, Roles.Admin))
+    .AddPolicy("NotificationRecipients",
+        policy => policy.RequireRole(Roles.Adjuster, Roles.ShiftLead, Roles.Manager, Roles.Admin));
 
 // CORS
 builder.Services.AddCors(options =>
