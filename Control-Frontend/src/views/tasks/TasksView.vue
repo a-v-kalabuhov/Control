@@ -258,8 +258,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useTaskFromAddress } from '@/composables/useTaskFromAddress'
 import PageToolbar from '@/components/common/PageToolbar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useTasksStore } from '@/stores/tasks'
@@ -283,8 +283,6 @@ import { apiErrorMessage } from '@/utils/apiError'
 const tasksStore = useTasksStore()
 const authStore = useAuthStore()
 const dashboardStore = useDashboardStore()
-const route = useRoute()
-const router = useRouter()
 
 const formModalVisible = ref(false)
 const detailModalVisible = ref(false)
@@ -470,23 +468,7 @@ const openDetail = (task) => {
   detailModalVisible.value = true
 }
 
-// Переход из уведомления: ?task=<id>. Параметр убирается, чтобы повторный клик сработал.
-const openFromAddress = async (id) => {
-  if (typeof id !== 'string' || !id) return
-  let task = null
-  try {
-    task = (await tasksApi.getById(id)).data
-  } catch (error) {
-    ElMessage.error(error?.response?.status === 404 ? 'Задание не найдено' : 'Не удалось открыть задание')
-  }
-  // пока шёл запрос, могли перейти к другому заданию или уйти со страницы
-  if (route.query.task !== id) return
-  if (task) openDetail(task)
-  const { task: _, ...query } = route.query
-  router.replace({ query })
-}
-
-watch(() => route.query.task, openFromAddress, { immediate: true })
+useTaskFromAddress((id) => tasksApi.getById(id), openDetail)
 
 const completeTask = async (task) => {
   try {
