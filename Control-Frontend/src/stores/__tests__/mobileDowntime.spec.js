@@ -72,4 +72,11 @@ describe('mobile store — простой', () => {
     expect(await store.startDowntime('a', 'r')).toEqual({ success: false })
     expect(ElMessage.error).toHaveBeenCalledWith('На этом ТПА уже идёт простой')
   })
+
+  it('начало на архивном ТПА — показывает причину отказа', async () => {
+    mobileApi.startDowntime.mockRejectedValue(fail(409, { code: 'immArchived', message: 'ТПА в архиве' }))
+
+    expect(await store.startDowntime('a', 'r')).toEqual({ success: false })
+    expect(ElMessage.error).toHaveBeenCalledWith('ТПА в архиве')
+  })
 })
