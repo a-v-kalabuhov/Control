@@ -329,6 +329,20 @@ describe('PlanningGanttView', () => {
       expect(planningApi.getBoard.mock.calls.length).toBe(calls + 1)
     })
 
+    it('завершение наладки скрывает карточку и перезагружает доску', async () => {
+      planningApi.getBoard.mockImplementation(() => Promise.resolve(boardWithTask({ id: 't1', planQuantity: 1 })))
+      const w = mountWithStubbedBoard()
+      await flushPromises()
+      await openCard(w, { id: 't1' })
+      const calls = planningApi.getBoard.mock.calls.length
+
+      w.findComponent(TaskDetailModal).vm.$emit('setup-completed', 't1')
+      await flushPromises()
+
+      expect(w.findComponent(TaskDetailModal).props('modelValue')).toBe(false)
+      expect(planningApi.getBoard.mock.calls.length).toBe(calls + 1)
+    })
+
     it('открытая карточка обновляется свежими данными после перезагрузки доски', async () => {
       planningApi.getBoard.mockImplementation(() => Promise.resolve(boardWithTask({ id: 't1', planQuantity: 1 })))
       const w = mountWithStubbedBoard()

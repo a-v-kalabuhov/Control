@@ -148,7 +148,7 @@ describe('ShiftClosureCards', () => {
     ] }) })
 
     const notice = wrapper.get('[data-test="unfinished-setup-notice"]')
-    expect(notice.text()).toContain('Наладчик должен завершить наладку')
+    expect(notice.text()).toContain('Завершить её может наладчик или менеджер')
     expect(notice.findAll('li').map(li => li.text())).toEqual(['ТПА-7 — Крышка', 'ТПА-8'])
     expect(wrapper.get('[data-action="close"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-action="save"]').attributes('disabled')).toBeUndefined()

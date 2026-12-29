@@ -212,6 +212,14 @@
           </el-button>
           <el-button v-if="canIssue" type="warning" @click="$emit('issue', task)">Выдать</el-button>
           <el-button
+            v-if="canCompleteSetup"
+            type="success"
+            data-test="complete-setup"
+            @click="setupDialogVisible = true"
+          >
+            Завершить наладку
+          </el-button>
+          <el-button
             v-if="canComplete"
             type="success"
             @click="$emit('complete', task)"
@@ -229,6 +237,14 @@
         </div>
       </div>
     </div>
+
+    <CompleteSetupDialog
+      v-model="setupDialogVisible"
+      :task="task"
+      width="480px"
+      append-to-body
+      @done="$emit('setup-completed', $event)"
+    />
   </el-dialog>
 </template>
 
@@ -245,6 +261,7 @@ import { formatDuration } from '@/utils/taskPlan'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import { conflictLine, otherSide, CONFLICT_KIND_COLORS } from '@/utils/planConflicts'
 import { productSecondary } from '@/utils/productLabel'
+import CompleteSetupDialog from '@/components/mobile/CompleteSetupDialog.vue'
 import ReplaceIngredientDialog from './ReplaceIngredientDialog.vue'
 import { materialTypeLabel, plasticSum, formatPercent, isRecipeSumOk, recipeSumHint } from '@/utils/recipe'
 import { taskCustomer, hasTaskCustomerMismatch } from '@/utils/taskCustomer'
@@ -270,7 +287,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'edit', 'issue', 'complete', 'close', 'open-task', 'recipe-changed'])
+const emit = defineEmits(['update:modelValue', 'edit', 'issue', 'complete', 'close', 'open-task', 'recipe-changed', 'setup-completed'])
 
 const planConflicts = usePlanConflictsStore()
 const taskConflicts = computed(() => (props.task?.id ? planConflicts.forTask(props.task.id) : []))
@@ -335,6 +352,13 @@ const canIssue = computed(() => {
 const canComplete = computed(() => {
   if (!props.task || props.readonly) return false
   return props.task.status === 'InProgress' && authStore.isAdjuster
+})
+
+// BL-85: наладчик забыл завершить наладку — это делает менеджер или админ
+const setupDialogVisible = ref(false)
+const canCompleteSetup = computed(() => {
+  if (!props.task || props.readonly) return false
+  return props.task.status === 'Setup' && (authStore.isManager || authStore.isAdmin)
 })
 
 const canClose = computed(() => {
