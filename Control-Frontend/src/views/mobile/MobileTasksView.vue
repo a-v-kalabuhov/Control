@@ -230,7 +230,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useMobileStore } from '@/stores/mobile'
 import { mobileApi } from '@/api/mobile'
@@ -241,6 +242,8 @@ import MobileTaskDetailView from './MobileTaskDetailView.vue'
 import QrScanner from '@/components/mobile/QrScanner.vue'
 
 const mobileStore = useMobileStore()
+const route = useRoute()
+const router = useRouter()
 
 const detailVisible = ref(false)
 const scannerVisible = ref(false)
@@ -280,6 +283,24 @@ const openTaskDetail = (task) => {
   selectedTask.value = task
   detailVisible.value = true
 }
+
+// Переход из уведомления: ?task=<id>. Параметр убирается, чтобы повторный клик сработал.
+const openFromAddress = async (id) => {
+  if (typeof id !== 'string' || !id) return
+  let task = null
+  try {
+    task = (await mobileApi.getTaskById(id)).data
+  } catch (error) {
+    ElMessage.error(error?.response?.status === 404 ? 'Задание не найдено' : 'Не удалось открыть задание')
+  }
+  // пока шёл запрос, могли перейти к другому заданию или уйти со страницы
+  if (route.query.task !== id) return
+  if (task) openTaskDetail(task)
+  const { task: _, ...query } = route.query
+  router.replace({ query })
+}
+
+watch(() => route.query.task, openFromAddress, { immediate: true })
 
 // PZP-07b: ПФ занята на другом ТПА — предупреждение с подтверждением, не запрет
 const startSetupConfirmingMold = async (taskId) => {

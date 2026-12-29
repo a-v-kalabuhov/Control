@@ -1,11 +1,28 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus from 'element-plus'
+import ElementPlus, { ElMessage } from 'element-plus'
 import TasksView from '../TasksView.vue'
 import TaskDetailModal from '../TaskDetailModal.vue'
 import { useTasksStore } from '@/stores/tasks'
+import { tasksApi } from '@/api/tasks'
+
+// Смонтированные страницы следят за общим адресом: без размонтирования реагировали бы на чужие тесты
+enableAutoUnmount(afterEach)
+
+vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
+const router = vi.hoisted(() => ({ route: null, replace: vi.fn() }))
+vi.mock('vue-router', async () => {
+  const { reactive } = await import('vue')
+  router.route = reactive({ query: {} })
+  return { useRoute: () => router.route, useRouter: () => ({ replace: router.replace }) }
+})
+// Переход по адресу: replace меняет query, как настоящий роутер
+const resetRoute = (query = {}) => {
+  router.route.query = query
+  router.replace.mockImplementation(({ query }) => { router.route.query = query })
+}
 
 vi.mock('@/api/tasks', () => ({
   tasksApi: {
@@ -111,5 +128,62 @@ describe('TasksView — завершение наладки из карточк�
 
     expect(wrapper.findComponent(TaskDetailModal).props('modelValue')).toBe(visible)
     expect(useTasksStore().loadTasks).toHaveBeenCalledTimes(1)
+  })
+})
+
+const task = { id: 't1', status: 'Issued', planQuantity: 10, actualQuantity: 0 }
+
+describe('TasksView — переход из уведомления (?task=)', () => {
+  let error
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    vi.spyOn(useTasksStore(), 'loadTasks').mockResolvedValue()
+    resetRoute()
+    error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
+    tasksApi.getById.mockImplementation(() => Promise.resolve({ data: task }))
+  })
+
+  afterEach(() => error.mockRestore())
+
+  const open = async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    return wrapper
+  }
+  const card = (wrapper) => wrapper.findComponent(TaskDetailModal)
+
+  it('открывает карточку и убирает task из адреса; повторный переход открывает снова', async () => {
+    resetRoute({ task: 't1' })
+    const wrapper = await open()
+
+    expect(tasksApi.getById).toHaveBeenCalledWith('t1')
+    expect(card(wrapper).props('modelValue')).toBe(true)
+    expect(card(wrapper).props('task')).toEqual(task)
+    expect(router.route.query).toEqual({})
+
+    card(wrapper).vm.$emit('update:modelValue', false)
+    router.route.query = { task: 't1' }
+    await flushPromises()
+
+    expect(tasksApi.getById).toHaveBeenCalledTimes(2)
+    expect(card(wrapper).props('modelValue')).toBe(true)
+  })
+
+  it('задания нет — сообщение, карточка закрыта, task убран', async () => {
+    tasksApi.getById.mockImplementation(() => Promise.reject({ response: { status: 404 } }))
+    resetRoute({ task: 't1' })
+    const wrapper = await open()
+
+    expect(error).toHaveBeenCalledWith('Задание не найдено')
+    expect(card(wrapper).props('modelValue')).toBe(false)
+    expect(router.route.query).toEqual({})
+  })
+
+  it('без параметра задание не запрашивается', async () => {
+    await open()
+
+    expect(tasksApi.getById).not.toHaveBeenCalled()
   })
 })
