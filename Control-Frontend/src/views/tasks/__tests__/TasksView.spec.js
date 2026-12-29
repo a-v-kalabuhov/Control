@@ -88,3 +88,28 @@ describe('TasksView — правка веса (PZP-24)', () => {
     expect(wrapper.vm.canEditTask({ status: 'Closed' })).toBe(false)
   })
 })
+
+describe('TasksView — завершение наладки из карточки (BL-85)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    vi.spyOn(useTasksStore(), 'loadTasks').mockResolvedValue()
+  })
+
+  it.each([
+    ['своё задание — карточка закрывается', 'task-a', false],
+    ['уже открыто другое — остаётся', 'task-b', true]
+  ])('%s, список обновляется', async (_, openedId, visible) => {
+    const wrapper = mountView()
+    await flushPromises()
+    wrapper.vm.openDetail({ id: openedId })
+    await flushPromises()
+    useTasksStore().loadTasks.mockClear()
+
+    wrapper.findComponent(TaskDetailModal).vm.$emit('setup-completed', 'task-a')
+    await flushPromises()
+
+    expect(wrapper.findComponent(TaskDetailModal).props('modelValue')).toBe(visible)
+    expect(useTasksStore().loadTasks).toHaveBeenCalledTimes(1)
+  })
+})

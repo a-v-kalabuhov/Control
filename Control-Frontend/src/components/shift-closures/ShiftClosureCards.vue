@@ -42,7 +42,7 @@
       class="mb-3"
       type="warning"
       :closable="false"
-      title="Смену нельзя закрыть: идёт наладка. Наладчик должен завершить наладку."
+      title="Смену нельзя закрыть: идёт наладка. Завершить её может наладчик или менеджер."
     >
       <ul>
         <li v-for="setup in unfinishedSetups" :key="setup.taskId">

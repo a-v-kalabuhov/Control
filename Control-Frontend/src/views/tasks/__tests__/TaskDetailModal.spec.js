@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import dayjs from 'dayjs'
+import { useAuthStore } from '@/stores/auth'
+import CompleteSetupDialog from '@/components/mobile/CompleteSetupDialog.vue'
 import TaskDetailModal from '../TaskDetailModal.vue'
+
+vi.mock('@/api/mobile', () => ({
+  mobileApi: {
+    getSetupSummary: vi.fn(() => Promise.resolve({ data: { cycles: 2, parts: 8, goodQuantity: 8, editable: true } })),
+    completeSetup: vi.fn(() => Promise.resolve({ data: {} }))
+  }
+}))
 
 function mountModal(task) {
   setActivePinia(createPinia())
@@ -298,5 +307,51 @@ describe('TaskDetailModal — конфликты (PZP-07b)', () => {
     usePlanConflictsStore().data = { taskCount: 2, planCount: 1, deviationCount: 0, items }
     await nextTick()
     expect(wrapper.find('[data-test="task-conflicts"]').exists()).toBe(false)
+  })
+})
+
+describe('TaskDetailModal — завершение забытой наладки (BL-85)', () => {
+  const button = (wrapper) => wrapper.find('[data-test="complete-setup"]')
+
+  async function mountAs(role, props) {
+    const wrapper = mountModal(null)
+    useAuthStore().userRole = role
+    await wrapper.setProps({ task: { id: 't1', status: 'Setup' }, ...props })
+    return wrapper
+  }
+
+  it.each([
+    ['Manager', true], ['Admin', true], ['Adjuster', false], ['Observer', false], ['Operator', false]
+  ])('роль %s: кнопка видна — %s', async (role, visible) => {
+    const wrapper = await mountAs(role)
+    expect(button(wrapper).exists()).toBe(visible)
+    wrapper.unmount()
+  })
+
+  it('кнопки нет вне наладки и в режиме просмотра', async () => {
+    const wrapper = await mountAs('Manager', { task: { id: 't1', status: 'InProgress' } })
+    expect(button(wrapper).exists()).toBe(false)
+    await wrapper.setProps({ task: { id: 't1', status: 'Setup' }, readonly: true })
+    expect(button(wrapper).exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('кнопка открывает диалог, завершение отдаёт id задания родителю', async () => {
+    const wrapper = await mountAs('Manager')
+    await button(wrapper).trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(CompleteSetupDialog)
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(document.body.textContent).toContain('В наладке: 2 цикла, 8 деталей')
+    // Диалог рендерится в body, вне дерева wrapper'а
+    const submit = [...document.body.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Завершить')
+    expect(submit).toHaveLength(1)
+    submit[0].click()
+    await flushPromises()
+
+    expect(wrapper.emitted('setup-completed')).toEqual([['t1']])
+    expect(dialog.props('modelValue')).toBe(false)
+    wrapper.unmount()
   })
 })

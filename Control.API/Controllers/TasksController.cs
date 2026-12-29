@@ -25,10 +25,12 @@ public class TasksController : ControllerBase
     private readonly ITaskResultsService _taskResults;
     private readonly ITaskOutputRecalculationService _outputRecalculation;
     private readonly ISetupService _setup;
+    private readonly ILogger<TasksController> _logger;
 
     public TasksController(ControlDbContext context, IFactoryClock factoryClock,
                            IPlanningDefaultsService planningDefaults, ITaskResultsService taskResults,
-                           ITaskOutputRecalculationService outputRecalculation, ISetupService setup)
+                           ITaskOutputRecalculationService outputRecalculation, ISetupService setup,
+                           ILogger<TasksController> logger)
     {
         _context = context;
         _factoryClock = factoryClock;
@@ -36,6 +38,7 @@ public class TasksController : ControllerBase
         _taskResults = taskResults;
         _outputRecalculation = outputRecalculation;
         _setup = setup;
+        _logger = logger;
     }
 
     /// <summary>
@@ -652,10 +655,11 @@ public class TasksController : ControllerBase
         };
 
     /// <summary>
-    /// Завершить наладку — перевести задание в статус InProgress
+    /// Завершить наладку — перевести задание в статус InProgress.
+    /// Менеджер и админ завершают наладку, которую забыл завершить наладчик (BL-85).
     /// </summary>
     [HttpPost("{id:guid}/complete-setup")]
-    [Authorize(Roles = $"{Roles.Adjuster}")]
+    [Authorize(Roles = $"{Roles.Adjuster},{Roles.Manager},{Roles.Admin}")]
     public async Task<IActionResult> CompleteSetup(
         Guid id,
         [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
@@ -664,12 +668,18 @@ public class TasksController : ControllerBase
         if (!await _setup.CompleteAsync(id, request?.CompletedAt, request?.GoodQuantity, HttpContext.RequestAborted))
             return NotFound();
 
+        // Кто завершил, в БД не хранится — только здесь.
+        _logger.LogInformation(
+            "Наладка задания {TaskId} завершена пользователем {UserId} ({Role}): время {CompletedAt}, годных {GoodQuantity}",
+            id, User.FindFirstValue(ClaimTypes.NameIdentifier), User.FindFirstValue(ClaimTypes.Role),
+            request?.CompletedAt?.ToString("O") ?? "текущее", request?.GoodQuantity?.ToString() ?? "все");
+
         return Ok(new { message = "Наладка завершена, задание в работе" });
     }
 
     /// <summary>BL-21: циклы и детали наладки — для диалога завершения и правки числа годных.</summary>
     [HttpGet("{id:guid}/setup-summary")]
-    [Authorize(Roles = $"{Roles.Adjuster}")]
+    [Authorize(Roles = $"{Roles.Adjuster},{Roles.Manager},{Roles.Admin}")]
     public async Task<ActionResult<SetupSummaryDto>> GetSetupSummary(Guid id, [FromQuery] DateTime? completedAt = null)
     {
         var summary = await _setup.GetSummaryAsync(id, completedAt, HttpContext.RequestAborted);

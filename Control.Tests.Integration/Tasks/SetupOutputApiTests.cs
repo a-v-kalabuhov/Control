@@ -415,13 +415,36 @@ public class SetupOutputApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     [Fact]
-    public async Task Setup_endpoints_are_forbidden_for_manager()
+    public async Task Cancel_and_good_edit_are_forbidden_for_manager()
     {
         var seed = await SeedSetupAsync();
         var manager = await ManagerAsync();
 
-        (await manager.GetAsync($"/api/tasks/{seed.TaskId}/setup-summary")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await manager.PostAsync($"/api/tasks/{seed.TaskId}/cancel-setup", null)).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
         (await SetGoodAsync(manager, seed.TaskId, 1)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    /// <summary>BL-85: забытую наладчиком наладку завершает менеджер или админ, выпуск не уходит в брак.</summary>
+    [Theory]
+    [InlineData("test_manager", "Manager123!")]
+    [InlineData("admin", "Admin123!")]
+    public async Task Manager_and_admin_complete_forgotten_setup_backdated(string user, string password)
+    {
+        var seed = await SeedSetupAsync();
+        var client = await ClientAsync(user, password);
+        var completedAt = seed.Cycles[2].EndTime!.Value;
+
+        (await SummaryAsync(client, seed.TaskId, completedAt.ToString("O")))
+            .Should().Be(new SetupSummaryDto(3, 12, 12, true));
+        (await CompleteAsync(client, seed.TaskId, new { completedAt, goodQuantity = 5 }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var task = await TaskAsync(seed.TaskId);
+        task.Status.Should().Be(TaskStatus.InProgress);
+        task.StartedAt.Should().Be(completedAt);
+        task.ActualQuantity.Should().Be(13); // 5 годных наладки + 2 производственных цикла по 4
+        task.SetupDefectQuantity.Should().Be(7);
     }
 
     /// <summary>Запрос не проходит, пока занят <c>ImmCycleGate</c>; изменения, сделанные за это время, он видит.</summary>
