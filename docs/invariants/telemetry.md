@@ -99,15 +99,24 @@ ADR-0011). Control не детектирует границы — `CycleProcessi
 Запускается лишь при `DemoMode=true` **и** `DemoTelemetry:Enabled=true` (умолчание `false`, включает только
 `deploy/demo`). У клиентов не включать: выдуманный выпуск смешается с настоящим. См. ADR-0038.
 
-## Лицензирование USR-Modbus (CONN-04)
+## Лицензирование коннекторов (CONN-04, CONN-07)
 
-Control не ограничивается лицензией: приложение, история и телеметрия сторонних коннекторов работают всегда.
-Лицензия — offline JWS ES256 (`ConnectorLicenses`, один токен на тип), разрешение вычисляет только
-коннектор; Control хранит, показывает и раздаёт snapshot по MQTT `control/connectors/usr-modbus/bootstrap/*`,
-рассчитанного «разрешения» не передаёт. Ключи — только встроенные (`EmbeddedLicenseKeys`), конфигурацией не
-подменяются. `InstallationSettings.InstallationId` пишет только migrations-runner из `Installation:Id`
-(`INSTALLATION_ID`), API его не меняет. Срок — только по claim `exp`, без допуска; `expires_on`/`time_zone` —
-отображение. Подтверждение — preview → PUT с SHA-256 нормализованного токена, сериализация `FOR UPDATE`
-строки `InstallationSettings`; подтверждается только `Valid`. `Imm.Id` можно задать при создании (409
-`immIdConflict`/`inventoryNumberConflict`). Предупреждения — `LicenseWarningPolicy` (матрица 8.5) по активным
-ТПА `usr-modbus` Control, пересчёт на каждый GET; баннер только в `DefaultLayout`. См. ADR-0037.
+Control не ограничивается лицензией: приложение, история и телеметрия (в том числе сторонних коннекторов) работают
+всегда. Платные типы — только `LicensedConnectorTypes`, в порядке показа: `usr-modbus`, `kemro-opc`, `opc-ua`
+(«USR-Modbus», «KEBA», «OPC UA»); коды сравниваются с учётом регистра.
+Лицензия — offline JWS ES256 (`ConnectorLicenses`, один токен на тип), типы независимы: загрузка и проблемы одного не
+меняют другие. **`kid` привязан к типу:** `connector_type`, не совпавший с типом ключа, — неподлинная лицензия, claims не
+отдаются; подлинная лицензия другого типа — `Invalid`, причина называет оба типа. Разрешение вычисляет только
+коннектор; Control хранит, показывает и раздаёт snapshot по MQTT `control/connectors/{type}/bootstrap/*`,
+рассчитанного «разрешения» не передаёт. Подписка — `control/connectors/+/bootstrap/request`; неизвестный тип
+игнорируется с записью в журнал.
+**`templateConfig`:** у `kemro-opc` и `opc-ua` поле есть у каждого ТПА — разобранный `Template.JsonConfig`, а если это
+не JSON-объект или он не записывается в ответ — `null` (плохой шаблон не срывает ответ); у `usr-modbus` поля нет.
+Ключи — только встроенные (`EmbeddedLicenseKeys`), конфигурацией не подменяются.
+`InstallationSettings.InstallationId` пишет только migrations-runner из `Installation:Id` (`INSTALLATION_ID`), API его
+не меняет. Срок — только по claim `exp`, без допуска; `expires_on`/`time_zone` — отображение. Подтверждение —
+preview → PUT с SHA-256 нормализованного токена, сериализация `FOR UPDATE` строки `InstallationSettings`;
+подтверждается только `Valid`. `Imm.Id` можно задать при создании (409 `immIdConflict`/`inventoryNumberConflict`).
+Предупреждения — `LicenseWarningPolicy` (матрица 8.5 CONN-04) отдельно по активным ТПА каждого типа в Control,
+пересчёт на каждый GET; ответ — список, `Critical` первыми, внутри — порядок типов; тип без активных ТПА строки не
+даёт. Баннер только в `DefaultLayout`. См. ADR-0037, ADR-0046.
