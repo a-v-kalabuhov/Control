@@ -178,7 +178,7 @@ public sealed class ShiftClosureService : IShiftClosureService
                             ? $"ТПА «{s.ImmName}»"
                             : $"ТПА «{s.ImmName}» ({s.ProductName})"));
                     throw new ShiftClosureValidationException("unfinishedSetup",
-                        $"Нельзя закрыть смену: не завершена наладка на {setups}. Наладчик должен завершить наладку.",
+                        $"Нельзя закрыть смену: не завершена наладка на {setups}. Завершить её может наладчик или менеджер.",
                         []);
                 }
                 var errors = new List<ShiftClosureFieldError>();

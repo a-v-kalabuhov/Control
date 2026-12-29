@@ -101,6 +101,7 @@
       @edit="editTask"
       @issue="issueTask"
       @close="closeTask"
+      @setup-completed="onSetupCompleted"
       @recipe-changed="onRecipeChanged"
     />
     <TaskFormModal v-model="formVisible" :task="editingTask" @success="load" />
@@ -364,6 +365,11 @@ async function issueTask(task) {
   detailVisible.value = false
   issuingTask.value = task
   issueVisible.value = true
+}
+
+async function onSetupCompleted(taskId) {
+  if (selectedTask.value?.id === taskId) detailVisible.value = false
+  await load()
 }
 
 async function closeTask(task, closeReason) {

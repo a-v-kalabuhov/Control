@@ -2,8 +2,9 @@
   <el-dialog
     :model-value="modelValue"
     title="Завершение наладки"
-    width="95%"
+    :width="width"
     :close-on-click-modal="false"
+    :append-to-body="appendToBody"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <el-form label-position="top">
@@ -75,7 +76,10 @@ import { plural } from '@/utils/plural'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  task: { type: Object, default: null }
+  task: { type: Object, default: null },
+  width: { type: String, default: '95%' },
+  // Открыт из карточки задания — вложенный el-dialog должен рендериться в body
+  appendToBody: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:modelValue', 'done', 'failed'])

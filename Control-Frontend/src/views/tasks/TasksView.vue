@@ -248,6 +248,7 @@
       @issue="issueTask"
       @complete="completeTask"
       @close="closeTask"
+      @setup-completed="onSetupCompleted"
       @open-task="openTaskById"
       @recipe-changed="onRecipeChanged"
     />
@@ -501,6 +502,11 @@ const closeTask = async (task, closeReason) => {
   } catch {
     ElMessage.error('Ошибка закрытия задания')
   }
+}
+
+const onSetupCompleted = async (taskId) => {
+  if (selectedTask.value?.id === taskId) detailModalVisible.value = false
+  await loadTasks()
 }
 
 const issueDialogVisible = ref(false)
