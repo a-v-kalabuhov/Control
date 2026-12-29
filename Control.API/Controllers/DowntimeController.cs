@@ -153,6 +153,11 @@ public class DowntimeController : ControllerBase
 
         using var gate = await DowntimeGate.AcquireAsync(request.ImmId, HttpContext.RequestAborted);
 
+        // Перечитываем под блокировкой: пока её ждали, ТПА могли перевести в архив (BL-77).
+        await _context.Entry(imm).ReloadAsync();
+        if (!imm.IsActive)
+            return Conflict(new { code = "immArchived", message = "ТПА в архиве, простой на нём не регистрируется." });
+
         var open = await _context.Events
             .Where(e => e.ImmId == request.ImmId && e.EventType == Core.Enums.EventType.Downtime && e.EndTime == null)
             .OrderByDescending(e => e.StartTime)

@@ -10,6 +10,7 @@ using Control.Core.Entities;
 using Control.Core.Interfaces;
 using Control.Core.Policies;
 using Control.Infrastructure.Data;
+using Control.Infrastructure.Services;
 using Control.Shared.Constants;
 using Control.Shared.Settings;
 
@@ -333,8 +334,11 @@ public class ImmController : ControllerBase
             imm.ConnectorAlias = request.ConnectorAlias;
         if (request.CommissioningDate.HasValue)
             imm.CommissioningDate = DateTime.SpecifyKind(request.CommissioningDate.Value.Date, DateTimeKind.Utc);
+        var archiving = request.IsActive == false && imm.IsActive;
+        // Блокировка — до сохранения: иначе между закрытием простоя и архивом мог бы открыться новый.
+        using var downtimeGate = archiving ? await DowntimeGate.AcquireAsync(id, HttpContext.RequestAborted) : null;
         // PZP-07b: в архив — только ТПА без незавершённых заданий.
-        if (request.IsActive == false && imm.IsActive)
+        if (archiving)
         {
             var open = await _context.ShiftTasks
                 .Where(t => t.ImmId == id && OpenTaskStatuses.All.Contains(t.Status))
@@ -345,6 +349,14 @@ public class ImmController : ControllerBase
             if (open.Count > 0)
                 return BadRequest("Нельзя перевести ТПА в архив: есть незавершённые задания — "
                     + string.Join(", ", open.Select(o => $"ПФ «{o.MoldName}» на {o.PlannedDate:dd.MM.yyyy}")) + ".");
+
+            // BL-77: ручной простой сам не закрывается и в отчётах набирал бы время бесконечно.
+            var now = DateTime.UtcNow;
+            var downtimes = await _context.Events
+                .Where(e => e.ImmId == id && e.EventType == Core.Enums.EventType.Downtime && e.EndTime == null)
+                .ToListAsync();
+            foreach (var downtime in downtimes)
+                downtime.EndTime = downtime.StartTime > now ? downtime.StartTime : now;
         }
 
         if (request.IsActive.HasValue)
