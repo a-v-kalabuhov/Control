@@ -38,17 +38,13 @@ public class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Предупреждение о лицензии USR-Modbus по конфигурации Control (CONN-04, 8.5). Для Operator это
-    /// осознанно дополнительный разрешённый endpoint; ShiftLead недоступен. 200 + null — предупреждения нет.
+    /// Предупреждения о лицензиях коннекторов по конфигурации Control (CONN-04, 8.5; CONN-07, 8.2). Для Operator это
+    /// осознанно дополнительный разрешённый endpoint; ShiftLead недоступен. 200 + пустой массив — проблем нет.
     /// </summary>
     [HttpGet("license-warning")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Adjuster},{Roles.Observer},{Roles.Operator}")]
-    public async Task<IActionResult> GetLicenseWarning(CancellationToken ct)
-    {
-        var dto = await _licenseWarning.GetAsync(ct);
-        // Ok(null) превращается в 204 (HttpNoContentOutputFormatter) — фронту нужен явный JSON null.
-        return dto is null ? Content("null", "application/json") : Ok(dto);
-    }
+    public async Task<IActionResult> GetLicenseWarning(CancellationToken ct) =>
+        Ok(await _licenseWarning.GetAsync(ct));
 
     /// <summary>Карточка ТПА литейщика: только текущая/последняя смена, окно считает сервер.</summary>
     [HttpGet("imm-card/{immId:guid}")]

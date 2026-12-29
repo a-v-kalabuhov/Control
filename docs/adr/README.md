@@ -64,7 +64,7 @@
 - [ADR-0034](0034-telemetry-iso-millisecond-timestamps.md) — Миллисекундные ISO-метки телеметрии и инвариант измерения *(уточняет ADR-0012)*
 - [ADR-0035](0035-telemetry-streams-compact-model.md) — Компактная модель телеметрии через справочник потоков, естественный ключ измерения и ограниченный откат
 - [ADR-0036](0036-demo-operational-layer-via-services.md) — Операционный слой демо-данных через сервисы сервера с подменёнными часами
-- [ADR-0037](0037-offline-jws-licensing-usr-modbus.md) — Офлайн-лицензирование USR-Modbus: подписанный JWS ES256, `licensed_imm_ids`, служебный MQTT bootstrap и per-tick барьер
+- [ADR-0037](0037-offline-jws-licensing-usr-modbus.md) — Офлайн-лицензирование USR-Modbus: подписанный JWS ES256, `licensed_imm_ids`, служебный MQTT bootstrap и per-tick барьер *(частично заменён ADR-0046)*
 - [ADR-0038](0038-demo-telemetry-in-api-via-mqtt.md) — Демо-телеметрия: служба в API с публикацией через MQTT, два флага включения
 - [ADR-0039](0039-finish-and-delete-operator-assignment.md) — Завершение работы литейщика с явным временем и удаление ошибочной записи *(уточняет ADR-0027/0030)*
 - [ADR-0040](0040-plan-conflicts-overdue-queue.md) — Конфликты плана: просроченные задания прогнозируются очередью *(заменяет ADR-0022)*
@@ -73,3 +73,4 @@
 - [ADR-0043](0043-task-runner-weight-and-output-recalculation.md) — Вес литника — рабочая копия задания; пересчёт выпуска при исправлении гнёздности *(заменяет ADR-0029 п. 2–3 и ADR-0028 п. 5)*
 - [ADR-0044](0044-setup-cycles-output.md) — Наладочные циклы пишутся; годные — число в каждом цикле *(заменяет правило Setup из ADR-0006)*
 - [ADR-0045](0045-notifications-state-reconciliation.md) — Уведомления строятся сверкой состояния
+- [ADR-0046](0046-connector-licensing-package-and-types.md) — Лицензирование коннекторов: общий закрытый пакет, ключ на тип, три типа в Control *(частично заменяет ADR-0037)*

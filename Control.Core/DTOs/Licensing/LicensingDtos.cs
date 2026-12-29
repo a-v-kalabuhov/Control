@@ -5,9 +5,12 @@ public sealed record LicenseClaimsDto(string Kid, string Jti, string? CustomerNa
 
 public sealed record ImmRefDto(Guid Id, string Name);
 
-public sealed record LicensingStateDto(Guid InstallationId, string State, string? Reason, LicenseClaimsDto? Claims,
+public sealed record ConnectorLicenseStateDto(string ConnectorType, string State, string? Reason, LicenseClaimsDto? Claims,
     int ConfiguredImmCount, IReadOnlyList<ImmRefDto> UnlicensedImms, int? UnlicensedImmCount,
     IReadOnlyList<Guid> InactiveLicensedImmIds, bool ExpiringSoon, int? DaysRemaining, DateTime? UploadedAtUtc);
+
+/// <summary>Все лицензируемые типы в порядке показа (CONN-07, 8.2).</summary>
+public sealed record LicensingOverviewDto(Guid InstallationId, IReadOnlyList<ConnectorLicenseStateDto> Connectors);
 
 public sealed record LicenseDiffDto(string? OldCustomerName, string? NewCustomerName, string? OldJti, string? NewJti,
     DateOnly? OldExpiresOn, DateOnly? NewExpiresOn, string? OldTimeZone, string? NewTimeZone,
@@ -20,4 +23,4 @@ public sealed record LicensePreviewDto(string Status, string? Reason, LicenseCla
 
 public enum ConfirmLicenseOutcome { Ok, PreviewMismatch, Rejected }
 
-public sealed record ConfirmLicenseResult(ConfirmLicenseOutcome Outcome, LicensingStateDto? State, string? Message);
+public sealed record ConfirmLicenseResult(ConfirmLicenseOutcome Outcome, ConnectorLicenseStateDto? State, string? Message);

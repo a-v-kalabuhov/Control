@@ -1,3 +1,4 @@
+using Control.Core.Constants;
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -9,39 +10,49 @@ using Control.Infrastructure.Data;
 
 namespace Control.Infrastructure.Licensing;
 
-/// <summary>CONN-04, 8.2–8.3. Статус вычисляется из JWT и серверного времени при каждом чтении.</summary>
+/// <summary>CONN-04, 8.2–8.3; CONN-07, 8.2. Статус вычисляется из JWT и серверного времени при каждом чтении, по типам.</summary>
 public sealed class LicensingService(ControlDbContext db, IInstallationContext installation,
     LicenseTokenValidator validator, TimeProvider time) : ILicensingService
 {
-    private const string Type = LicensingConstants.UsrModbusConnectorType;
-
-    public async Task<string?> GetStoredTokenAsync(CancellationToken ct = default) =>
-        await db.ConnectorLicenses.AsNoTracking().Where(l => l.ConnectorType == Type)
+    public async Task<string?> GetStoredTokenAsync(string connectorType, CancellationToken ct = default) =>
+        await db.ConnectorLicenses.AsNoTracking().Where(l => l.ConnectorType == connectorType)
             .Select(l => l.Token).SingleOrDefaultAsync(ct);
 
-    public async Task<LicensingStateDto> GetAsync(CancellationToken ct = default)
+    public async Task<LicensingOverviewDto> GetAsync(CancellationToken ct = default)
     {
-        var row = await db.ConnectorLicenses.AsNoTracking().SingleOrDefaultAsync(l => l.ConnectorType == Type, ct);
-        return await BuildStateAsync(row?.Token, row?.UploadedAtUtc, ct);
+        var installationId = await installation.GetInstallationIdAsync(ct);
+        var codes = LicensedConnectorTypes.All.Select(t => t.Code).ToList();
+        var rows = await db.ConnectorLicenses.AsNoTracking().Where(l => codes.Contains(l.ConnectorType))
+            .ToDictionaryAsync(l => l.ConnectorType, ct);
+        var active = await ActiveImmsAsync(codes, ct);
+        var now = time.GetUtcNow();
+
+        return new LicensingOverviewDto(installationId, codes.Select(code =>
+        {
+            var row = rows.GetValueOrDefault(code);
+            return BuildState(code, row?.Token, row?.UploadedAtUtc, installationId, now, active[code].ToList());
+        }).ToList());
     }
 
-    public async Task<LicensePreviewDto> PreviewAsync(string rawToken, CancellationToken ct = default)
+    public async Task<LicensePreviewDto> PreviewAsync(string connectorType, string rawToken, CancellationToken ct = default)
     {
         var candidate = LicenseTokenNormalizer.Normalize(rawToken);
         var installationId = await installation.GetInstallationIdAsync(ct);
         var now = time.GetUtcNow();
-        var check = validator.Validate(candidate, installationId, now);
+        var check = validator.Validate(candidate, connectorType, installationId, now);
         var status = check.Status == LicenseTokenStatus.Missing ? LicenseTokenStatus.Invalid : check.Status;
 
-        var current = await GetStoredTokenAsync(ct);
+        var current = await GetStoredTokenAsync(connectorType, ct);
         LicenseClaims? currentClaims = null;
         if (current is not null && validator.TryReadAuthentic(current, out var cc, out _)) currentClaims = cc;
 
-        var active = await ActiveUsrModbusImmsAsync(ct);
+        var active = (await ActiveImmsAsync([connectorType], ct))[connectorType].ToList();
         var (soon, days) = status == LicenseTokenStatus.Valid ? Term(check.Claims!, now) : (false, (int?)null);
 
+        // Подлинная лицензия чужого типа: отличия и наборы ТПА этого типа к ней не относятся.
+        var comparable = IsForeignType(check.Claims, connectorType) ? null : check.Claims;
         LicenseDiffDto? diff = null;
-        if (check.Claims is { } nc)
+        if (comparable is { } nc)
         {
             var oldIds = currentClaims?.LicensedImmIds.ToHashSet() ?? [];
             var names = await ImmNamesAsync(oldIds.Union(nc.LicensedImmIds).ToList(), ct);
@@ -53,15 +64,15 @@ public sealed class LicensingService(ControlDbContext db, IInstallationContext i
                 ReducesImms: removed.Count > 0);
         }
 
-        var (unlicensed, inactive) = Sets(check.Claims, active);
-        return new LicensePreviewDto(status.ToString(), check.Reason, ToDto(check.Claims), soon, days, diff,
+        var (unlicensed, inactive) = Sets(comparable, active);
+        return new LicensePreviewDto(status.ToString(), Reason(check, connectorType), ToDto(check.Claims), soon, days, diff,
             LicenseTokenNormalizer.Sha256Hex(candidate),
             current is null ? null : LicenseTokenNormalizer.Sha256Hex(current),
-            active.Count, unlicensed, check.Claims is null ? null : unlicensed.Count, inactive);
+            active.Count, unlicensed, comparable is null ? null : unlicensed.Count, inactive);
     }
 
-    public async Task<ConfirmLicenseResult> ConfirmAsync(string rawToken, string candidateSha256, string? baseSha256,
-        string? userId, CancellationToken ct = default)
+    public async Task<ConfirmLicenseResult> ConfirmAsync(string connectorType, string rawToken, string candidateSha256,
+        string? baseSha256, string? userId, CancellationToken ct = default)
     {
         var candidate = LicenseTokenNormalizer.Normalize(rawToken);
         if (!string.Equals(LicenseTokenNormalizer.Sha256Hex(candidate), candidateSha256, StringComparison.OrdinalIgnoreCase))
@@ -73,7 +84,7 @@ public sealed class LicensingService(ControlDbContext db, IInstallationContext i
         await db.Database.ExecuteSqlRawAsync(
             "SELECT 1 FROM \"InstallationSettings\" WHERE \"Id\" = 1 FOR UPDATE", ct);
 
-        var row = await db.ConnectorLicenses.SingleOrDefaultAsync(l => l.ConnectorType == Type, ct);
+        var row = await db.ConnectorLicenses.SingleOrDefaultAsync(l => l.ConnectorType == connectorType, ct);
         var actualBase = row is null ? null : LicenseTokenNormalizer.Sha256Hex(row.Token);
         if (actualBase != expectedBase)
         {
@@ -82,18 +93,18 @@ public sealed class LicensingService(ControlDbContext db, IInstallationContext i
         }
 
         var installationId = await installation.GetInstallationIdAsync(ct);
-        var check = validator.Validate(candidate, installationId, time.GetUtcNow()); // now — после ожидания mutex
+        var check = validator.Validate(candidate, connectorType, installationId, time.GetUtcNow()); // now — после ожидания mutex
         if (check.Status != LicenseTokenStatus.Valid)
         {
             await tx.RollbackAsync(ct);
             return new ConfirmLicenseResult(ConfirmLicenseOutcome.Rejected, null,
-                $"Подтвердить можно только действующую лицензию ({check.Status}: {check.Reason}).");
+                $"Подтвердить можно только действующую лицензию ({check.Status}: {Reason(check, connectorType)}).");
         }
 
         var nowUtc = time.GetUtcNow().UtcDateTime;
         if (row is null)
             db.ConnectorLicenses.Add(new ConnectorLicense
-                { ConnectorType = Type, Token = candidate, UploadedAtUtc = nowUtc, UploadedById = userId });
+                { ConnectorType = connectorType, Token = candidate, UploadedAtUtc = nowUtc, UploadedById = userId });
         else
         {
             row.Token = candidate;
@@ -112,30 +123,45 @@ public sealed class LicensingService(ControlDbContext db, IInstallationContext i
             return Mismatch("Лицензию уже загрузили параллельно — выполните предпросмотр заново.");
         }
 
-        return new ConfirmLicenseResult(ConfirmLicenseOutcome.Ok, await BuildStateAsync(candidate, nowUtc, ct), null);
+        var active = (await ActiveImmsAsync([connectorType], ct))[connectorType].ToList();
+        return new ConfirmLicenseResult(ConfirmLicenseOutcome.Ok,
+            BuildState(connectorType, candidate, nowUtc, installationId, time.GetUtcNow(), active), null);
     }
 
-    private async Task<LicensingStateDto> BuildStateAsync(string? token, DateTime? uploadedAt, CancellationToken ct)
+    private ConnectorLicenseStateDto BuildState(string connectorType, string? token, DateTime? uploadedAt,
+        Guid installationId, DateTimeOffset now, List<ImmRefDto> active)
     {
-        var installationId = await installation.GetInstallationIdAsync(ct);
-        var now = time.GetUtcNow();
-        var check = validator.Validate(token, installationId, now);
-        var active = await ActiveUsrModbusImmsAsync(ct);
+        var check = validator.Validate(token, connectorType, installationId, now);
         var (unlicensed, inactive) = Sets(check.Claims, active);
         var valid = check.Status == LicenseTokenStatus.Valid;
         var (soon, days) = valid ? Term(check.Claims!, now) : (false, (int?)null);
 
-        return new LicensingStateDto(installationId, valid ? "Valid" : "Blocked", valid ? null : check.Status.ToString(),
+        return new ConnectorLicenseStateDto(connectorType, valid ? "Valid" : "Blocked", valid ? null : check.Status.ToString(),
             ToDto(check.Claims), active.Count, unlicensed, check.Claims is null ? null : unlicensed.Count, inactive,
             soon, days, uploadedAt);
     }
 
-    private Task<List<ImmRefDto>> ActiveUsrModbusImmsAsync(CancellationToken ct) =>
-        db.Imms.AsNoTracking()
-            .Where(i => i.IsActive && i.Template.ConnectorType == Type)
+    private static bool IsForeignType(LicenseClaims? claims, string connectorType) =>
+        claims is not null && !string.Equals(claims.ConnectorType, connectorType, StringComparison.Ordinal);
+
+    /// <summary>Причина для пользователя: чужой тип называется названиями из списка типов, а не кодами валидатора.</summary>
+    private static string? Reason(LicenseCheckResult check, string connectorType) =>
+        IsForeignType(check.Claims, connectorType)
+            ? $"Лицензия для коннектора «{DisplayName(check.Claims!.ConnectorType)}», ожидается «{DisplayName(connectorType)}»."
+            : check.Reason;
+
+    private static string DisplayName(string code) => LicensedConnectorTypes.Find(code)?.DisplayName ?? code;
+
+    /// <summary>Активные ТПА указанных типов по коду типа, внутри типа — по названию.</summary>
+    private async Task<ILookup<string, ImmRefDto>> ActiveImmsAsync(List<string> connectorTypes, CancellationToken ct)
+    {
+        var imms = await db.Imms.AsNoTracking()
+            .Where(i => i.IsActive && connectorTypes.Contains(i.Template.ConnectorType!))
             .OrderBy(i => i.Name)
-            .Select(i => new ImmRefDto(i.Id, i.Name))
+            .Select(i => new { i.Id, i.Name, i.Template.ConnectorType })
             .ToListAsync(ct);
+        return imms.ToLookup(i => i.ConnectorType!, i => new ImmRefDto(i.Id, i.Name));
+    }
 
     /// <summary>Названия всех известных ТПА (включая архивные и других коннекторов) для отличий лицензий (спека 9.1).</summary>
     private Task<Dictionary<Guid, string>> ImmNamesAsync(List<Guid> ids, CancellationToken ct) =>

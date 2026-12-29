@@ -1,6 +1,6 @@
 # ADR-0037. Офлайн-лицензирование USR-Modbus: подписанный JWS, `licensed_imm_ids`, MQTT bootstrap и per-tick барьер
 
-- Status: Accepted
+- Status: Accepted; отказ от общего пакета и «только USR-Modbus» — Superseded by [ADR-0046](0046-connector-licensing-package-and-types.md)
 - Date: 2026-12-03
 - Related: CONN-04, спека `docs/superpowers/specs/2026-12-01-conn-04-usr-modbus-licensing-design.md`
 

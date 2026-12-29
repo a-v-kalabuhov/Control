@@ -15,7 +15,7 @@ namespace Control.Infrastructure.MQTT;
 /// автоматическое восстановление соединения и логирование событий.
 /// </summary>
 /// <remarks>
-/// Подписывается только на топик <c>/telemetry</c>. События (аварии, cycle_complete)
+/// Подписывается на топик <c>/telemetry</c> и на bootstrap-запросы коннекторов. События (аварии, cycle_complete)
 /// и статусы ТПА определяются в хендлерах, обрабатывающих телеметрию, поэтому отдельные
 /// каналы <c>/events</c> и <c>/status</c> не используются.
 /// </remarks>
@@ -128,7 +128,7 @@ public class MqttService : IMqttService, IDisposable
     }
 
     /// <summary>
-    /// Подписывается на топик /telemetry.
+    /// Подписывается на телеметрию и bootstrap-запросы коннекторов.
     /// </summary>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns>Задача, представляющая асинхронную операцию подписки.</returns>
@@ -137,7 +137,7 @@ public class MqttService : IMqttService, IDisposable
         var topicFilters = new List<MqttTopicFilter>
         {
             new MqttTopicFilterBuilder().WithTopic(_settings.Topics.Telemetry).WithAtMostOnceQoS().Build(),
-            new MqttTopicFilterBuilder().WithTopic(_settings.Topics.UsrModbusBootstrapRequest).WithAtLeastOnceQoS().Build()
+            new MqttTopicFilterBuilder().WithTopic(ConnectorBootstrapTopics.RequestFilter).WithAtLeastOnceQoS().Build()
         };
 
         var options = new MqttClientSubscribeOptions
@@ -154,7 +154,7 @@ public class MqttService : IMqttService, IDisposable
                 item.TopicFilter.Topic, item.ResultCode);
         }
         _logger.LogInformation("Subscribed to topics: {Telemetry}, {BootstrapRequest}",
-            _settings.Topics.Telemetry, _settings.Topics.UsrModbusBootstrapRequest);
+            _settings.Topics.Telemetry, ConnectorBootstrapTopics.RequestFilter);
     }
 
     /// <summary>
@@ -208,10 +208,10 @@ public class MqttService : IMqttService, IDisposable
 
             _logger.LogDebug("MQTT Message received. Topic: {Topic}, Payload: {Payload}", topic, payload);
 
-            if (topic == _settings.Topics.UsrModbusBootstrapRequest)
+            if (ConnectorBootstrapTopics.TryParseRequest(topic, out var connectorType))
             {
                 if (e.ApplicationMessage.Retain) return; // retained-запросы не обслуживаются
-                await ReplyBootstrapAsync(payload);
+                await ReplyBootstrapAsync(connectorType, payload);
                 return;
             }
 
@@ -226,14 +226,14 @@ public class MqttService : IMqttService, IDisposable
         }
     }
 
-    private async System.Threading.Tasks.Task ReplyBootstrapAsync(string payload)
+    private async System.Threading.Tasks.Task ReplyBootstrapAsync(string connectorType, string payload)
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
         var json = await scope.ServiceProvider.GetRequiredService<MqttConnectorRequestHandler>()
-            .HandleRequestAsync(payload, CancellationToken.None);
+            .HandleRequestAsync(connectorType, payload, CancellationToken.None);
         if (json is null) return;
         var message = new MqttApplicationMessageBuilder()
-            .WithTopic(_settings.Topics.UsrModbusBootstrapResponse)
+            .WithTopic(ConnectorBootstrapTopics.Response(connectorType))
             .WithPayload(json)
             .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
             .WithRetainFlag(false)

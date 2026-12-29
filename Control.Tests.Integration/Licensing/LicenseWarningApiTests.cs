@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Control.Core.Constants;
 using Control.Core.Entities;
 using Control.Core.Enums;
 using Control.Infrastructure.Data;
@@ -28,17 +29,18 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
         await db.ConnectorLicenses.ExecuteDeleteAsync();
         // Набор A каждого теста — только ТПА, созданные в нём.
-        await db.Imms.Where(i => i.Template.ConnectorType == "usr-modbus")
+        var licensed = LicensedConnectorTypes.All.Select(t => t.Code).ToList();
+        await db.Imms.Where(i => i.Template.ConnectorType != null && licensed.Contains(i.Template.ConnectorType))
             .ExecuteUpdateAsync(s => s.SetProperty(i => i.IsActive, false));
         T0 = _f.Time.GetUtcNow();
     }
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private async Task Store(string token)
+    private async Task Store(string token, string connectorType = LicensedConnectorTypes.UsrModbus)
     {
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
-        db.ConnectorLicenses.Add(new() { ConnectorType = "usr-modbus", Token = token, UploadedAtUtc = DateTime.UtcNow });
+        db.ConnectorLicenses.Add(new() { ConnectorType = connectorType, Token = token, UploadedAtUtc = DateTime.UtcNow });
         await db.SaveChangesAsync();
     }
 
@@ -92,12 +94,15 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
         return await r.Content.ReadFromJsonAsync<JsonElement>();
     }
 
+    private async Task<List<JsonElement>> GetList() => (await Get()).EnumerateArray().ToList();
+    private async Task<JsonElement> GetSingle() => (await GetList()).Should().ContainSingle().Subject;
+
     [Fact]
-    public async Task NoActiveUsrModbus_ReturnsNull_ForMissingAndForValid()
+    public async Task NoActiveUsrModbus_ReturnsEmpty_ForMissingAndForValid()
     {
-        (await Get()).ValueKind.Should().Be(JsonValueKind.Null);              // нет JWT
+        (await GetList()).Should().BeEmpty();              // нет JWT
         await Store(TestLicenseSigner.Issue(T0.AddDays(3), [Guid.NewGuid()]));
-        (await Get()).ValueKind.Should().Be(JsonValueKind.Null);              // действующий, скоро истекает
+        (await GetList()).Should().BeEmpty();              // действующий, скоро истекает
         _ = _f.TestImmId;                                                     // не-usr-modbus ТПА в A не входит
     }
 
@@ -105,7 +110,7 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
     public async Task Missing_IsCritical()
     {
         await _f.CreateUsrModbusImmAsync();
-        var w = await Get();
+        var w = await GetSingle();
         w.GetProperty("severity").GetString().Should().Be("Critical");
         w.GetProperty("reason").GetString().Should().Be("Missing");
         w.GetProperty("configuredImmCount").GetInt32().Should().Be(1);
@@ -118,7 +123,7 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
         var a = await _f.CreateUsrModbusImmAsync();
         var parts = TestLicenseSigner.Issue(T0.AddDays(60), [a]).Split('.');
         await Store(parts[0] + "." + parts[1] + "." + parts[2][..^4] + "AAAA");
-        var w = await Get();
+        var w = await GetSingle();
         w.GetProperty("reason").GetString().Should().Be("Invalid");
         w.GetProperty("expiresOn").ValueKind.Should().Be(JsonValueKind.Null);
         w.GetProperty("maxImms").ValueKind.Should().Be(JsonValueKind.Null);
@@ -129,7 +134,7 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
     {
         var a = await _f.CreateUsrModbusImmAsync();
         await Store(TestLicenseSigner.Issue(T0.AddDays(60), [a], installationId: Guid.NewGuid()));
-        var w = await Get();
+        var w = await GetSingle();
         w.GetProperty("reason").GetString().Should().Be("Invalid");
         w.GetProperty("unlicensedImmCount").GetInt32().Should().Be(0);       // подлинная подпись — признак есть
     }
@@ -140,17 +145,17 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
         var a = await _f.CreateUsrModbusImmAsync();
         await Store(TestLicenseSigner.Issue(T0.AddDays(1), [a]));
         _f.Time.SetUtcNow(T0.AddDays(1));
-        var w = await Get();
+        var w = await GetSingle();
         w.GetProperty("severity").GetString().Should().Be("Critical");
         w.GetProperty("reason").GetString().Should().Be("Expired");
     }
 
     [Fact]
-    public async Task Valid_AllListed_FarExpiry_ReturnsNull()
+    public async Task Valid_AllListed_FarExpiry_ReturnsEmpty()
     {
         var a = await _f.CreateUsrModbusImmAsync();
         await Store(TestLicenseSigner.Issue(T0.AddDays(60), [a, Guid.NewGuid()])); // лишний ID баннер не создаёт
-        (await Get()).ValueKind.Should().Be(JsonValueKind.Null);
+        (await GetList()).Should().BeEmpty();
     }
 
     [Fact]
@@ -158,7 +163,7 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
     {
         var a = await _f.CreateUsrModbusImmAsync();
         await Store(TestLicenseSigner.Issue(T0.AddDays(14), [a]));
-        var w = await Get();
+        var w = await GetSingle();
         w.GetProperty("severity").GetString().Should().Be("Warning");
         w.GetProperty("reason").GetString().Should().Be("ExpiringSoon");
         w.GetProperty("daysRemaining").GetInt32().Should().Be(14);
@@ -171,7 +176,7 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
     {
         var a = await _f.CreateUsrModbusImmAsync();
         await Store(TestLicenseSigner.Issue(T0.AddHours(5), [a]));
-        (await Get()).GetProperty("daysRemaining").GetInt32().Should().Be(1);
+        (await GetSingle()).GetProperty("daysRemaining").GetInt32().Should().Be(1);
     }
 
     [Fact]
@@ -180,7 +185,7 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
         var a = await _f.CreateUsrModbusImmAsync();
         var b = await _f.CreateUsrModbusImmAsync();
         await Store(TestLicenseSigner.Issue(T0.AddDays(60), [a]));
-        var partial = await Get();
+        var partial = await GetSingle();
         partial.GetProperty("reason").GetString().Should().Be("UnlicensedImms");
         partial.GetProperty("unlicensedImmCount").GetInt32().Should().Be(1);
         partial.GetProperty("expiringSoon").GetBoolean().Should().BeFalse();
@@ -188,7 +193,7 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
         await InitializeAsync();
         var c = await _f.CreateUsrModbusImmAsync();
         await Store(TestLicenseSigner.Issue(T0.AddDays(5), [Guid.NewGuid()]));
-        var full = await Get();
+        var full = await GetSingle();
         full.GetProperty("severity").GetString().Should().Be("Warning");
         full.GetProperty("unlicensedImmCount").GetInt32().Should().Be(1);
         full.GetProperty("configuredImmCount").GetInt32().Should().Be(1);
@@ -201,11 +206,54 @@ public class LicenseWarningApiTests : IClassFixture<LicensingTestFactory>, IAsyn
     public async Task ArchiveAndReactivate_TogglesWarning()
     {
         var a = await _f.CreateUsrModbusImmAsync();
-        (await Get()).GetProperty("reason").GetString().Should().Be("Missing");
+        (await GetSingle()).GetProperty("reason").GetString().Should().Be("Missing");
         await SetActive(a, false);
-        (await Get()).ValueKind.Should().Be(JsonValueKind.Null);
+        (await GetList()).Should().BeEmpty();
         await SetActive(a, true);
-        (await Get()).GetProperty("reason").GetString().Should().Be("Missing");
+        (await GetSingle()).GetProperty("reason").GetString().Should().Be("Missing");
+    }
+
+    [Theory]
+    [InlineData(LicensedConnectorTypes.UsrModbus)]
+    [InlineData(LicensedConnectorTypes.KemroOpc)]
+    [InlineData(LicensedConnectorTypes.OpcUa)]
+    public async Task Missing_IsCritical_ForType(string connectorType)
+    {
+        await _f.CreateConnectorImmAsync(connectorType);
+        var w = await GetSingle();
+        w.GetProperty("connectorType").GetString().Should().Be(connectorType);
+        w.GetProperty("severity").GetString().Should().Be("Critical");
+        w.GetProperty("reason").GetString().Should().Be("Missing");
+    }
+
+    [Fact]
+    public async Task Problems_OfSeveralTypes_AreIndependentAndOrdered()
+    {
+        var usr = await _f.CreateUsrModbusImmAsync();
+        await _f.CreateUsrModbusImmAsync();
+        var keba = await _f.CreateConnectorImmAsync(LicensedConnectorTypes.KemroOpc);
+        var opcUa = await _f.CreateConnectorImmAsync(LicensedConnectorTypes.OpcUa);
+        await Store(TestLicenseSigner.Issue(T0.AddDays(60), [usr]));
+        await Store(TestLicenseSigner.Issue(T0.AddDays(-1), [keba], connectorType: LicensedConnectorTypes.KemroOpc),
+            LicensedConnectorTypes.KemroOpc);
+        await Store(TestLicenseSigner.Issue(T0.AddDays(60), [opcUa], connectorType: LicensedConnectorTypes.OpcUa),
+            LicensedConnectorTypes.OpcUa);
+
+        var list = await GetList();
+
+        list.Select(w => (w.GetProperty("connectorType").GetString(), w.GetProperty("severity").GetString(),
+                w.GetProperty("reason").GetString()))
+            .Should().Equal((LicensedConnectorTypes.KemroOpc, "Critical", "Expired"),
+                (LicensedConnectorTypes.UsrModbus, "Warning", "UnlicensedImms"));
+    }
+
+    [Fact]
+    public async Task TypeWithoutActiveImms_HasNoWarning_EvenIfExpired()
+    {
+        await _f.CreateUsrModbusImmAsync();
+        await Store(TestLicenseSigner.Issue(T0.AddDays(-1), [Guid.NewGuid()], connectorType: LicensedConnectorTypes.KemroOpc),
+            LicensedConnectorTypes.KemroOpc);
+        (await GetSingle()).GetProperty("connectorType").GetString().Should().Be(LicensedConnectorTypes.UsrModbus);
     }
 
     [Fact]

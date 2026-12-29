@@ -81,7 +81,7 @@
         </el-form-item>
 
         <el-form-item label="Тип коннектора">
-          <el-input v-model="form.connectorType" placeholder="kemro-opc, modbus, fanuc-focas" clearable />
+          <el-input v-model="form.connectorType" placeholder="usr-modbus, kemro-opc, opc-ua" clearable />
           <div class="text-sm text-gray-500 mt-1">Оставьте пустым для эмулятора и универсальных шаблонов</div>
         </el-form-item>
 

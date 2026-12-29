@@ -81,21 +81,31 @@ public class LicensingApiTests : IClassFixture<LicensingTestFactory>, IAsyncLife
 
     private static string Sha(string t) => LicenseTokenNormalizer.Sha256Hex(LicenseTokenNormalizer.Normalize(t));
 
-    private async Task<JsonElement> Preview(HttpClient c, string token)
+    private async Task<JsonElement> Preview(HttpClient c, string token, string type = "usr-modbus")
     {
-        var r = await c.PostAsync("/api/settings/licensing/usr-modbus/preview", Form(token));
+        var r = await c.PostAsync($"/api/settings/licensing/{type}/preview", Form(token));
         r.StatusCode.Should().Be(HttpStatusCode.OK);
         return await r.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private async Task<HttpResponseMessage> Confirm(HttpClient c, string token, string? baseSha) =>
-        await c.PutAsync("/api/settings/licensing/usr-modbus", Form(token, Sha(token), baseSha, sendBase: true));
+    private async Task<HttpResponseMessage> Confirm(HttpClient c, string token, string? baseSha, string type = "usr-modbus") =>
+        await c.PutAsync($"/api/settings/licensing/{type}", Form(token, Sha(token), baseSha, sendBase: true));
 
-    private async Task<string?> StoredToken()
+    /// <summary>Элемент connectors нужного типа из GET.</summary>
+    private static async Task<JsonElement> State(HttpClient c, string type = "usr-modbus")
+    {
+        var r = await c.GetFromJsonAsync<JsonElement>("/api/settings/licensing");
+        return r.GetProperty("connectors").EnumerateArray().Single(e => e.GetProperty("connectorType").GetString() == type);
+    }
+
+    private static IEnumerable<Guid> Ids(JsonElement state, string property) =>
+        state.GetProperty(property).EnumerateArray().Select(e => e.GetProperty("id").GetGuid());
+
+    private async Task<string?> StoredToken(string type = "usr-modbus")
     {
         using var scope = _f.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<ControlDbContext>().ConnectorLicenses
-            .Select(l => l.Token).SingleOrDefaultAsync();
+            .Where(l => l.ConnectorType == type).Select(l => l.Token).SingleOrDefaultAsync();
     }
 
     private string Valid(params Guid[] ids) => TestLicenseSigner.Issue(Now.AddDays(60), ids.Length == 0 ? [_f.TestImmId] : ids);
@@ -110,8 +120,10 @@ public class LicensingApiTests : IClassFixture<LicensingTestFactory>, IAsyncLife
     [Fact]
     public async Task Get_NoLicense_IsBlockedMissing_WithInstallationId()
     {
-        var r = await (await Client()).GetFromJsonAsync<JsonElement>("/api/settings/licensing");
-        r.GetProperty("installationId").GetGuid().Should().Be(TestLicenseSigner.InstallationId);
+        var c = await Client();
+        (await c.GetFromJsonAsync<JsonElement>("/api/settings/licensing"))
+            .GetProperty("installationId").GetGuid().Should().Be(TestLicenseSigner.InstallationId);
+        var r = await State(c);
         r.GetProperty("state").GetString().Should().Be("Blocked");
         r.GetProperty("reason").GetString().Should().Be("Missing");
     }
@@ -300,7 +312,7 @@ public class LicensingApiTests : IClassFixture<LicensingTestFactory>, IAsyncLife
         var ghost = Guid.NewGuid();
         (await Confirm(c, TestLicenseSigner.Issue(Now.AddDays(10), [ghost]), null)).EnsureSuccessStatusCode();
 
-        var s = await c.GetFromJsonAsync<JsonElement>("/api/settings/licensing");
+        var s = await State(c);
         s.GetProperty("state").GetString().Should().Be("Valid");
         s.GetProperty("claims").GetProperty("maxImms").GetInt32().Should().Be(1);
         s.GetProperty("unlicensedImms").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).Should().Contain(usrImm);
@@ -342,7 +354,7 @@ public class LicensingApiTests : IClassFixture<LicensingTestFactory>, IAsyncLife
         var jwt = TestLicenseSigner.Issue(Now.AddDays(100), [originalId]);
         await _f.CreateUsrModbusImmAsync(originalId);           // ТПА создаётся с исходным ID (UC-12)
         (await Confirm(c, jwt, null)).StatusCode.Should().Be(HttpStatusCode.OK);
-        var s = await c.GetFromJsonAsync<JsonElement>("/api/settings/licensing");
+        var s = await State(c);
         s.GetProperty("unlicensedImms").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).Should().NotContain(originalId);
     }
 
@@ -353,5 +365,145 @@ public class LicensingApiTests : IClassFixture<LicensingTestFactory>, IAsyncLife
         (await c.GetAsync("/api/imm")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await c.GetAsync("/api/tasks")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await c.GetAsync($"/api/imm/{_f.TestImmId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    // ---------- CONN-07: три типа коннекторов ----------
+
+    [Fact]
+    public async Task Get_ReturnsAllTypesInOrder_WhenNothingUploaded()
+    {
+        var r = await (await Client()).GetFromJsonAsync<JsonElement>("/api/settings/licensing");
+        var connectors = r.GetProperty("connectors").EnumerateArray().ToList();
+        connectors.Select(e => e.GetProperty("connectorType").GetString())
+            .Should().Equal("usr-modbus", "kemro-opc", "opc-ua");
+        foreach (var e in connectors)
+        {
+            e.GetProperty("state").GetString().Should().Be("Blocked");
+            e.GetProperty("reason").GetString().Should().Be("Missing");
+            e.TryGetProperty("installationId", out _).Should().BeFalse();
+        }
+    }
+
+    [Theory]
+    [InlineData("usr-modbus")]
+    [InlineData("kemro-opc")]
+    [InlineData("opc-ua")]
+    public async Task ConfirmValid_StoresOnlyOwnType(string type)
+    {
+        var c = await Client();
+        var imm = await _f.CreateConnectorImmAsync(type);
+        var token = TestLicenseSigner.Issue(Now.AddDays(60), [imm], connectorType: type);
+
+        var r = await Confirm(c, token, null, type);
+
+        r.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await r.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("connectorType").GetString().Should().Be(type);
+        body.GetProperty("state").GetString().Should().Be("Valid");
+        (await StoredToken(type)).Should().Be(token);
+        foreach (var other in new[] { "usr-modbus", "kemro-opc", "opc-ua" }.Where(t => t != type))
+            (await State(c, other)).GetProperty("reason").GetString().Should().Be("Missing");
+    }
+
+    [Theory]
+    [InlineData("usr-modbus")]
+    [InlineData("kemro-opc")]
+    [InlineData("opc-ua")]
+    public async Task PendingConfiguration_LicenseBeforeImm(string type)
+    {
+        // UC-3: лицензия на ID, для которого ТПА ещё не заведён.
+        var future = Guid.NewGuid();
+        var r = await Confirm(await Client(), TestLicenseSigner.Issue(Now.AddDays(60), [future], connectorType: type), null, type);
+
+        r.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await r.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("inactiveLicensedImmIds").EnumerateArray().Select(e => e.GetGuid()).Should().Contain(future);
+    }
+
+    [Theory]
+    [InlineData("usr-modbus", "kemro-opc", "Лицензия для коннектора «KEBA», ожидается «USR-Modbus».")]
+    [InlineData("opc-ua", "usr-modbus", "Лицензия для коннектора «USR-Modbus», ожидается «OPC UA».")]
+    public async Task ForeignTypeFile_IsInvalid_WithBothNames_AndNoDiff(string type, string licenseType, string reason)
+    {
+        var c = await Client();
+        var imm = await _f.CreateConnectorImmAsync(type);
+        var token = TestLicenseSigner.Issue(Now.AddDays(60), [Guid.NewGuid(), imm], connectorType: licenseType);
+
+        var p = await Preview(c, token, type);
+
+        p.GetProperty("status").GetString().Should().Be("Invalid");
+        p.GetProperty("reason").GetString().Should().Be(reason);
+        p.GetProperty("diff").ValueKind.Should().Be(JsonValueKind.Null);
+        p.GetProperty("claims").ValueKind.Should().Be(JsonValueKind.Object);
+        p.GetProperty("unlicensedImms").GetArrayLength().Should().Be(0);
+        p.GetProperty("unlicensedImmCount").ValueKind.Should().Be(JsonValueKind.Null);
+        p.GetProperty("inactiveLicensedImmIds").GetArrayLength().Should().Be(0);
+
+        var r = await Confirm(c, token, null, type);
+        r.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString().Should().Contain(reason);
+        (await StoredToken(type)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task KeyOfAnotherType_IsInvalid_WithoutClaims()
+    {
+        var token = TestLicenseSigner.Issue(Now.AddDays(60), [_f.TestImmId], connectorType: "kemro-opc", keyType: "usr-modbus");
+        var p = await Preview(await Client(), token, "kemro-opc");
+        p.GetProperty("status").GetString().Should().Be("Invalid");
+        p.GetProperty("claims").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Theory]
+    [InlineData("modbus")]
+    [InlineData("KEMRO-OPC")]
+    public async Task UnknownType_Returns404(string type)
+    {
+        var admin = await Client();
+        (await admin.PostAsync($"/api/settings/licensing/{type}/preview", Form(Valid()))).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
+        (await Confirm(admin, Valid(), null, type)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var observer = await Client("observer");
+        (await observer.PostAsync($"/api/settings/licensing/{type}/preview", Form(Valid()))).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+        (await Confirm(observer, Valid(), null, type)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task ConcurrentConfirm_DifferentTypes_BothSucceed()
+    {
+        var c = await Client();
+        var results = await Task.WhenAll(
+            Confirm(c, TestLicenseSigner.Issue(Now.AddDays(70), [_f.TestImmId], connectorType: "kemro-opc"), null, "kemro-opc"),
+            Confirm(c, TestLicenseSigner.Issue(Now.AddDays(70), [_f.TestImmId], connectorType: "opc-ua"), null, "opc-ua"));
+
+        results.Select(r => r.StatusCode).Should().AllBeEquivalentTo(HttpStatusCode.OK);
+        using var scope = _f.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ControlDbContext>().ConnectorLicenses.CountAsync()).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ImmMovedToAnotherType_ShownInBothBlocks()
+    {
+        var c = await Client();
+        var moved = await _f.CreateConnectorImmAsync("kemro-opc");
+        var opcImm = await _f.CreateConnectorImmAsync("opc-ua");
+        (await Confirm(c, TestLicenseSigner.Issue(Now.AddDays(60), [moved], connectorType: "kemro-opc"), null, "kemro-opc"))
+            .EnsureSuccessStatusCode();
+        (await Confirm(c, TestLicenseSigner.Issue(Now.AddDays(60), [opcImm], connectorType: "opc-ua"), null, "opc-ua"))
+            .EnsureSuccessStatusCode();
+
+        using (var scope = _f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            var imm = await db.Imms.SingleAsync(i => i.Id == moved);
+            imm.TemplateId = (await db.Imms.SingleAsync(i => i.Id == opcImm)).TemplateId;
+            await db.SaveChangesAsync();
+        }
+
+        (await State(c, "kemro-opc")).GetProperty("inactiveLicensedImmIds").EnumerateArray()
+            .Select(e => e.GetGuid()).Should().Contain(moved);
+        Ids(await State(c, "opc-ua"), "unlicensedImms").Should().Contain(moved);
     }
 }

@@ -16,6 +16,4 @@ public class MqttSettings
 public class MqttTopics
 {
     public string Telemetry { get; set; } = "control/imm/+/telemetry";
-    public string UsrModbusBootstrapRequest { get; set; } = "control/connectors/usr-modbus/bootstrap/request";
-    public string UsrModbusBootstrapResponse { get; set; } = "control/connectors/usr-modbus/bootstrap/response";
 }

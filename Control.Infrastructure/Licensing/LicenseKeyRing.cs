@@ -1,10 +1,11 @@
-// Копия Control.Connector.UsrModbus.Licensing (CONN-04, фаза 1). Менять синхронно в обоих репозиториях; совпадение проверяют общие тест-векторы.
+// Своя реализация правил лицензии; согласованность с закрытым пакетом коннекторов проверяют общие тест-векторы (ADR-0046).
 using System.Security.Cryptography;
+using Control.Core.Constants;
 
 namespace Control.Infrastructure.Licensing;
 
-/// <summary>Доверенный публичный ключ: kid, алгоритм (только ES256), P-256 в base64 SPKI.</summary>
-public sealed record TrustedLicenseKey(string Kid, string Algorithm, string SpkiBase64);
+/// <summary>Доверенный публичный ключ: kid, алгоритм (только ES256), тип коннектора, P-256 в base64 SPKI.</summary>
+public sealed record TrustedLicenseKey(string Kid, string Algorithm, string ConnectorType, string SpkiBase64);
 
 /// <summary>
 /// Проверенный набор доверенных ключей (спека 5.2). Строится только из кода
@@ -15,7 +16,7 @@ public sealed class LicenseKeyRing
     public const string Es256 = "ES256";
     private const string P256Oid = "1.2.840.10045.3.1.7";
 
-    private readonly Dictionary<string, ECDsa> _keys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (ECDsa Key, string ConnectorType)> _keys = new(StringComparer.Ordinal);
 
     public LicenseKeyRing(IEnumerable<TrustedLicenseKey> keys)
     {
@@ -25,6 +26,8 @@ public sealed class LicenseKeyRing
                 throw new ArgumentException("Пустой kid в наборе ключей.");
             if (!string.Equals(k.Algorithm, Es256, StringComparison.Ordinal))
                 throw new ArgumentException($"Ключ '{k.Kid}': алгоритм '{k.Algorithm}', допустим только ES256.");
+            if (LicensedConnectorTypes.Find(k.ConnectorType) is null)
+                throw new ArgumentException($"Ключ '{k.Kid}': неизвестный тип коннектора '{k.ConnectorType}'.");
             if (_keys.ContainsKey(k.Kid))
                 throw new ArgumentException($"Повторный kid '{k.Kid}'.");
 
@@ -46,11 +49,17 @@ public sealed class LicenseKeyRing
                 ec.Dispose();
                 throw new ArgumentException($"Ключ '{k.Kid}': кривая не P-256.");
             }
-            _keys.Add(k.Kid, ec);
+            _keys.Add(k.Kid, (ec, k.ConnectorType));
         }
     }
 
     public IReadOnlyCollection<string> Kids => _keys.Keys;
 
-    public bool TryGet(string kid, out ECDsa key) => _keys.TryGetValue(kid, out key!);
+    /// <summary>Ключ и тип коннектора, лицензии которого он вправе подписывать.</summary>
+    public bool TryGet(string kid, out ECDsa key, out string connectorType)
+    {
+        var found = _keys.TryGetValue(kid, out var entry);
+        (key, connectorType) = entry;
+        return found;
+    }
 }

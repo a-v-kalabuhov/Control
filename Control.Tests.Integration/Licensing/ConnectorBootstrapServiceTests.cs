@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
+using Control.Core.Constants;
 using Control.Infrastructure.Data;
 using Control.Infrastructure.MQTT;
 using Control.Tests.Integration.Infrastructure;
@@ -15,11 +16,11 @@ public class ConnectorBootstrapServiceTests : IClassFixture<LicensingTestFactory
     private readonly LicensingTestFactory _f;
     public ConnectorBootstrapServiceTests(LicensingTestFactory f) => _f = f;
 
-    private async Task<JsonElement> Handle(string payload)
+    private async Task<JsonElement> Handle(string payload, string type = LicensedConnectorTypes.UsrModbus)
     {
         using var scope = _f.Services.CreateScope();
         var json = await scope.ServiceProvider.GetRequiredService<MqttConnectorRequestHandler>()
-            .HandleRequestAsync(payload, CancellationToken.None);
+            .HandleRequestAsync(type, payload, CancellationToken.None);
         return JsonDocument.Parse(json!).RootElement;
     }
 
@@ -73,7 +74,7 @@ public class ConnectorBootstrapServiceTests : IClassFixture<LicensingTestFactory
     {
         using var scope = _f.Services.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<MqttConnectorRequestHandler>()
-            .HandleRequestAsync(payload, CancellationToken.None)).Should().BeNull();
+            .HandleRequestAsync(LicensedConnectorTypes.UsrModbus, payload, CancellationToken.None)).Should().BeNull();
     }
 
     [Fact]
@@ -83,5 +84,101 @@ public class ConnectorBootstrapServiceTests : IClassFixture<LicensingTestFactory
         var r1 = await Handle($$"""{ "requestId": "{{id}}" }""");
         var r2 = await Handle($$"""{ "requestId": "{{id}}" }""");
         r1.GetRawText().Should().Be(r2.GetRawText());
+    }
+
+    private static string Request() => $$"""{ "requestId": "{{Guid.NewGuid()}}" }""";
+
+    private static JsonElement Machine(JsonElement response, Guid immId) =>
+        response.GetProperty("machines").EnumerateArray().Single(m => m.GetProperty("immId").GetGuid() == immId);
+
+    [Theory]
+    [InlineData(LicensedConnectorTypes.UsrModbus)]
+    [InlineData(LicensedConnectorTypes.KemroOpc)]
+    [InlineData(LicensedConnectorTypes.OpcUa)]
+    public async Task Response_ContainsOnlyOwnTypeMachinesAndToken(string type)
+    {
+        var imms = new Dictionary<string, Guid>();
+        var tokens = new Dictionary<string, string>();
+        foreach (var t in LicensedConnectorTypes.All)
+        {
+            imms[t.Code] = await _f.CreateConnectorImmAsync(t.Code);
+            tokens[t.Code] = TestLicenseSigner.Issue(_f.Time.GetUtcNow().AddDays(30), [imms[t.Code]],
+                connectorType: t.Code);
+        }
+        using (var scope = _f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ControlDbContext>();
+            db.ConnectorLicenses.RemoveRange(db.ConnectorLicenses);
+            await db.SaveChangesAsync();
+            db.ConnectorLicenses.AddRange(tokens.Select(t => new Core.Entities.ConnectorLicense
+                { ConnectorType = t.Key, Token = t.Value, UploadedAtUtc = DateTime.UtcNow }));
+            await db.SaveChangesAsync();
+        }
+
+        var r = await Handle(Request(), type);
+
+        r.GetProperty("token").GetString().Should().Be(tokens[type]);
+        var ids = r.GetProperty("machines").EnumerateArray().Select(m => m.GetProperty("immId").GetGuid()).ToList();
+        ids.Should().Contain(imms[type]).And.NotContain(imms.Where(i => i.Key != type).Select(i => i.Value));
+    }
+
+    [Fact]
+    public async Task UsrModbus_HasNoTemplateConfigProperty()
+    {
+        await _f.CreateUsrModbusImmAsync();
+
+        var r = await Handle(Request());
+
+        var machines = r.GetProperty("machines").EnumerateArray().ToList();
+        machines.Should().NotBeEmpty()
+            .And.OnlyContain(m => !HasTemplateConfig(m));
+    }
+
+    private static bool HasTemplateConfig(JsonElement machine) => machine.TryGetProperty("templateConfig", out _);
+
+    [Theory]
+    [InlineData(LicensedConnectorTypes.KemroOpc)]
+    [InlineData(LicensedConnectorTypes.OpcUa)]
+    public async Task TemplateConfig_IsParsedObject(string type)
+    {
+        var id = await _f.CreateConnectorImmAsync(type, jsonConfig: """{"mode_opc_path":"SVs.x","sensors":[]}""");
+
+        var config = Machine(await Handle(Request(), type), id).GetProperty("templateConfig");
+
+        config.ValueKind.Should().Be(JsonValueKind.Object);
+        config.GetProperty("mode_opc_path").GetString().Should().Be("SVs.x");
+    }
+
+    public static TheoryData<string> BrokenTemplates => new()
+    {
+        "{ broken", "", "[1]", "null",
+        // объект с непарным суррогатом разбирается, но не записывается в ответ
+        """{"a":"\ud800"}""", """{"\ud800":1}""",
+        // объект, вложенный так глубоко, что в составе ответа он превысил бы предел глубины JSON (64)
+        string.Concat(Enumerable.Repeat("{\"a\":", 63)) + "1" + new string('}', 63),
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenTemplates))]
+    public async Task BrokenTemplate_GivesNull_AndDoesNotAffectOthers(string jsonConfig)
+    {
+        const string type = LicensedConnectorTypes.KemroOpc;
+        var bad = await _f.CreateConnectorImmAsync(type, jsonConfig: jsonConfig);
+        var good = await _f.CreateConnectorImmAsync(type, jsonConfig: """{"sensors":[]}""");
+
+        var r = await Handle(Request(), type);
+
+        Machine(r, bad).GetProperty("templateConfig").ValueKind.Should().Be(JsonValueKind.Null);
+        Machine(r, good).GetProperty("templateConfig").ValueKind.Should().Be(JsonValueKind.Object);
+    }
+
+    [Theory]
+    [InlineData("modbus")]
+    [InlineData("KEMRO-OPC")]
+    public async Task UnknownType_IsIgnored(string type)
+    {
+        using var scope = _f.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<MqttConnectorRequestHandler>()
+            .HandleRequestAsync(type, Request(), CancellationToken.None)).Should().BeNull();
     }
 }

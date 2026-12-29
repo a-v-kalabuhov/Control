@@ -1,4 +1,4 @@
-// Копия Control.Connector.UsrModbus.Licensing (CONN-04, фаза 1). Менять синхронно в обоих репозиториях; совпадение проверяют общие тест-векторы.
+// Своя реализация правил лицензии; согласованность с закрытым пакетом коннекторов проверяют общие тест-векторы (ADR-0046).
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -25,14 +25,14 @@ public sealed record LicenseCheckResult(LicenseTokenStatus Status, LicenseClaims
 }
 
 /// <summary>
-/// Двухэтапная проверка JWT лицензии (спека 5.1). Этап 1 — подпись, kid, alg, формат claims без учёта
-/// времени. Этап 2 — привязка (installation_id, connector_type) и срок now &lt; exp без допуска.
+/// Двухэтапная проверка JWT лицензии (спека 5.1). Этап 1 — подпись, kid, alg, формат claims и их тип
+/// коннектора против типа ключа, без учёта времени. Этап 2 — привязка (ожидаемый тип, installation_id)
+/// и срок now &lt; exp без допуска.
 /// Библиотечная проверка lifetime не используется; iat/nbf в разрешении не участвуют;
 /// tzdb не читается; claims берутся из исходного JSON payload с проверкой типов.
 /// </summary>
 public sealed class LicenseTokenValidator
 {
-    public const string ConnectorType = "usr-modbus";
     private const int MaxCustomerName = 200;
     private const int MaxTimeZone = 100;
 
@@ -40,14 +40,16 @@ public sealed class LicenseTokenValidator
 
     public LicenseTokenValidator(LicenseKeyRing keys) => _keys = keys;
 
-    public LicenseCheckResult Validate(string? token, Guid expectedInstallationId, DateTimeOffset now)
+    public LicenseCheckResult Validate(string? token, string expectedConnectorType, Guid expectedInstallationId,
+        DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(token))
             return new(LicenseTokenStatus.Missing, null, "Лицензия отсутствует.");
         if (!TryReadAuthentic(token, out var claims, out var reason))
             return new(LicenseTokenStatus.Invalid, null, reason);
-        if (!string.Equals(claims!.ConnectorType, ConnectorType, StringComparison.Ordinal))
-            return new(LicenseTokenStatus.Invalid, claims, $"Лицензия для коннектора '{claims.ConnectorType}'.");
+        if (!string.Equals(claims!.ConnectorType, expectedConnectorType, StringComparison.Ordinal))
+            return new(LicenseTokenStatus.Invalid, claims,
+                $"Лицензия для коннектора '{claims.ConnectorType}', ожидается '{expectedConnectorType}'.");
         if (expectedInstallationId == Guid.Empty || claims.InstallationId != expectedInstallationId)
             return new(LicenseTokenStatus.Invalid, claims, "Лицензия выпущена для другой установки.");
         if (now >= claims.ExpiresAt)
@@ -55,7 +57,7 @@ public sealed class LicenseTokenValidator
         return new(LicenseTokenStatus.Valid, claims, null);
     }
 
-    /// <summary>Этап 1: подпись, заголовок, обязательные claims и их формат. Время не учитывается.</summary>
+    /// <summary>Этап 1: подпись, заголовок, обязательные claims, их формат и тип ключа. Время не учитывается.</summary>
     public bool TryReadAuthentic(string token, out LicenseClaims? claims, out string? reason)
     {
         claims = null;
@@ -80,11 +82,11 @@ public sealed class LicenseTokenValidator
         }
         catch (JsonException) { return Fail("Заголовок не JSON.", out reason); }
 
-        if (!_keys.TryGet(kid, out var key)) return Fail($"Неизвестный kid '{kid}'.", out reason);
+        if (!_keys.TryGet(kid, out var key, out var keyType)) return Fail($"Неизвестный kid '{kid}'.", out reason);
         if (signature.Length != 64) return Fail("Неверная длина подписи ES256.", out reason);
         var signingInput = Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]);
         // Кольцо отдаёт общий ECDsa, а члены экземпляра .NET не документированы как потокобезопасные;
-        // Control использует кольцо как singleton при параллельных запросах, а исходник копируется в Control дословно.
+        // Control использует кольцо как singleton при параллельных запросах.
         bool signatureOk;
         lock (key) { signatureOk = key.VerifyData(signingInput, signature, HashAlgorithmName.SHA256); }
         if (!signatureOk)
@@ -93,7 +95,12 @@ public sealed class LicenseTokenValidator
         try
         {
             using var payload = JsonDocument.Parse(payloadBytes);
-            return TryReadClaims(payload.RootElement, kid, out claims, out reason);
+            if (!TryReadClaims(payload.RootElement, kid, out var read, out reason))
+                return false;
+            if (!string.Equals(read!.ConnectorType, keyType, StringComparison.Ordinal))
+                return Fail($"Ключ '{kid}' предназначен для '{keyType}', а connector_type = '{read.ConnectorType}'.", out reason);
+            claims = read;
+            return true;
         }
         catch (JsonException) { return Fail("Payload не JSON.", out reason); }
     }

@@ -34,6 +34,7 @@ $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true   # non-zero exit from native tools -> terminating error
 $ScriptDir   = $PSScriptRoot
 $ControlRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path   # корень репо Control
+. (Join-Path $ScriptDir "..\connector-source.ps1")
 $ConnRoot    = Resolve-ConnectorRepository -ControlRoot $ControlRoot -ScriptDir $ScriptDir -Override $ConnectorRepo
 
 # Что именно проверяем: Control — рабочая папка как есть, коннектор и эмулятор — последний коммит ветки
@@ -73,10 +74,8 @@ Pop-Location
 # Коннектор и эмулятор — из коммита, чтобы образ соответствовал известной версии.
 # Checkout репозитория коннектора не меняется.
 $connSrc = Join-Path ([IO.Path]::GetTempPath()) "wtctrl-connector-$connCommit-$PID"
-New-Item -ItemType Directory -Force $connSrc | Out-Null
 try {
-    git -C $ConnRoot archive --format=zip -o "$connSrc.zip" $connCommit
-    Expand-Archive "$connSrc.zip" $connSrc -Force
+    Export-ConnectorSource -Repo $ConnRoot -Commit $connCommit -Destination $connSrc
 
     Write-Host "==> 5/8 Образ коннектора ($connName, $connCommit)..."
     docker build -f (Join-Path $connSrc "Dockerfile") -t control/connector:smoke-test $connSrc
@@ -85,7 +84,7 @@ try {
     docker build -f (Join-Path $connSrc "Dockerfile.emulator") -t control/emulator:smoke-test $connSrc
 }
 finally {
-    Remove-Item $connSrc, "$connSrc.zip" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $connSrc, "$connSrc.zip", "$connSrc-sub.zip" -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host "==> 7/8 Базовые образы..."

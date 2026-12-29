@@ -12,17 +12,17 @@ function form(file, extra = {}) {
 const multipart = { headers: { 'Content-Type': undefined } }
 
 export const licensingApi = {
-  // Предупреждение о лицензии USR-Modbus по конфигурации Control (null — нет)
+  // Предупреждения о лицензиях коннекторов по конфигурации Control: массив по типам, пустой — проблем нет
   getWarning() {
     return apiClient.get('/dashboard/license-warning')
   },
   get() {
     return apiClient.get('/settings/licensing')
   },
-  preview(file) {
-    return apiClient.post('/settings/licensing/usr-modbus/preview', form(file), multipart)
+  preview(connectorType, file) {
+    return apiClient.post(`/settings/licensing/${connectorType}/preview`, form(file), multipart)
   },
-  confirm(file, candidateTokenSha256, baseTokenSha256) {
-    return apiClient.put('/settings/licensing/usr-modbus', form(file, { candidateTokenSha256, baseTokenSha256 }), multipart)
+  confirm(connectorType, file, candidateTokenSha256, baseTokenSha256) {
+    return apiClient.put(`/settings/licensing/${connectorType}`, form(file, { candidateTokenSha256, baseTokenSha256 }), multipart)
   }
 }

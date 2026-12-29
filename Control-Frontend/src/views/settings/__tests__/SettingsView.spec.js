@@ -27,10 +27,7 @@ vi.mock('@/api/planning', () => ({
 }))
 
 vi.mock('@/api/licensing', () => ({
-  licensingApi: { get: vi.fn(() => Promise.resolve({ data: {
-    installationId: 'x', state: 'Blocked', reason: 'Missing', claims: null, configuredImmCount: 0,
-    unlicensedImms: [], unlicensedImmCount: null, inactiveLicensedImmIds: [], expiringSoon: false, daysRemaining: null
-  } })), preview: vi.fn(), confirm: vi.fn() }
+  licensingApi: { get: vi.fn(() => Promise.resolve({ data: { installationId: 'x', connectors: [] } })), preview: vi.fn(), confirm: vi.fn() }
 }))
 
 import { settingsApi } from '@/api/settings'
