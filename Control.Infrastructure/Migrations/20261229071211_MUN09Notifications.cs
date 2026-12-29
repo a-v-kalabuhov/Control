@@ -109,6 +109,12 @@ namespace Control.Infrastructure.Migrations
             migrationBuilder.Sql("UPDATE \"NotificationSettings\" SET \"CasesFrom\" = now();");
 
             migrationBuilder.CreateIndex(
+                name: "IX_ImmStatusHistory_Status",
+                table: "ImmStatusHistory",
+                column: "Status",
+                filter: "\"EndedAt\" IS NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Notifications_CreatedAt",
                 table: "Notifications",
                 column: "CreatedAt");
@@ -156,6 +162,10 @@ namespace Control.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "NotificationSubscriptions");
+
+            migrationBuilder.DropIndex(
+                name: "IX_ImmStatusHistory_Status",
+                table: "ImmStatusHistory");
         }
     }
 }

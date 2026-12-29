@@ -52,7 +52,7 @@ public class NotificationWorker : BackgroundService
         }
     }
 
-    private async Task RunOnceAsync(CancellationToken ct)
+    public async Task RunOnceAsync(CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
         var reconciler = scope.ServiceProvider.GetRequiredService<NotificationReconciler>();
@@ -61,8 +61,15 @@ public class NotificationWorker : BackgroundService
         // Очистка раньше сверки и отдельно: ошибка сверки её не отменяет.
         if (now - _cleanedAtUtc >= CleanupInterval)
         {
-            await reconciler.CleanupAsync(now, ct);
-            _cleanedAtUtc = now;
+            try
+            {
+                await reconciler.CleanupAsync(now, ct);
+                _cleanedAtUtc = now;
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "NotificationWorker cleanup failed");
+            }
         }
 
         await reconciler.RunAsync(now, _watchStartedAtUtc, ct);

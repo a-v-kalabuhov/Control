@@ -32,7 +32,7 @@ public class NotificationsApiTests : IClassFixture<IntegrationTestFactory>
     }
 
     private async Task<Notification> RowAsync(string userId, NotificationType type = NotificationType.Downtime,
-        Guid? group = null, DateTime? createdAt = null, bool isLead = false)
+        Guid? group = null, DateTime? createdAt = null, bool isLead = false, DateTime? occurredAt = null)
     {
         var row = new Notification
         {
@@ -42,7 +42,7 @@ public class NotificationsApiTests : IClassFixture<IntegrationTestFactory>
             ImmId = _factory.TestImmId,
             Text = "Уведомление",
             GroupKey = group,
-            OccurredAt = createdAt ?? Base,
+            OccurredAt = occurredAt ?? createdAt ?? Base,
             CreatedAt = createdAt ?? Base,
             IsLead = isLead
         };
@@ -131,6 +131,36 @@ public class NotificationsApiTests : IClassFixture<IntegrationTestFactory>
         first.Items.Select(i => i.Id).Should().Equal(ids[0], ids[1]);
         second.Items.Select(i => i.Id).Should().Equal(ids[2], ids[3]);
         second.NextCursor.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Cursor_row_that_joined_summary_does_not_hide_older_items()
+    {
+        var (userId, client) = await _factory.SignInAsync(UserRole.Adjuster);
+        var group = Guid.NewGuid();
+        var oldest = await RowAsync(userId, NotificationType.ConnectionLost, group);
+        var downtime = await RowAsync(userId);
+        var cursorRow = await RowAsync(userId, NotificationType.ConnectionLost, group);
+
+        var first = await ListAsync(client, "?limit=1");
+        // Третья строка группы: прежняя строка курсора теперь внутри сводной с Id первой строки.
+        await RowAsync(userId, NotificationType.ConnectionLost, group);
+        var second = await ListAsync(client, $"?cursor={first.NextCursor}");
+
+        first.NextCursor.Should().Be(cursorRow.Id);
+        second.Items.Select(i => i.Id).Should().Equal(downtime.Id, oldest.Id);
+        second.Items[1].Rows.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task List_period_is_compared_with_case_time()
+    {
+        var (userId, client) = await _factory.SignInAsync(UserRole.Adjuster);
+        var row = await RowAsync(userId, createdAt: Base, occurredAt: Base.AddDays(-3));
+
+        (await ListAsync(client, "?from=2026-12-01T00:00:00Z")).Items.Should().BeEmpty();
+        (await ListAsync(client, "?from=2026-11-28T00:00:00Z&to=2026-11-29T00:00:00Z"))
+            .Items.Select(i => i.Id).Should().Equal(row.Id);
     }
 
     [Fact]
@@ -240,6 +270,12 @@ public class NotificationsApiTests : IClassFixture<IntegrationTestFactory>
         var disabled = await SavedAsync();
         disabled.IsEnabled.Should().BeFalse();
         disabled.EnabledAt.Should().Be(enabledAt);
+
+        // Без isEnabled подписка не должна молча выключаться.
+        (await PutAsync("Downtime", true)).Should().Be(HttpStatusCode.NoContent);
+        (await client.PutAsJsonAsync("/api/notifications/subscriptions/Downtime", new { })).StatusCode
+            .Should().Be(HttpStatusCode.BadRequest);
+        (await SavedAsync()).IsEnabled.Should().BeTrue();
 
         (await PutAsync("TaskIssued", true)).Should().Be(HttpStatusCode.BadRequest);
         (await PutAsync("99", true)).Should().Be(HttpStatusCode.BadRequest);

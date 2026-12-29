@@ -103,6 +103,16 @@ public class NotificationSettingsTests
     }
 
     [Fact]
+    public void Update_RetentionIncreased_RecentCasesFrom_IsKept()
+    {
+        var s = new NotificationSettings { RetentionDays = 5, CasesFrom = Now.AddHours(-1) };
+
+        s.Update(90, 30, null, Now);
+
+        s.CasesFrom.Should().Be(Now.AddHours(-1));
+    }
+
+    [Fact]
     public void Update_RetentionDecreased_KeepsCasesFrom()
     {
         var s = new NotificationSettings { CasesFrom = Now.AddDays(-100) };

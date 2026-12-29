@@ -276,6 +276,9 @@ namespace Control.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Status")
+                        .HasFilter("\"EndedAt\" IS NULL");
+
                     b.HasIndex("ImmId", "ChangedAt");
 
                     b.ToTable("ImmStatusHistory", (string)null);

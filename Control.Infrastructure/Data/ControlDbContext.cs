@@ -265,6 +265,8 @@ public class ControlDbContext : IdentityDbContext<User>
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).UseIdentityByDefaultColumn();
             entity.HasIndex(e => new { e.ImmId, e.ChangedAt });
+            // MUN-09: обходчик уведомлений раз в 10 с ищет открытые обрывы связи, а история только растёт.
+            entity.HasIndex(e => e.Status).HasFilter("\"EndedAt\" IS NULL");
             entity.HasOne(e => e.Imm)
                   .WithMany()
                   .HasForeignKey(e => e.ImmId)

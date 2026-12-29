@@ -142,7 +142,9 @@ public sealed class NotificationFactsLoader
             .Select(e => new NotificationDowntimeFact(
                 e.Id, e.ImmId, e.TaskId, e.Task!.PersonnelId, e.StartTime,
                 e.Task != null && e.Task.PlanQuantity > 0 && e.Task.ActualQuantity >= e.Task.PlanQuantity,
-                e.TaskId != null && counted.Any(c => c.TaskId == e.TaskId && c.EndTime > e.StartTime),
+                // Циклы важны только при выполненном плане: иначе простой сообщают наладчику в любом случае.
+                e.Task != null && e.Task.PlanQuantity > 0 && e.Task.ActualQuantity >= e.Task.PlanQuantity
+                && counted.Any(c => c.TaskId == e.TaskId && c.EndTime > e.StartTime),
                 e.Imm.Name,
                 e.Task == null ? null : e.Task.Product!.FullArticle + " " + e.Task.Product.Name))
             .ToListAsync(ct);

@@ -15,7 +15,6 @@ public class SettingsController : ControllerBase
 {
     private readonly IPlanningDefaultsService _planningDefaults;
     private readonly ISecuritySettingsService _securitySettings;
-
     private readonly INotificationSettingsService _notificationSettings;
 
     public SettingsController(IPlanningDefaultsService planningDefaults,

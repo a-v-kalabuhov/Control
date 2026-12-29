@@ -44,6 +44,31 @@ describe('NotificationSettingsSection', () => {
       { retentionDays: 30, setupOutputThresholdMinutes: 45 })
   })
 
+  it('очищенные поля получают значения по умолчанию, а не минимум', async () => {
+    settingsApi.getNotificationSettings.mockResolvedValue({
+      data: { retentionDays: 180, setupOutputThresholdMinutes: 60, updatedAt: null }
+    })
+    const wrapper = await mountSection()
+
+    await input(wrapper, 'retention-days').setValue('')
+    await input(wrapper, 'setup-output-threshold').setValue('')
+    await save(wrapper)
+
+    expect(settingsApi.updateNotificationSettings).toHaveBeenCalledWith(
+      { retentionDays: 90, setupOutputThresholdMinutes: 30 })
+  })
+
+  it('принимает только целые значения', async () => {
+    const wrapper = await mountSection()
+
+    await input(wrapper, 'retention-days').setValue('30.4')
+    await input(wrapper, 'setup-output-threshold').setValue('45.4')
+    await save(wrapper)
+
+    expect(settingsApi.updateNotificationSettings).toHaveBeenCalledWith(
+      { retentionDays: 30, setupOutputThresholdMinutes: 45 })
+  })
+
   it('при ошибке 400 показывает текст сервера', async () => {
     const error = vi.spyOn(ElMessage, 'error')
     settingsApi.updateNotificationSettings.mockRejectedValue(

@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Control.Infrastructure.Migrations
 {
     [DbContext(typeof(ControlDbContext))]
-    [Migration("20261229060313_MUN09Notifications")]
+    [Migration("20261229071211_MUN09Notifications")]
     partial class MUN09Notifications
     {
         /// <inheritdoc />
@@ -278,6 +278,9 @@ namespace Control.Infrastructure.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Status")
+                        .HasFilter("\"EndedAt\" IS NULL");
 
                     b.HasIndex("ImmId", "ChangedAt");
 

@@ -24,21 +24,18 @@ public sealed class NotificationService : INotificationService
         var items = NotificationFolding.Fold(rows);
 
         IEnumerable<NotificationItemDto> filtered = items;
+        // Только по Id: строка курсора могла сменить статус или войти в сводную с меньшим Id.
         if (cursor is long c)
-        {
-            // Ищем в нефильтрованном списке: строка могла сменить статус или войти в сводную.
-            var last = items.FirstOrDefault(i => i.Id == c || i.Rows?.Any(r => r.Id == c) == true)?.Id ?? c;
-            filtered = filtered.Where(i => i.Id < last);
-        }
+            filtered = filtered.Where(i => i.Id < c);
 
         if (type is not null)
             filtered = filtered.Where(i => i.Type == type);
         if (status is not null)
             filtered = filtered.Where(i => i.Status == status);
         if (from is not null)
-            filtered = filtered.Where(i => i.CreatedAt >= from);
+            filtered = filtered.Where(i => i.OccurredAt >= from);
         if (to is not null)
-            filtered = filtered.Where(i => i.CreatedAt < to);
+            filtered = filtered.Where(i => i.OccurredAt < to);
 
         // Лишний элемент показывает, есть ли следующая страница.
         var page = filtered.Take(limit + 1).ToList();

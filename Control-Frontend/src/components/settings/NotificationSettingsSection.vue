@@ -7,16 +7,16 @@
       <el-form-item label="Срок хранения уведомлений, дней">
         <el-input-number
           v-model="settings.retentionDays"
-          data-test="retention-days" :value-on-clear="1"
-          :min="1" :max="365"
+          data-test="retention-days" :value-on-clear="90"
+          :min="1" :max="365" :precision="0"
           controls-position="right"
         />
       </el-form-item>
       <el-form-item label="Порог выпуска в наладке, минут">
         <el-input-number
           v-model="settings.setupOutputThresholdMinutes"
-          data-test="setup-output-threshold" :value-on-clear="5"
-          :min="5" :max="240" :step="5"
+          data-test="setup-output-threshold" :value-on-clear="30"
+          :min="5" :max="240" :step="5" :precision="0"
           controls-position="right"
         />
       </el-form-item>

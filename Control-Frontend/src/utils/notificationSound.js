@@ -6,11 +6,21 @@ const UNLOCK_EVENTS = ['pointerdown', 'pointerup']
 const TONES = [{ frequency: 880, delay: 0 }, { frequency: 1175, delay: 0.18 }]
 const TONE_SECONDS = 0.15
 
+// Браузер может отказать в самом создании контекста: тогда уведомления работают без звука
+function createContext(AudioContextClass) {
+  if (!AudioContextClass) return null
+  try {
+    return new AudioContextClass()
+  } catch {
+    return null
+  }
+}
+
 export function createNotificationSound({
   AudioContextClass = window.AudioContext || window.webkitAudioContext,
   storage = localStorage
 } = {}) {
-  const context = AudioContextClass ? new AudioContextClass() : null
+  const context = createContext(AudioContextClass)
   const needsUnlock = ref(false)
 
   const sync = () => { needsUnlock.value = !!context && context.state !== 'running' }

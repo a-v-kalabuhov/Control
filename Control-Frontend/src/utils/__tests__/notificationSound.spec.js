@@ -90,6 +90,18 @@ describe('notificationSound', () => {
     expect(() => sound.play(1)).not.toThrow()
   })
 
+  it('AudioContext не создался — ни полоски, ни ошибки', async () => {
+    const Broken = class {
+      constructor() {
+        throw new Error('NotSupportedError')
+      }
+    }
+    sound = create(Broken)
+    expect(sound.needsUnlock.value).toBe(false)
+    await touch()
+    expect(() => sound.play(1)).not.toThrow()
+  })
+
   it('dispose снимает слушателей и закрывает контекст', async () => {
     sound = create()
     const resume = vi.spyOn(context, 'resume')

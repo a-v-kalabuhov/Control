@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Control.Core.Enums;
 
 namespace Control.Core.DTOs.Notifications;
@@ -20,4 +21,5 @@ public sealed record NotificationPollDto(int UnreadCount, long LastId, IReadOnly
 
 public sealed record NotificationSubscriptionDto(NotificationType Type, bool IsEnabled);
 
-public sealed record NotificationSubscriptionUpdateDto(bool IsEnabled);
+// JsonRequired: тело без isEnabled — ошибка 400, а не выключение подписки.
+public sealed record NotificationSubscriptionUpdateDto([property: JsonRequired] bool IsEnabled);
