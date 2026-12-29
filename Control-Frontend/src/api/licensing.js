@@ -12,7 +12,7 @@ function form(file, extra = {}) {
 const multipart = { headers: { 'Content-Type': undefined } }
 
 export const licensingApi = {
-  // Предупреждение о лицензии USR-Modbus по конфигурации Control (null — нет)
+  // Предупреждения о лицензиях коннекторов по конфигурации Control: массив по типам, пустой — проблем нет
   getWarning() {
     return apiClient.get('/dashboard/license-warning')
   },

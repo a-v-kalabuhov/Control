@@ -21,7 +21,7 @@ import { useAuthStore } from '@/stores/auth'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import { licensingApi } from '@/api/licensing'
 
-const dto = { severity: 'Critical', reason: 'Missing', expiresOn: null, timeZone: null, maxImms: null,
+const dto = { connectorType: 'kemro-opc', severity: 'Critical', reason: 'Missing', expiresOn: null, timeZone: null, maxImms: null,
   configuredImmCount: 1, unlicensedImmCount: null, expiringSoon: false, daysRemaining: null }
 
 const stubs = {
@@ -36,7 +36,7 @@ describe('DefaultLayout: предупреждение о лицензии', () =
   let wrapper
   beforeEach(() => {
     vi.clearAllMocks()
-    licensingApi.getWarning.mockResolvedValue({ data: dto })
+    licensingApi.getWarning.mockResolvedValue({ data: [dto] })
     setActivePinia(createPinia())
   })
   afterEach(() => { wrapper?.unmount(); usePlanConflictsStore().stop() })
