@@ -22,4 +22,16 @@ public static class CycleOutput
     /// <summary>То же, что <see cref="Quantity"/>, для запросов к БД.</summary>
     public static Expression<Func<ImmCycle, int>> QuantityQuery { get; } =
         c => c.SetupGoodQuantity ?? (c.Cavities > 0 ? c.Cavities : c.Mold == null ? 0 : c.Mold.Cavities);
+
+    /// <summary>Засчитанный цикл: успешный, закрытый, с выпуском (<see cref="QuantityQuery"/>) больше нуля.</summary>
+    public static Expression<Func<ImmCycle, bool>> CountedQuery { get; } = BuildCountedQuery();
+
+    private static Expression<Func<ImmCycle, bool>> BuildCountedQuery()
+    {
+        Expression<Func<ImmCycle, bool>> closed = c => c.IsSuccessful && c.EndTime != null;
+        var hasOutput = Expression.GreaterThan(
+            Expression.Invoke(QuantityQuery, closed.Parameters), Expression.Constant(0));
+        return Expression.Lambda<Func<ImmCycle, bool>>(
+            Expression.AndAlso(closed.Body, hasOutput), closed.Parameters);
+    }
 }
