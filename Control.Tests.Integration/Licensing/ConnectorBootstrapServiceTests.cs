@@ -152,6 +152,8 @@ public class ConnectorBootstrapServiceTests : IClassFixture<LicensingTestFactory
     public static TheoryData<string> BrokenTemplates => new()
     {
         "{ broken", "", "[1]", "null",
+        // объект с непарным суррогатом разбирается, но не записывается в ответ
+        """{"a":"\ud800"}""", """{"\ud800":1}""",
         // объект, вложенный так глубоко, что в составе ответа он превысил бы предел глубины JSON (64)
         string.Concat(Enumerable.Repeat("{\"a\":", 63)) + "1" + new string('}', 63),
     };

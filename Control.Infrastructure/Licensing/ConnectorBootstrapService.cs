@@ -48,13 +48,18 @@ public sealed class ConnectorBootstrapService(ControlDbContext db, IInstallation
             .ToList();
     }
 
-    /// <summary>Не JSON или не объект — элемент null (как в REST): один плохой шаблон не ломает ответ.</summary>
+    /// <summary>
+    /// Не JSON, не объект или не записывается в ответ — элемент null: один плохой шаблон не ломает ответ.
+    /// </summary>
     private static JsonElement ParseTemplate(string jsonConfig)
     {
         try
         {
             using var doc = JsonDocument.Parse(jsonConfig, TemplateOptions);
-            return doc.RootElement.ValueKind == JsonValueKind.Object ? doc.RootElement.Clone() : NullElement;
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return NullElement;
+            // Разбор не проверяет непарные суррогаты (\ud800), а запись проверяет — пробуем записать заранее.
+            JsonSerializer.SerializeToUtf8Bytes(doc.RootElement);
+            return doc.RootElement.Clone();
         }
         catch (JsonException)
         {
