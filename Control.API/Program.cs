@@ -167,6 +167,7 @@ builder.Services.AddScoped<IShiftClosurePdfService, ShiftClosurePdfService>();
 builder.Services.AddScoped<IFactoryClock, FactoryClock>();
 builder.Services.AddScoped<IPlanningDefaultsService, PlanningDefaultsService>();
 builder.Services.AddScoped<ISecuritySettingsService, SecuritySettingsService>();
+builder.Services.AddScoped<INotificationSettingsService, NotificationSettingsService>();
 builder.Services.AddScoped<IInstallationContext, InstallationContext>();
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(_ => EmbeddedLicenseKeys.CreateRing());
