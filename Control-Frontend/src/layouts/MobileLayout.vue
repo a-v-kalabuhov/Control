@@ -17,6 +17,8 @@
           ></div>
         </el-tooltip>
 
+        <NotificationBell class="text-white" />
+
         <el-button
           type="danger"
           size="small"
@@ -74,6 +76,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import NotificationBell from '@/components/notifications/NotificationBell.vue'
 
 const route = useRoute()
 const router = useRouter()
