@@ -180,6 +180,7 @@ builder.Services.AddSingleton(_ => EmbeddedLicenseKeys.CreateRing());
 builder.Services.AddSingleton<LicenseTokenValidator>();
 builder.Services.AddScoped<ILicensingService, LicensingService>();
 builder.Services.AddScoped<ILicenseWarningService, LicenseWarningService>();
+builder.Services.AddSingleton<BrokenTemplateLog>();
 builder.Services.AddScoped<IConnectorBootstrapService, ConnectorBootstrapService>();
 builder.Services.AddScoped<MqttConnectorRequestHandler>();
 builder.Services.AddScoped<ISetupService, SetupService>();
