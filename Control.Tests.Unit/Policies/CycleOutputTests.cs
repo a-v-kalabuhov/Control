@@ -49,4 +49,21 @@ public class CycleOutputTests
 
         CycleOutput.QuantityQuery.Compile()(cycle).Should().Be(CycleOutput.Quantity(cycle));
     }
+
+    [Theory]
+    [InlineData(true, true, 4, null, true)]
+    [InlineData(true, true, 4, 3, true)]
+    [InlineData(true, false, 4, null, false)]
+    [InlineData(false, true, 4, null, false)]
+    [InlineData(true, true, 4, 0, false)]
+    [InlineData(true, true, 0, null, false)]
+    public void CountedQuery_takes_successful_closed_cycles_with_output(
+        bool successful, bool closed, int cavities, int? setupGood, bool expected)
+    {
+        var cycle = Cycle(cavities, setupGood);
+        cycle.IsSuccessful = successful;
+        cycle.EndTime = closed ? DateTime.UtcNow : null;
+
+        CycleOutput.CountedQuery.Compile()(cycle).Should().Be(expected);
+    }
 }

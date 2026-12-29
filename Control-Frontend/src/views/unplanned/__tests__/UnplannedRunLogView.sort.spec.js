@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), onBeforeRouteUpdate: vi.fn() }))
 vi.mock('@/api/unplannedRuns', () => ({ unplannedRunsApi: { getList: vi.fn() } }))
 vi.mock('@/api/imm', () => ({ immApi: { getList: vi.fn(() => Promise.resolve({ data: [] })) } }))
 vi.mock('@/composables/usePermissions', () => ({ usePermissions: () => ({ canAccess: () => false }) }))

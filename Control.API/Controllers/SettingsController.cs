@@ -7,7 +7,7 @@ using Control.Core.Interfaces;
 
 namespace Control.API.Controllers;
 
-/// <summary>Настройки приложения (ADR-0015): планирование, конфликты и безопасность.</summary>
+/// <summary>Настройки приложения (ADR-0015): планирование, конфликты, безопасность и уведомления.</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = "ManagerOrAdmin")]
@@ -15,12 +15,15 @@ public class SettingsController : ControllerBase
 {
     private readonly IPlanningDefaultsService _planningDefaults;
     private readonly ISecuritySettingsService _securitySettings;
+    private readonly INotificationSettingsService _notificationSettings;
 
     public SettingsController(IPlanningDefaultsService planningDefaults,
-                              ISecuritySettingsService securitySettings)
+                              ISecuritySettingsService securitySettings,
+                              INotificationSettingsService notificationSettings)
     {
         _planningDefaults = planningDefaults;
         _securitySettings = securitySettings;
+        _notificationSettings = notificationSettings;
     }
 
     /// <summary>Умолчания норматива наладки и буфера выпуска для новых заданий.</summary>
@@ -55,6 +58,24 @@ public class SettingsController : ControllerBase
         return Ok(ToDto(saved));
     }
 
+    /// <summary>Настройки уведомлений (MUN-09).</summary>
+    [HttpGet("notifications")]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<ActionResult<NotificationSettingsDto>> GetNotificationSettings() =>
+        Ok(ToDto(await _notificationSettings.GetAsync()));
+
+    /// <summary>Изменить срок хранения уведомлений и порог выпуска в наладке.</summary>
+    [HttpPut("notifications")]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<ActionResult<NotificationSettingsDto>> UpdateNotificationSettings(
+        [FromBody] UpdateNotificationSettingsRequestDto request)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var saved = await _notificationSettings.UpdateAsync(
+            request.RetentionDays, request.SetupOutputThresholdMinutes, userId);
+        return Ok(ToDto(saved));
+    }
+
     private static PlanningDefaultsDto ToDto(PlanningDefaults d) => new()
     {
         SetupMinutes = d.SetupMinutes,
@@ -67,6 +88,13 @@ public class SettingsController : ControllerBase
     private static SecuritySettingsDto ToDto(SecuritySettings s) => new()
     {
         AllowWeakPasswords = s.AllowWeakPasswords,
+        UpdatedAt = s.UpdatedAt
+    };
+
+    private static NotificationSettingsDto ToDto(NotificationSettings s) => new()
+    {
+        RetentionDays = s.RetentionDays,
+        SetupOutputThresholdMinutes = s.SetupOutputThresholdMinutes,
         UpdatedAt = s.UpdatedAt
     };
 }

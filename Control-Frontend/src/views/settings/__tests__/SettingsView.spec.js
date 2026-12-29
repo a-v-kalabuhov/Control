@@ -14,7 +14,11 @@ vi.mock('@/api/settings', () => ({
     getSecuritySettings: vi.fn(() => Promise.resolve({ data: {
       allowWeakPasswords: true, updatedAt: null
     } })),
-    updateSecuritySettings: vi.fn(() => Promise.resolve({ data: {} }))
+    updateSecuritySettings: vi.fn(() => Promise.resolve({ data: {} })),
+    getNotificationSettings: vi.fn(() => Promise.resolve({ data: {
+      retentionDays: 90, setupOutputThresholdMinutes: 30, updatedAt: null
+    } })),
+    updateNotificationSettings: vi.fn(() => Promise.resolve({ data: {} }))
   }
 }))
 
@@ -28,6 +32,7 @@ vi.mock('@/api/licensing', () => ({
 
 import { settingsApi } from '@/api/settings'
 import { planningApi } from '@/api/planning'
+import { useAuthStore } from '@/stores/auth'
 
 function mountView() {
   return mount(SettingsView, { global: { plugins: [ElementPlus] } })
@@ -106,5 +111,30 @@ describe('SettingsView — умолчания планирования', () => {
 
     expect(settingsApi.updatePlanningDefaults).toHaveBeenCalledWith(
       expect.objectContaining({ conflictThresholdMinutes: 40 }))
+  })
+})
+
+describe('SettingsView — уведомления', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+  })
+
+  it('Admin видит раздел настроек уведомлений', async () => {
+    useAuthStore().user = { role: 'Admin' }
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Срок хранения уведомлений, дней')
+    expect(settingsApi.getNotificationSettings).toHaveBeenCalled()
+  })
+
+  it('Manager раздела не видит и настройки не запрашивает', async () => {
+    useAuthStore().user = { role: 'Manager' }
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Срок хранения уведомлений, дней')
+    expect(settingsApi.getNotificationSettings).not.toHaveBeenCalled()
   })
 })

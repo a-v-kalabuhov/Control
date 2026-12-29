@@ -1,6 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+// Одна страница уведомлений на три оболочки (MUN-09)
+const NotificationsView = () => import('@/views/notifications/NotificationsView.vue')
+
 const routes = [
   {
     path: '/login',
@@ -185,6 +188,12 @@ const routes = [
         ]
       },
       {
+        path: 'notifications',
+        name: 'Notifications',
+        component: NotificationsView,
+        meta: { roles: ['Admin', 'Manager'], title: 'Уведомления' }
+      },
+      {
         path: 'settings',
         name: 'Settings',
         component: () => import('@/views/settings/SettingsView.vue'),
@@ -232,6 +241,12 @@ const routes = [
         name: 'MobileDowntimes',
         component: () => import('@/views/mobile/MobileDowntimeView.vue'),
         meta: { roles: ['Adjuster'], title: 'Простои' }
+      },
+      {
+        path: 'notifications',
+        name: 'MobileNotifications',
+        component: NotificationsView,
+        meta: { roles: ['Adjuster'], title: 'Уведомления' }
       }
     ]
 },  
@@ -251,6 +266,12 @@ const routes = [
         name: 'ShiftLeadHistory',
         component: () => import('@/views/shift-lead/ShiftLeadHistoryView.vue'),
         meta: { roles: ['ShiftLead'], title: 'История смен' }
+      },
+      {
+        path: 'notifications',
+        name: 'ShiftLeadNotifications',
+        component: NotificationsView,
+        meta: { roles: ['ShiftLead'], title: 'Уведомления' }
       },
       {
         path: 'items/:itemId/report',

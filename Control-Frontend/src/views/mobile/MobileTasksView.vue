@@ -231,6 +231,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useTaskFromAddress } from '@/composables/useTaskFromAddress'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useMobileStore } from '@/stores/mobile'
 import { mobileApi } from '@/api/mobile'
@@ -280,6 +281,8 @@ const openTaskDetail = (task) => {
   selectedTask.value = task
   detailVisible.value = true
 }
+
+useTaskFromAddress((id) => mobileApi.getTaskById(id), openTaskDetail)
 
 // PZP-07b: ПФ занята на другом ТПА — предупреждение с подтверждением, не запрет
 const startSetupConfirmingMold = async (taskId) => {

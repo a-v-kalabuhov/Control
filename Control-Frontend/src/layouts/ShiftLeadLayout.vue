@@ -6,9 +6,12 @@
         <span class="text-primary-200">|</span>
         <span class="text-sm text-white">Старший смены</span>
       </div>
-      <el-button data-test="logout" type="danger" size="small" @click="handleLogout">
-        Выйти
-      </el-button>
+      <div class="flex items-center gap-2">
+        <NotificationBell class="text-white" />
+        <el-button data-test="logout" type="danger" size="small" @click="handleLogout">
+          Выйти
+        </el-button>
+      </div>
     </header>
 
     <nav class="bg-white shadow-sm sticky top-14 z-30">
@@ -47,6 +50,7 @@
 
 <script setup>
 import { useAuthStore } from '@/stores/auth'
+import NotificationBell from '@/components/notifications/NotificationBell.vue'
 
 const authStore = useAuthStore()
 
