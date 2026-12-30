@@ -132,8 +132,8 @@ export const useMobileStore = defineStore('mobile', {
           : 'Простой начат')
         return { success: true }
       } catch (error) {
-        const conflict = error.response?.data?.code === 'downtimeAlreadyOpen'
-        ElMessage.error(conflict ? error.response.data.message : 'Ошибка начала простоя')
+        const refused = ['downtimeAlreadyOpen', 'immArchived'].includes(error.response?.data?.code)
+        ElMessage.error(refused ? error.response.data.message : 'Ошибка начала простоя')
         return { success: false }
       }
     },
