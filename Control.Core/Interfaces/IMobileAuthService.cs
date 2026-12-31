@@ -15,4 +15,7 @@ public interface IMobileAuthService
     Task<MobileSessionDto?> GetTokenAsync(string? deviceKey, string? appVersion, CancellationToken ct);
 
     Task LogoutAsync(string? deviceKey, CancellationToken ct);
+
+    /// <summary>Действует ли сессия из токена устройства: устройство одобрено и сессия та же.</summary>
+    Task<bool> ValidateSessionAsync(Guid deviceId, Guid sessionId, CancellationToken ct);
 }

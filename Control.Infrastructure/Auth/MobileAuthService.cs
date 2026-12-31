@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Control.Core.DTOs.Auth;
@@ -26,19 +27,22 @@ public sealed class MobileAuthService : IMobileAuthService
     private readonly IJwtTokenService _tokenService;
     private readonly JwtSettings _jwtSettings;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<MobileAuthService> _logger;
 
     public MobileAuthService(
         ControlDbContext context,
         UserManager<User> userManager,
         IJwtTokenService tokenService,
         IOptions<JwtSettings> jwtSettings,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ILogger<MobileAuthService> logger)
     {
         _context = context;
         _userManager = userManager;
         _tokenService = tokenService;
         _jwtSettings = jwtSettings.Value;
         _timeProvider = timeProvider;
+        _logger = logger;
     }
 
     private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
@@ -194,6 +198,37 @@ public sealed class MobileAuthService : IMobileAuthService
         await _context.MobileDevices
             .Where(d => d.KeyHash == keyHash)
             .ExecuteUpdateAsync(s => s.SetProperty(d => d.SessionId, (Guid?)null), ct);
+    }
+
+    public async Task<bool> ValidateSessionAsync(Guid deviceId, Guid sessionId, CancellationToken ct)
+    {
+        var device = await _context.MobileDevices.AsNoTracking()
+            .Where(d => d.Id == deviceId)
+            .Select(d => new { d.Status, d.SessionId, d.LastSeenAt })
+            .SingleOrDefaultAsync(ct);
+        if (device == null || device.Status != MobileDeviceStatus.Approved || device.SessionId != sessionId)
+            return false;
+
+        var now = UtcNow;
+        var stale = now - LastSeenPrecision;
+        if (device.LastSeenAt <= stale)
+        {
+            // Отметка активности вспомогательная: сбой записи не должен отклонять запрос.
+            try
+            {
+                await _context.MobileDevices
+                    .Where(d => d.Id == deviceId
+                        && d.Status != MobileDeviceStatus.Blocked
+                        && d.LastSeenAt <= stale)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.LastSeenAt, now), ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось обновить LastSeenAt мобильного устройства {DeviceId}", deviceId);
+            }
+        }
+
+        return true;
     }
 
     private async Task TouchAsync(MobileDevice device, string? appVersion, CancellationToken ct)

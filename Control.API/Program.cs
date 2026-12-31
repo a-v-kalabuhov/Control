@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Serilog;
+using Control.API.Auth;
 using Control.Core.Entities;
 using Control.Infrastructure.Reports;
 using Control.Infrastructure.Data;
@@ -92,6 +93,10 @@ builder.Services.AddAuthentication(options =>
         ClockSkew = TimeSpan.Zero,
         NameClaimType = ClaimTypes.NameIdentifier,
         RoleClaimType = "role"
+    };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = MobileDeviceTokenEvents.OnTokenValidatedAsync
     };
 });
 
