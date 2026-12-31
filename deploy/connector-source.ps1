@@ -1,3 +1,29 @@
+# Каталог репозитория коннектора: явный -Override (относительно каталога скрипта) или поиск по имени.
+function Resolve-ConnectorRepository {
+    param(
+        [string]$Name,
+        [string]$ControlRoot,
+        [string]$ScriptDir,
+        [string]$Override
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($Override)) {
+        $overridePath = [IO.Path]::IsPathRooted($Override) ? $Override : (Join-Path $ScriptDir $Override)
+        return (Resolve-Path $overridePath).Path
+    }
+
+    # Обычный checkout: Sources/Control -> Sources/Connectors. В native worktree
+    # поднимаемся по предкам ControlRoot до того же каталога Sources.
+    for ($ancestor = Get-Item $ControlRoot; $null -ne $ancestor.Parent; $ancestor = $ancestor.Parent) {
+        $candidate = Join-Path $ancestor.Parent.FullName "Connectors\$Name"
+        if (Test-Path (Join-Path $candidate "Dockerfile") -PathType Leaf) {
+            return (Resolve-Path $candidate).Path
+        }
+    }
+
+    throw "Не найден репозиторий $Name. Укажите его через -ConnectorRepo."
+}
+
 # Исходники коммита коннектора вместе с submodule: git archive их не включает.
 function Export-ConnectorSource {
     param([string]$Repo, [string]$Commit, [string]$Destination)
