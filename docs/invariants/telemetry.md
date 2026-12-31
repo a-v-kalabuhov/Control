@@ -113,7 +113,8 @@ Control не ограничивается лицензией: приложени
 рассчитанного «разрешения» не передаёт. Подписка — `control/connectors/+/bootstrap/request`; неизвестный тип
 игнорируется с записью в журнал.
 **`templateConfig`:** у `kemro-opc` и `opc-ua` поле есть у каждого ТПА — разобранный `Template.JsonConfig`, а если это
-не JSON-объект или он не записывается в ответ — `null` (плохой шаблон не срывает ответ); у `usr-modbus` поля нет.
+не JSON-объект или он не записывается в ответ — `null` (плохой шаблон не срывает ответ; причина пишется в журнал
+Control один раз, до её изменения); у `usr-modbus` поля нет.
 Ключи — только встроенные (`EmbeddedLicenseKeys`), конфигурацией не подменяются.
 `InstallationSettings.InstallationId` пишет только migrations-runner из `Installation:Id` (`INSTALLATION_ID`), API его
 не меняет. Срок — только по claim `exp`, без допуска; `expires_on`/`time_zone` — отображение. Подтверждение —

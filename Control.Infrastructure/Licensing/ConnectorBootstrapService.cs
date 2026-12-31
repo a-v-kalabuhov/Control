@@ -17,7 +17,7 @@ public interface IConnectorBootstrapService
 /// или null. Snapshot не транзакционен — смешанное состояние сходится на следующем цикле.
 /// </summary>
 public sealed class ConnectorBootstrapService(ControlDbContext db, IInstallationContext installation,
-    ILicensingService licensing) : IConnectorBootstrapService
+    ILicensingService licensing, BrokenTemplateLog brokenTemplates) : IConnectorBootstrapService
 {
     // Элемент лежит в ответе на третьем уровне (ответ → machines → ТПА), а общий предел глубины JSON — 64.
     private static readonly JsonDocumentOptions TemplateOptions = new() { MaxDepth = 61 };
@@ -44,26 +44,44 @@ public sealed class ConnectorBootstrapService(ControlDbContext db, IInstallation
         var withConfig = await imms.Select(i => new { i.Id, i.Name, i.ConnectorAlias, i.Template.JsonConfig })
             .ToListAsync(ct);
         return withConfig
-            .Select(i => new BootstrapMachineDto(i.Id, i.Name, i.ConnectorAlias, ParseTemplate(i.JsonConfig)))
+            .Select(i =>
+            {
+                var (config, reason) = ParseTemplate(i.JsonConfig);
+                brokenTemplates.Report(i.Id, i.Name, reason);
+                return new BootstrapMachineDto(i.Id, i.Name, i.ConnectorAlias, config);
+            })
             .ToList();
     }
 
     /// <summary>
-    /// Не JSON, не объект или не записывается в ответ — элемент null: один плохой шаблон не ломает ответ.
+    /// Не JSON, не объект или не записывается в ответ — элемент null и причина: один плохой шаблон не ломает ответ.
     /// </summary>
-    private static JsonElement ParseTemplate(string jsonConfig)
+    private static (JsonElement Config, string? Reason) ParseTemplate(string jsonConfig)
     {
+        JsonDocument doc;
         try
         {
-            using var doc = JsonDocument.Parse(jsonConfig, TemplateOptions);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return NullElement;
-            // Разбор не проверяет непарные суррогаты (\ud800), а запись проверяет — пробуем записать заранее.
-            JsonSerializer.SerializeToUtf8Bytes(doc.RootElement);
-            return doc.RootElement.Clone();
+            doc = JsonDocument.Parse(jsonConfig, TemplateOptions);
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
-            return NullElement;
+            return (NullElement, $"не JSON: {ex.Message}");
+        }
+
+        using (doc)
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return (NullElement, "не объект JSON");
+            try
+            {
+                // Разбор не проверяет непарные суррогаты (\ud800), а запись проверяет — пробуем записать заранее.
+                JsonSerializer.SerializeToUtf8Bytes(doc.RootElement);
+            }
+            catch (JsonException ex)
+            {
+                return (NullElement, $"не записывается в ответ: {ex.Message}");
+            }
+
+            return (doc.RootElement.Clone(), null);
         }
     }
 }

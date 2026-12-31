@@ -1,6 +1,9 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
+using Control.Core.Interfaces;
+using Control.Infrastructure.Licensing;
+using Microsoft.Extensions.Logging;
 using Control.Core.Constants;
 using Control.Infrastructure.Data;
 using Control.Infrastructure.MQTT;
@@ -170,6 +173,39 @@ public class ConnectorBootstrapServiceTests : IClassFixture<LicensingTestFactory
 
         Machine(r, bad).GetProperty("templateConfig").ValueKind.Should().Be(JsonValueKind.Null);
         Machine(r, good).GetProperty("templateConfig").ValueKind.Should().Be(JsonValueKind.Object);
+    }
+
+    [Fact]
+    public async Task BrokenTemplate_IsLoggedOnce_WithReason()
+    {
+        const string type = LicensedConnectorTypes.KemroOpc;
+        var bad = await _f.CreateConnectorImmAsync(type, jsonConfig: "[\"secret-content\"]");
+        var good = await _f.CreateConnectorImmAsync(type, jsonConfig: """{"sensors":[]}""");
+        var logger = new RecordingLogger();
+        using var scope = _f.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var service = new ConnectorBootstrapService(services.GetRequiredService<ControlDbContext>(),
+            services.GetRequiredService<IInstallationContext>(), services.GetRequiredService<ILicensingService>(),
+            new BrokenTemplateLog(logger));
+
+        await service.BuildAsync(LicensedConnectorTypes.Find(type)!, Guid.NewGuid(), CancellationToken.None);
+        await service.BuildAsync(LicensedConnectorTypes.Find(type)!, Guid.NewGuid(), CancellationToken.None);
+
+        logger.Messages.Should().ContainSingle(m => m.Contains(bad.ToString()))
+            .Which.Should().Contain("не объект JSON").And.NotContain("secret-content");
+        logger.Messages.Should().NotContain(m => m.Contains(good.ToString()));
+    }
+
+    private sealed class RecordingLogger : ILogger<BrokenTemplateLog>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
     }
 
     [Theory]
