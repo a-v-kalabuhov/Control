@@ -216,7 +216,10 @@ public class MobileDevicesApiTests : IClassFixture<IntegrationTestFactory>
     {
         var (_, manager) = await ManagerAsync();
         var (user, key, id) = await NewDeviceAsync();
-        await _factory.SetDeviceStatusAsync(key, status);
+        if (status == MobileDeviceStatus.Approved)
+            (await ApproveAsync(manager, id)).Should().Be(HttpStatusCode.NoContent);
+        if (status == MobileDeviceStatus.Blocked)
+            (await BlockAsync(manager, id)).Should().Be(HttpStatusCode.NoContent);
 
         (await DeleteAsync(manager, id)).Should().Be(HttpStatusCode.NoContent);
 
