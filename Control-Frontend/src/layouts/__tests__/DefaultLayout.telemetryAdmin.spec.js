@@ -7,6 +7,9 @@ vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal()), useRoute: () => ({ path: '/', meta: {} })
 }))
 vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
+vi.mock('@/api/mobileDevices', () => ({
+  mobileDevicesApi: { getPendingCount: vi.fn().mockResolvedValue({ data: { count: 0 } }) }
+}))
 vi.mock('@/api/planning', () => ({
   planningApi: { getConflicts: vi.fn().mockResolvedValue({ data: { items: [] } }) }
 }))

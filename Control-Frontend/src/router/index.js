@@ -214,6 +214,13 @@ const routes = [
             name: 'AdminTelemetry',
             component: () => import('@/views/admin/TelemetryAdminView.vue'),
             meta: { roles: ['Admin'], title: 'Телеметрия' }
+          },
+          {
+            // Подтверждение и блокировка мобильных устройств (BL-86)
+            path: 'mobile-devices',
+            name: 'AdminMobileDevices',
+            component: () => import('@/views/admin/MobileDevicesView.vue'),
+            meta: { roles: ['Admin', 'Manager'], title: 'Мобильные устройства' }
           }
         ]
       }

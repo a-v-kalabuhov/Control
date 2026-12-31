@@ -111,13 +111,15 @@
             <span>Настройки</span>
           </el-menu-item>
 
-          <el-sub-menu v-if="canAccess(['Admin'])" index="admin">
+          <el-sub-menu v-if="canAccess(['Admin', 'Manager'])" index="admin">
             <template #title>
               <el-icon><Setting /></el-icon>
               <span>Администрирование</span>
+              <PendingDevicesBadge />
             </template>
-            <el-menu-item index="/admin/templates">Шаблоны</el-menu-item>
-            <el-menu-item index="/admin/telemetry">Телеметрия</el-menu-item>
+            <el-menu-item v-if="canAccess(['Admin'])" index="/admin/templates">Шаблоны</el-menu-item>
+            <el-menu-item v-if="canAccess(['Admin'])" index="/admin/telemetry">Телеметрия</el-menu-item>
+            <el-menu-item index="/admin/mobile-devices">Мобильные устройства <PendingDevicesBadge /></el-menu-item>
           </el-sub-menu>      
         </el-menu>
       </nav>
@@ -188,6 +190,8 @@ import { appVersionFor } from '@/utils/buildInfo'
 import { useAppInfoStore } from '@/stores/appInfo'
 import { usePlanConflictsStore } from '@/stores/planConflicts'
 import PlanConflictsBadge from '@/components/planning/PlanConflictsBadge.vue'
+import { useMobileDevicesStore } from '@/stores/mobileDevices'
+import PendingDevicesBadge from '@/components/mobile-devices/PendingDevicesBadge.vue'
 import LicenseWarningBanner from '@/components/common/LicenseWarningBanner.vue'
 import NotificationBell from '@/components/notifications/NotificationBell.vue'
 
@@ -206,6 +210,11 @@ const showsLicenseWarning = computed(() => canAccess(['Admin', 'Manager', 'Adjus
 const watchesConflicts = computed(() => canAccess(['Admin', 'Manager', 'Observer']))
 watch(watchesConflicts, (on) => (on ? planConflicts.start() : planConflicts.stop()), { immediate: true })
 
+const mobileDevices = useMobileDevicesStore()
+// Роли endpoint'а /api/mobile-devices; реактивно по той же причине, что и конфликты.
+const watchesDevices = computed(() => canAccess(['Admin', 'Manager']))
+watch(watchesDevices, (on) => (on ? mobileDevices.start() : mobileDevices.stop()), { immediate: true })
+
 const sidebarCollapsed = ref(false)
 const currentTime = ref(dayjs().format('DD.MM.YYYY HH:mm'))
 
@@ -221,6 +230,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (timer) clearInterval(timer)
   planConflicts.stop()
+  mobileDevices.stop()
 })
 
 const activeMenu = computed(() => route.path)
