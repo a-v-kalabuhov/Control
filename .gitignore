@@ -98,6 +98,9 @@ deploy/smoke-test/package/images/
 deploy/smoke-test/package/.env
 deploy/smoke-test/package/initdb-report/
 
+# OpcUa deploy — образ коннектора (не в git)
+deploy/opc-ua/package/images/
+
 # Demo VPS deploy — локальные настройки и секреты (не в git)
 deploy/demo/deploy.local.psd1
 deploy/demo/package/certs/
