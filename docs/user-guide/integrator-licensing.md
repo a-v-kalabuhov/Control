@@ -214,8 +214,8 @@ sc.exe create "Control KEBA Connector" binPath= "C:\path\to\Control.Connector.Ke
 net start "Control KEBA Connector"
 ```
 
-- **Журнала у службы нет** — ни файла, ни записей в журнале событий Windows. Для диагностики остановите службу и
-  запустите `Control.Connector.Keba.exe` в консоли из его папки. Ошибка настроек выводится строкой
+- **Журнала у службы нет:** сообщения коннектора не пишутся ни в файл, ни в журнал событий Windows. Для диагностики
+  остановите службу и запустите `Control.Connector.Keba.exe` в консоли из его папки. Ошибка настроек выводится строкой
   `Ошибка конфигурации: …`, код выхода 2.
 
 ---
@@ -243,7 +243,8 @@ docker compose -f docker-compose.prod.yml -f docker-compose.opc-ua.yml up -d con
 - **`Source=file`:** задайте `Connector__Source=file`, `Connector__LicenseFilePath` и
   `Connector__MachinesFilePath` и монтируйте **каталог** с обоими файлами, а не отдельные файлы: файл, заменённый
   через переименование, контейнер не увидит (останется старый), а на месте отсутствующего на хосте файла Docker
-  создаст каталог.
+  создаст каталог. Эти переменные меняются в `docker-compose.opc-ua.yml` (в нём задано `Connector__Source: control`),
+  туда же в `volumes` добавляется этот каталог.
 - Журнал — только вывод контейнера:
   `docker compose -f docker-compose.prod.yml -f docker-compose.opc-ua.yml logs -t connector-opc-ua`.
   Ошибка настроек — строка `Ошибка конфигурации: …`, код выхода 2.
@@ -251,7 +252,8 @@ docker compose -f docker-compose.prod.yml -f docker-compose.opc-ua.yml up -d con
 ### 7.2. Псевдоним и шаблон
 
 - **Псевдоним ТПА — адрес станка:** `192.168.1.101`, `host:4841`, `host/OPCUA/Server` или полный `opc.tcp://…`.
-  Порт по умолчанию — `Connector__OpcPort` (4840).
+  Порт по умолчанию — `Connector__OpcPort` (4840). Указывайте сетевой адрес станка, а не его название: слово вроде
+  `TPA-06` считается именем узла, поэтому сообщения «не адрес» не будет — только повторяющаяся ошибка подключения.
 - Обязательны в шаблоне: `mode_opc_path`, `mode_values` с непустой группой `auto`, `cycle.mold_closed`,
   `cycle.injection`, `cycle.mold_open`. `cycle.shot_counter` и `cycle.cushion` — по желанию; без `shot_counter`
   успешность цикла определяется по режиму станка.
