@@ -169,6 +169,7 @@ builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddSingleton<IRefreshTokenStore, MemoryRefreshTokenStore>();
 builder.Services.AddScoped<IPersonnelService, PersonnelService>();
 builder.Services.AddScoped<IMobileAuthService, MobileAuthService>();
+builder.Services.AddScoped<IMobileDeviceService, MobileDeviceService>();
 builder.Services.AddScoped<IShiftService, ShiftService>();
 // План смен, состав литейщиков и сменный рапорт — общий список с Control.DemoTools
 builder.Services.AddShiftServices();
