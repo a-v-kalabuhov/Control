@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Serilog;
+using Control.API.Auth;
 using Control.Core.Entities;
 using Control.Infrastructure.Reports;
 using Control.Infrastructure.Data;
@@ -93,6 +94,10 @@ builder.Services.AddAuthentication(options =>
         NameClaimType = ClaimTypes.NameIdentifier,
         RoleClaimType = "role"
     };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = MobileDeviceTokenEvents.OnTokenValidatedAsync
+    };
 });
 
 // Authorization Policies
@@ -163,6 +168,8 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddSingleton<IRefreshTokenStore, MemoryRefreshTokenStore>();
 builder.Services.AddScoped<IPersonnelService, PersonnelService>();
+builder.Services.AddScoped<IMobileAuthService, MobileAuthService>();
+builder.Services.AddScoped<IMobileDeviceService, MobileDeviceService>();
 builder.Services.AddScoped<IShiftService, ShiftService>();
 // План смен, состав литейщиков и сменный рапорт — общий список с Control.DemoTools
 builder.Services.AddShiftServices();

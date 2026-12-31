@@ -13,7 +13,7 @@ namespace Control.Infrastructure.Auth;
 
 public interface IJwtTokenService
 {
-    string GenerateAccessToken(User user);
+    string GenerateAccessToken(User user, IEnumerable<Claim>? extraClaims = null);
     string GenerateRefreshToken();
     ClaimsPrincipal? GetPrincipalFromExpiredToken(string token);
 }
@@ -29,12 +29,12 @@ public class JwtTokenService : IJwtTokenService
         _userManager = userManager;
     }
 
-    public string GenerateAccessToken(User user)
+    public string GenerateAccessToken(User user, IEnumerable<Claim>? extraClaims = null)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SecretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id),
             new Claim(ClaimTypes.NameIdentifier, user.Id), // Добавляем для совместимости с User.FindFirst(ClaimTypes.NameIdentifier)
@@ -43,6 +43,8 @@ public class JwtTokenService : IJwtTokenService
             new Claim("role", user.Role.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+        if (extraClaims != null)
+            claims.AddRange(extraClaims);
 
         var token = new JwtSecurityToken(
             issuer: _jwtSettings.Issuer,

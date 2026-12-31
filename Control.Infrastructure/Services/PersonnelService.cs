@@ -77,6 +77,8 @@ public sealed class PersonnelService : IPersonnelService
 
         var loginSpecified = request.Login != null;
         var originalLogin = user.UserName;
+        var wasActive = user.IsActive;
+        var originalRole = user.Role;
         var targetLogin = loginSpecified ? NormalizeLogin(request.Login) : originalLogin;
         var password = NormalizePassword(request.Password);
 
@@ -128,8 +130,9 @@ public sealed class PersonnelService : IPersonnelService
         if (password != null)
             user.PasswordHash = _userManager.PasswordHasher.HashPassword(user, password);
 
-        if ((loginSpecified && !string.Equals(originalLogin, targetLogin, StringComparison.Ordinal))
-            || password != null)
+        var loginChanged = loginSpecified
+            && !string.Equals(originalLogin, targetLogin, StringComparison.Ordinal);
+        if (loginChanged || password != null)
         {
             user.SecurityStamp = Guid.NewGuid().ToString();
         }
@@ -144,6 +147,19 @@ public sealed class PersonnelService : IPersonnelService
                     PersonnelUpdateStatus.BadRequest,
                     Errors: result.Errors.ToList()),
                 false);
+
+        // Смотрим на фактические изменения: форма персонала присылает все поля сразу.
+        var endsDeviceSessions = (wasActive && !user.IsActive)
+            || loginChanged
+            || password != null
+            || user.Role != originalRole;
+        // Только после UpdateAsync: вход берёт сначала строку сотрудника, потом устройство.
+        if (endsDeviceSessions)
+        {
+            await _context.MobileDevices
+                .Where(d => d.LastUserId == user.Id && d.SessionId != null)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.SessionId, (Guid?)null), ct);
+        }
 
         return new UpdateOutcome(
             new PersonnelUpdateResult(PersonnelUpdateStatus.NoContent),

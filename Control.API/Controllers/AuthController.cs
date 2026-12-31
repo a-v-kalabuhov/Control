@@ -147,7 +147,7 @@ public class AuthController : ControllerBase
         if (user == null)
             return NotFound();
 
-        return Ok(BuildUserProfile(user));
+        return Ok(UserProfileDto.From(user));
     }
 
     private Task<string> IssueRefreshTokenAsync(string userId)
@@ -165,18 +165,7 @@ public class AuthController : ControllerBase
             AccessToken = accessToken,
             RefreshToken = refreshToken,
             ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.ExpirationMinutes),
-            User = BuildUserProfile(user)
-        };
-    }
-
-    private static UserProfileDto BuildUserProfile(User user)
-    {
-        return new UserProfileDto
-        {
-            Id = user.Id,
-            Login = user.UserName ?? string.Empty,
-            FullName = user.FullName,
-            Role = user.Role.ToString()
+            User = UserProfileDto.From(user)
         };
     }
 }
