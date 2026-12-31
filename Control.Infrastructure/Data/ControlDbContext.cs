@@ -35,6 +35,7 @@ public class ControlDbContext : IdentityDbContext<User>
     public DbSet<Notification> Notifications { get; set; }
     public DbSet<NotificationSubscription> NotificationSubscriptions { get; set; }
     public DbSet<NotificationSettings> NotificationSettings { get; set; }
+    public DbSet<MobileDevice> MobileDevices { get; set; }
     public DbSet<InstallationSettings> InstallationSettings { get; set; }
     public DbSet<ConnectorLicense> ConnectorLicenses { get; set; }
     public DbSet<Material> Materials { get; set; }
@@ -359,6 +360,27 @@ public class ControlDbContext : IdentityDbContext<User>
                     "\"SetupOutputThresholdMinutes\" BETWEEN 5 AND 240");
             });
             entity.HasData(new NotificationSettings { Id = 1 });
+        });
+
+        // Мобильные устройства (BL-86)
+        builder.Entity<MobileDevice>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.KeyHash).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(MobileDevice.NameMaxLength).IsRequired();
+            entity.Property(e => e.Model).HasMaxLength(MobileDevice.NameMaxLength).IsRequired();
+            entity.Property(e => e.OsVersion).HasMaxLength(MobileDevice.VersionMaxLength).IsRequired();
+            entity.Property(e => e.AppVersion).HasMaxLength(MobileDevice.VersionMaxLength).IsRequired();
+            entity.Property(e => e.Note).HasMaxLength(MobileDevice.NoteMaxLength).IsRequired();
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp with time zone");
+            entity.Property(e => e.StatusChangedAt).HasColumnType("timestamp with time zone");
+            entity.Property(e => e.SignedInAt).HasColumnType("timestamp with time zone");
+            entity.Property(e => e.LastSeenAt).HasColumnType("timestamp with time zone");
+            entity.HasOne(e => e.RequestedBy).WithMany().HasForeignKey(e => e.RequestedById).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.StatusChangedBy).WithMany().HasForeignKey(e => e.StatusChangedById).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.LastUser).WithMany().HasForeignKey(e => e.LastUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.KeyHash).IsUnique();
+            entity.ToTable("MobileDevices");
         });
 
         builder.Entity<InstallationSettings>(entity =>
