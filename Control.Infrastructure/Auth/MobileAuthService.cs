@@ -222,7 +222,7 @@ public sealed class MobileAuthService : IMobileAuthService
                         && d.LastSeenAt <= stale)
                     .ExecuteUpdateAsync(s => s.SetProperty(d => d.LastSeenAt, now), ct);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 _logger.LogWarning(ex, "Не удалось обновить LastSeenAt мобильного устройства {DeviceId}", deviceId);
             }

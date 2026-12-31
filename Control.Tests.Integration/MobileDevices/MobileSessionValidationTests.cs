@@ -187,6 +187,39 @@ public class MobileSessionValidationTests : IClassFixture<IntegrationTestFactory
     }
 
     [Fact]
+    public async Task Cancelled_last_seen_write_is_not_reported_as_write_failure()
+    {
+        var (_, key, _) = await ApprovedAsync();
+        await SetLastSeenAsync(key, DateTime.UtcNow.AddMinutes(-5));
+        var device = (await _factory.FindDeviceAsync(key))!;
+
+        await WithDbAsync(db => db.Database.ExecuteSqlRawAsync("""
+            CREATE FUNCTION slow_device_update() RETURNS trigger LANGUAGE plpgsql
+                AS $$ BEGIN PERFORM pg_sleep(30); RETURN NEW; END $$;
+            CREATE TRIGGER slow_device_update BEFORE UPDATE ON "MobileDevices"
+                FOR EACH ROW EXECUTE FUNCTION slow_device_update();
+            """));
+        try
+        {
+            using var scope = _factory.Services.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IMobileAuthService>();
+            // Отмена должна прийти, когда запрос уже ждёт в UPDATE, а не в чтении устройства.
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+
+            var act = () => service.ValidateSessionAsync(device.Id, device.SessionId!.Value, cts.Token);
+
+            await act.Should().ThrowAsync<OperationCanceledException>();
+        }
+        finally
+        {
+            await WithDbAsync(db => db.Database.ExecuteSqlRawAsync("""
+                DROP TRIGGER slow_device_update ON "MobileDevices";
+                DROP FUNCTION slow_device_update();
+                """));
+        }
+    }
+
+    [Fact]
     public async Task Failed_session_check_is_server_error_not_unauthorized()
     {
         var (_, _, token) = await ApprovedAsync();
